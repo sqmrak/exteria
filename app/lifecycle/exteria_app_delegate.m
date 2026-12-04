@@ -187,6 +187,19 @@ static NSURL *ExteriaKeepOpenedFile(NSURL *url, NSString **directory) {
     return [NSURL fileURLWithPath:target];
 }
 
+#define SHARE_URL_TEXT_MAX 4096
+
+/* the text= value of exteria://share?text=..., percent decoded. the address comes from another app, so a missing value, bytes that are not utf-8 and a
+   text over SHARE_URL_TEXT_MAX characters give nil, and the call goes on as a plain wake for the share folder */
+static NSString *ExteriaSharedTextFromURL(NSURL *url) {
+    for (NSString *pair in [url.query componentsSeparatedByString:@"&"]) {
+        if (![pair hasPrefix:@"text="]) continue;
+        NSString *text = [[pair substringFromIndex:5] stringByReplacingPercentEscapesUsingEncoding:NSUTF8StringEncoding];
+        return text.length && text.length <= SHARE_URL_TEXT_MAX ? text : nil;
+    }
+    return nil;
+}
+
 /* tg:// links, which the Info.plist hands to the app, and t.me links when something passes them on: they open
    inside the app */
 - (BOOL)application:(UIApplication *)application openURL:(NSURL *)url sourceApplication:(NSString *)sourceApplication annotation:(id)annotation {
@@ -211,9 +224,18 @@ static NSURL *ExteriaKeepOpenedFile(NSURL *url, NSString **directory) {
         });
         return YES;
     }
-    /* the share extension opens the app with this address after it left the files in the shared folder */
+    /* the share extension opens the app with this address after it left the files in the shared folder; another app (suzu) puts a line of text
+       in the address instead, and the person picks the chat it goes to, as for shared files */
     if ([url.scheme isEqualToString:@"exteria"] && [url.host isEqualToString:@"share"]) {
         if (![ExteriaSession hasAccountInDirectory:ExteriaAccountDirectory(_activeAccount)]) return NO;
+        NSString *text = ExteriaSharedTextFromURL(url);
+        if (text.length) {
+            NSDictionary *info = [NSDictionary dictionaryWithObjectsAndKeys:[NSArray array], @"urls", text, @"text", nil];
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [[NSNotificationCenter defaultCenter] postNotificationName:ExteriaShareFilesNotification object:self userInfo:info];
+            });
+            return YES;
+        }
         dispatch_async(dispatch_get_main_queue(), ^{ ExteriaShareCollectPending(); });
         return YES;
     }
