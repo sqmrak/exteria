@@ -1197,6 +1197,9 @@
 "chatset.theme.day" = "Переключить на светлую тему";
 "chatset.theme.night" = "Переключить на тёмную тему";
 "chatset.theme.settings" = "Настройки темы";
+"chatset.bubbles.header" = "Стиль облачков сообщений";
+"chatset.bubbles.material" = "Material UI";
+"chatset.bubbles.telegram" = "Как в Telegram";
 "chatset.corners.header" = "Углы блоков с сообщениями";
 "chatset.corners.row" = "Радиус углов";
 "chatset.list.header" = "Список чатов";
@@ -1352,7 +1355,7 @@
 "chatset.hidestickertime" = "Скрыть время на стикерах";
 "chatset.editedicon" = "Карандаш вместо слова «изм.»";
 "chatset.notail" = "Без хвостика у пузырей";
-"chatset.notail.info" = "Только в классической теме";
+"chatset.notail.info" = "В классической теме и для облачков Telegram";
 "chatset.hideshare" = "Скрыть кнопку «поделиться» у постов";
 "chatset.noreactions.private" = "Скрыть реакции в личных чатах";
 "chatset.noreactions.groups" = "Скрыть реакции в группах";

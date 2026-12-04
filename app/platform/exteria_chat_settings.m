@@ -9,6 +9,7 @@
 NSString *const ExteriaChatSettingsDidChangeNotification = @"ExteriaChatSettingsDidChange";
 
 static NSString *const ExteriaChatTextSizeKey = @"exteria.chat.textsize";
+static NSString *const ExteriaChatBubbleStyleKey = @"exteria.chat.bubblestyle";
 static NSString *const ExteriaChatBubbleRadiusKey = @"exteria.chat.bubbleradius";
 static NSString *const ExteriaChatListStyleKey = @"exteria.chat.liststyle";
 static NSString *const ExteriaChatSendByEnterKey = @"exteria.chat.sendbyenter";
@@ -98,6 +99,15 @@ void ExteriaChatSetBubbleRadius(NSInteger radius) {
 
 NSInteger ExteriaChatClassicBubbleRadius(void) {
     return (ExteriaChatBubbleRadius() * 15 + EXTERIA_CHAT_BUBBLE_RADIUS_MAX / 2) / EXTERIA_CHAT_BUBBLE_RADIUS_MAX;
+}
+
+ExteriaChatBubbleStyle ExteriaChatBubbleStyleStored(void) {
+    return [ExteriaStoredNumber(ExteriaChatBubbleStyleKey) integerValue] == ExteriaChatBubbleTelegram
+        ? ExteriaChatBubbleTelegram : ExteriaChatBubbleMaterial;
+}
+
+void ExteriaChatSetBubbleStyle(ExteriaChatBubbleStyle style) {
+    ExteriaStoreNumber(ExteriaChatBubbleStyleKey, style == ExteriaChatBubbleTelegram ? style : ExteriaChatBubbleMaterial);
 }
 
 ExteriaChatListStyle ExteriaChatListStyleStored(void) {
@@ -541,11 +551,13 @@ void ExteriaChatResetAppearance(void) {
     [[NSUserDefaults standardUserDefaults] removeObjectForKey:ExteriaChatTextSizeKey];
     [[NSUserDefaults standardUserDefaults] removeObjectForKey:ExteriaChatBubbleRadiusKey];
     if (![[NSUserDefaults standardUserDefaults] synchronize]) NSLog(@"exteria: the chat appearance was not reset on disk");
+    if (!ExteriaThemeIsClassic()) [[NSUserDefaults standardUserDefaults] removeObjectForKey:ExteriaChatBubbleStyleKey];
     [[NSNotificationCenter defaultCenter] postNotificationName:ExteriaChatSettingsDidChangeNotification object:nil];
 }
 
 BOOL ExteriaChatAppearanceChanged(void) {
-    return ExteriaChatTextSize() != ExteriaChatDefaultTextSize() || ExteriaChatBubbleRadius() != EXTERIA_CHAT_BUBBLE_RADIUS_MAX;
+    return ExteriaChatTextSize() != ExteriaChatDefaultTextSize() || ExteriaChatBubbleRadius() != EXTERIA_CHAT_BUBBLE_RADIUS_MAX
+        || (!ExteriaThemeIsClassic() && ExteriaChatBubbleStyleStored() != ExteriaChatBubbleMaterial);
 }
 
 void ExteriaChatSettingsForgetCached(void) {

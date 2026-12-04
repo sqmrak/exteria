@@ -9,6 +9,7 @@
 #import "exteria_symbol.h"
 #import "exteria_theme.h"
 #import "exteria_classic_bubble.h"
+#import "exteria_telegram_bubble.h"
 #import "exteria_wallpaper.h"
 #import "exteria_reactions_view.h"
 #include "exteria_reactions.h"
@@ -51,17 +52,26 @@ static const ExteriaPreviewLine ExteriaPreviewQuickReaction[PREVIEW_ITEMS] = {
     {YES, YES, nil, @"10:47", nil, nil, 0},
 };
 
-/* the classic bubble as the chat draws it: the picture with its tail on the side the bubble leans to, and the gloss over it at the real size */
-@interface ExteriaPreviewClassicShape : UIView {
+static CGFloat ExteriaPreviewTail(void) {
+    if (ExteriaThemeIsClassic()) return EXTERIA_CLASSIC_BUBBLE_TAIL;
+    return ExteriaChatBubbleStyleStored() == ExteriaChatBubbleTelegram && !ExteriaChatFlagGet(ExteriaChatFlagRemoveTail)
+        ? EXTERIA_TELEGRAM_BUBBLE_TAIL : 0;
+}
+
+@interface ExteriaPreviewBubbleShape : UIView {
     BOOL _outgoing;
 }
 @property (nonatomic, assign) BOOL outgoing;
 @end
 
-@implementation ExteriaPreviewClassicShape
+@implementation ExteriaPreviewBubbleShape
 @synthesize outgoing = _outgoing;
 - (void)drawRect:(CGRect)rect {
     (void)rect;
+    if (!ExteriaThemeIsClassic()) {
+        ExteriaDrawTelegramBubble(UIGraphicsGetCurrentContext(), self.bounds, _outgoing, NO, NO, ExteriaPreviewTail());
+        return;
+    }
     UIImage *bubble = ExteriaClassicBubbleImage(_outgoing, YES);
     if (!bubble) return;
     [bubble drawInRect:self.bounds];
@@ -77,7 +87,7 @@ static const ExteriaPreviewLine ExteriaPreviewQuickReaction[PREVIEW_ITEMS] = {
     BOOL sticker;
     NSInteger quoteColorId;
     UIView *box;
-    ExteriaPreviewClassicShape *shape;
+    ExteriaPreviewBubbleShape *shape;
     UIView *quotePlate;
     UIView *quoteBar;
     UILabel *quoteName;
@@ -185,13 +195,11 @@ static const ExteriaPreviewLine ExteriaPreviewQuickReaction[PREVIEW_ITEMS] = {
         } else {
             bubble->box = [[UIView alloc] init];
             [self addSubview:bubble->box];
-            /* the classic bubble is the glossy picture of the chat, in its plain form */
-            bubble->shape = [[ExteriaPreviewClassicShape alloc] init];
+            bubble->shape = [[ExteriaPreviewBubbleShape alloc] init];
             bubble->shape.backgroundColor = [UIColor clearColor];
             bubble->shape.opaque = NO;
             bubble->shape.contentMode = UIViewContentModeRedraw;
             bubble->shape.outgoing = _lines[i].outgoing;
-            bubble->shape.hidden = !ExteriaThemeIsClassic();
             [bubble->box insertSubview:bubble->shape atIndex:0];
             bubble->text = [[[ExteriaEmojiLabel alloc] init] autorelease];
             bubble->text.numberOfLines = 0;
@@ -272,7 +280,8 @@ static const ExteriaPreviewLine ExteriaPreviewQuickReaction[PREVIEW_ITEMS] = {
             [self applyQuoteForBubble:bubble bubbleColor:out ? ExteriaColorBubbleOut() : ExteriaColorBubbleIn()];
             continue;
         }
-        if (ExteriaThemeIsClassic()) {
+        bubble->shape.hidden = !ExteriaThemeIsClassic() && ExteriaChatBubbleStyleStored() == ExteriaChatBubbleMaterial;
+        if (!bubble->shape.hidden) {
             [bubble->shape setNeedsDisplay];
             bubble->box.backgroundColor = [UIColor clearColor];
         } else {
@@ -366,14 +375,14 @@ static const ExteriaPreviewLine ExteriaPreviewQuickReaction[PREVIEW_ITEMS] = {
         /* the last line shares its row with the time only when both fit within the limit */
         BOOL beside = textWidth + 6 + timeWidth <= limit;
         CGFloat contentWidth = MAX(MAX(textWidth, quoteWidth), beside ? textWidth + 6 + timeWidth : timeWidth);
-        /* the picture of a classic bubble keeps its tail on the side it leans to, and the words stand clear of it */
-        CGFloat tail = ExteriaThemeIsClassic() ? EXTERIA_CLASSIC_BUBBLE_TAIL : 0;
+        /* reserve room for the tail beside the content */
+        CGFloat tail = ExteriaPreviewTail();
         CGFloat lead = bubble->outgoing ? 0 : tail, trail = bubble->outgoing ? tail : 0;
         CGFloat boxWidth = MIN(limit, contentWidth) + 2 * BUBBLE_PAD_X + tail;
         CGFloat reactionHeight = _quickReaction && bubble == [_bubbles objectAtIndex:0] ? 38 : 0;
         CGFloat boxHeight = BUBBLE_PAD_Y + quoteBlock + ceil(textSize.height) + (beside || reactionHeight ? 0 : meta - 2) + BUBBLE_PAD_Y + reactionHeight;
         if (apply) {
-            CGFloat corner = ExteriaThemeIsClassic() ? 0 : MIN(radius, MIN(boxWidth, boxHeight) / 2);
+            CGFloat corner = bubble->shape.hidden ? MIN(radius, MIN(boxWidth, boxHeight) / 2) : 0;
             CGFloat x = bubble->outgoing ? width - PREVIEW_PAD - boxWidth : PREVIEW_PAD;
             bubble->box.layer.cornerRadius = corner;
             bubble->box.frame = CGRectMake(x, y, boxWidth, boxHeight);

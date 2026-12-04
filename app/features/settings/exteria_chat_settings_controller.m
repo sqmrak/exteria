@@ -276,6 +276,20 @@ static NSString *ExteriaNightStateText(void) {
     [sections addObject:[ExteriaSettingsSection sectionWithHeader:NSLocalizedString(@"chatset.colortheme.header", nil) footer:themeFooter rows:themeRows]];
     [sections addObject:[self fontSection]];
 
+    if (!classic) {
+        ExteriaChatBubbleStyle style = ExteriaChatBubbleStyleStored();
+        ExteriaSettingsRow *material = [ExteriaSettingsRow checkRowWithTitle:NSLocalizedString(@"chatset.bubbles.material", nil)
+                                                                    subtitle:nil checked:style == ExteriaChatBubbleMaterial tap:^{
+            [(ExteriaChatSettingsController *)weak.target chooseBubbleStyle:ExteriaChatBubbleMaterial];
+        }];
+        ExteriaSettingsRow *telegram = [ExteriaSettingsRow checkRowWithTitle:NSLocalizedString(@"chatset.bubbles.telegram", nil)
+                                                                    subtitle:nil checked:style == ExteriaChatBubbleTelegram tap:^{
+            [(ExteriaChatSettingsController *)weak.target chooseBubbleStyle:ExteriaChatBubbleTelegram];
+        }];
+        [sections addObject:[ExteriaSettingsSection sectionWithHeader:NSLocalizedString(@"chatset.bubbles.header", nil) footer:nil
+                                                                 rows:[NSArray arrayWithObjects:material, telegram, nil]]];
+    }
+
     {
         ExteriaSettingsRow *radius = [ExteriaSettingsRow sliderRowWithTitle:NSLocalizedString(@"chatset.corners.row", nil) format:@"%.0f" value:(float)ExteriaChatBubbleRadius()
                                                                     minimum:EXTERIA_CHAT_BUBBLE_RADIUS_MIN maximum:EXTERIA_CHAT_BUBBLE_RADIUS_MAX change:^(float value) {
@@ -585,6 +599,12 @@ static NSString *ExteriaNightStateText(void) {
     ExteriaThemeStoreOLED(oled);
     [[NSNotificationCenter defaultCenter] postNotificationName:ExteriaThemeDidChangeNotification object:nil
                                                       userInfo:[NSDictionary dictionaryWithObject:[NSValue valueWithCGPoint:origin] forKey:ExteriaThemeOriginKey]];
+}
+
+- (void)chooseBubbleStyle:(ExteriaChatBubbleStyle)style {
+    if (style == ExteriaChatBubbleStyleStored()) return;
+    ExteriaChatSetBubbleStyle(style);
+    [self rebuild];
 }
 
 - (void)chooseListStyle:(ExteriaChatListStyle)style {

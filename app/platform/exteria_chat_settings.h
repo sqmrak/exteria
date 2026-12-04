@@ -24,6 +24,13 @@ void ExteriaChatSetBubbleRadius(NSInteger radius);
 NSInteger ExteriaChatClassicBubbleRadius(void);
 
 typedef enum {
+    ExteriaChatBubbleMaterial = 0,
+    ExteriaChatBubbleTelegram
+} ExteriaChatBubbleStyle;
+ExteriaChatBubbleStyle ExteriaChatBubbleStyleStored(void);
+void ExteriaChatSetBubbleStyle(ExteriaChatBubbleStyle style);
+
+typedef enum {
     /* a row of the chat list is the name and one line of the last message */
     ExteriaChatListTwoLines = 0,
     /* a row gives the last message a second line when it needs it */
@@ -184,7 +191,7 @@ BOOL ExteriaChatAppearanceChanged(void);
    person who never opens the screen sees the chat as it was */
 typedef enum {
     ExteriaChatFlagCommaAfterMention = 0,       /* a name picked at the start of the message is followed by a comma */
-    ExteriaChatFlagRemoveTail,                  /* a classic bubble has no tail */
+    ExteriaChatFlagRemoveTail,                  /* bubbles have no tail */
     ExteriaChatFlagEditedIcon,                  /* a pencil in the time line of an edited message instead of the word */
     ExteriaChatFlagPollResultsFirst,            /* the votes of a poll show before the account has voted, when the server counted them */
     ExteriaChatFlagForwardDate,                 /* the header of a forwarded message names the day the original was written */

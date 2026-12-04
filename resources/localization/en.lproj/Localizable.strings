@@ -1192,6 +1192,9 @@
 "chatset.theme.day" = "Switch to day theme";
 "chatset.theme.night" = "Switch to night theme";
 "chatset.theme.settings" = "Theme settings";
+"chatset.bubbles.header" = "Message bubble style";
+"chatset.bubbles.material" = "Material UI";
+"chatset.bubbles.telegram" = "Telegram";
 "chatset.corners.header" = "Message corners";
 "chatset.corners.row" = "Corner radius";
 "chatset.list.header" = "Chat list view";
@@ -1347,7 +1350,7 @@
 "chatset.hidestickertime" = "Hide time on stickers";
 "chatset.editedicon" = "Pencil instead of the word \"edited\"";
 "chatset.notail" = "No bubble tail";
-"chatset.notail.info" = "Classic theme only";
+"chatset.notail.info" = "Classic theme and Telegram-style bubbles";
 "chatset.hideshare" = "Hide the share button on posts";
 "chatset.noreactions.private" = "Hide reactions in private chats";
 "chatset.noreactions.groups" = "Hide reactions in groups";

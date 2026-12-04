@@ -38,6 +38,7 @@
 #import "exteria_blur.h"
 #import "exteria_classic_bubble.h"
 #import "exteria_imported_theme.h"
+#import "exteria_telegram_bubble.h"
 #import "exteria_burn_effect.h"
 #include "exteria_message_actions.h"
 
@@ -448,6 +449,9 @@ static void ExteriaDrawCallArrow(CGContextRef context, CGPoint origin, BOOL inco
         /* the content is laid out from the bubble's own corner, so a bubble with its tail on the left slides over by the tail */
         if (_tailWidth > 0 && !outgoing) CGContextTranslateCTM(context, _tailWidth, 0);
     } else {
+    } else if (ExteriaChatBubbleStyleStored() == ExteriaChatBubbleTelegram) {
+        ExteriaDrawTelegramBubble(context, self.bounds, outgoing, _item.joinsPrevious, _item.joinsNext, _tailWidth);
+        if (_tailWidth > 0 && !outgoing) CGContextTranslateCTM(context, _tailWidth, 0);
         CGRect rect = self.bounds;
         CGFloat inner = ExteriaBubbleRadius();
         CGFloat join = MIN(JOIN_RADIUS, inner);
@@ -1841,9 +1845,13 @@ static CGFloat ExteriaPictureSide(ExteriaChatItem *item) {
     _replyPreview.hidden = item.kind == ExteriaChatItemBubble || CGRectIsEmpty(item.replyFrame);
     _replyPreview.frame = CGRectOffset(item.replyFrame, bubble.origin.x, bubble.origin.y);
     [_replyPreview setNeedsDisplay];
-    /* a classic bubble ends its run with a tail, which takes a few points beside it. a picture without words is a frame around the picture, and a tail on it points at nothing */
+    /* the tail belongs to the last bubble in a run and stays clear of a standalone photo */
     BOOL pictureAlone = item.content == ExteriaChatItemContentPicture && !item.showsPoll && !item.textLayout;
-    CGFloat tail = ExteriaThemeIsClassic() && item.kind == ExteriaChatItemBubble && !item.bare && !pictureAlone && !item.joinsNext && !ExteriaChatFlagGet(ExteriaChatFlagRemoveTail) ? EXTERIA_CLASSIC_BUBBLE_TAIL : 0;
+    CGFloat tail = 0;
+    if (item.kind == ExteriaChatItemBubble && !item.bare && !pictureAlone && !item.joinsNext && !ExteriaChatFlagGet(ExteriaChatFlagRemoveTail)) {
+        if (ExteriaThemeIsClassic()) tail = EXTERIA_CLASSIC_BUBBLE_TAIL;
+        else if (ExteriaChatBubbleStyleStored() == ExteriaChatBubbleTelegram) tail = EXTERIA_TELEGRAM_BUBBLE_TAIL;
+    }
     _body.tailWidth = tail;
     CGRect bodyFrame = bubble;
     if (item.kind != ExteriaChatItemBubble && !CGRectIsEmpty(item.commentsFrame)) {
