@@ -64,8 +64,8 @@ exteria_status exteria_chat_sharing_request(exteria_arena *arena, const exteria_
     return status;
 }
 
-int exteria_copy_forward_allowed(exteria_preview_kind kind, int has_text, int has_file, int view_once, int64_t size, int32_t duration) {
-    if (view_once) return 0;
+int exteria_copy_forward_allowed(exteria_preview_kind kind, int has_text, int has_file, int unavailable, int64_t size, int32_t duration) {
+    if (unavailable) return 0;
     switch (kind) {
     case EXTERIA_PREVIEW_NONE:
     case EXTERIA_PREVIEW_TEXT: return has_text != 0;
@@ -87,7 +87,8 @@ uint32_t exteria_message_actions_for(const exteria_action_context *c) {
     int sent, words_only, may_write, may_edit;
     if (!c || c->service) return 0;
     sent = c->message_id > 0;
-    if (c->has_text) mask |= EXTERIA_ACTION_COPY | EXTERIA_ACTION_SELECT_TEXT;
+    int may_copy = c->view_once ? c->allow_view_once_copy : !c->protected_content || c->allow_protected_copy;
+    if (c->has_text && may_copy) mask |= EXTERIA_ACTION_COPY | EXTERIA_ACTION_SELECT_TEXT;
     if (!sent) return mask;
     words_only = c->media == EXTERIA_PREVIEW_NONE || c->media == EXTERIA_PREVIEW_TEXT;
     /* a broadcast channel is written to by its admins alone, and so replied in, pinned in and cleaned up by them */
@@ -124,6 +125,10 @@ uint32_t exteria_message_actions_for(const exteria_action_context *c) {
     if (c->music_saveable && c->media == EXTERIA_PREVIEW_AUDIO) mask |= EXTERIA_ACTION_SAVE_MUSIC;
     /* the server keeps statistics for a post once somebody saw or forwarded it, and shows them only to admins it flags with can_view_stats */
     if (c->broadcast && c->peer_kind == 3 && c->admin && c->can_view_stats && (c->views > 0 || c->forwards > 0)) mask |= EXTERIA_ACTION_STATISTICS;
+    if (!may_copy) mask &= ~(uint32_t)(EXTERIA_ACTION_COPY_PHOTO | EXTERIA_ACTION_GALLERY | EXTERIA_ACTION_REPEAT);
+    if (!may_copy || ((c->protected_content || c->view_once) && !c->copy_forwardable))
+        mask &= ~(uint32_t)(EXTERIA_ACTION_FORWARD | EXTERIA_ACTION_FORWARD_HIDDEN | EXTERIA_ACTION_SAVE);
+    if (c->view_once) mask &= ~(uint32_t)(EXTERIA_ACTION_REPEAT | EXTERIA_ACTION_BOOKMARK | EXTERIA_ACTION_UNBOOKMARK);
     return mask;
 }
 

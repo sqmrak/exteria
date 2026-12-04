@@ -6346,6 +6346,10 @@ static NSString *ExteriaMessageSummary(ExteriaMessage *message) {
     return NO;
 }
 
+- (BOOL)isCopyProtectedMessage:(ExteriaMessage *)message {
+    return message.noForwards || _dialog.noForwards || _channelFull.dialog.noForwards;
+}
+
 - (exteria_action_context)actionContextOfMessage:(ExteriaMessage *)message {
     exteria_action_context context;
     memset(&context, 0, sizeof(context));
@@ -6370,7 +6374,13 @@ static NSString *ExteriaMessageSummary(ExteriaMessage *message) {
     context.has_username = _channelFull.username.length > 0;
     context.pinned_now = _pinnedId && _pinnedId == message.messageId;
     context.saved_chat = _dialog.saved;
-    context.media_fetchable = message.media.file != nil;
+    context.media_fetchable = message.media.file != nil ||
+        (message.media.kind == EXTERIA_PREVIEW_PHOTO && message.media.fullPhotoFile != nil);
+    context.view_once = message.media.viewOnce;
+    context.allow_view_once_copy = context.view_once && ExteriaAllowsViewOnceCopy(message);
+    context.protected_content = [self isCopyProtectedMessage:message];
+    context.allow_protected_copy = ExteriaChatFlagGet(ExteriaChatFlagAyuCopyProtected);
+    context.copy_forwardable = (context.view_once || context.protected_content) && ExteriaCanCopyForward(message);
     context.translate_wanted = [self translateWantedForMessage:message];
     context.bookmarked = [[ExteriaBookmarks bookmarksForSession:_session] containsMessageId:message.messageId inDialog:_dialog];
     return context;
@@ -6484,12 +6494,12 @@ static NSArray *ExteriaMenuItems(const ExteriaMessageActionRow *table, size_t co
     /* a list of search results or pinned messages has no field to give way to the bar, so nothing is picked there */
     if (_pinnedList) mask &= ~(uint32_t)EXTERIA_ACTION_SELECT;
     /* the extra entries are the person's choice; the actions themselves stay available to a double tap */
-    if (!ExteriaChatFlagGet(ExteriaChatFlagMenuCopyPhoto)) mask &= ~(uint32_t)EXTERIA_ACTION_COPY_PHOTO;
+    if (!context.allow_view_once_copy && !ExteriaChatFlagGet(ExteriaChatFlagMenuCopyPhoto)) mask &= ~(uint32_t)EXTERIA_ACTION_COPY_PHOTO;
     if (!ExteriaChatFlagGet(ExteriaChatFlagMenuHistory)) mask &= ~(uint32_t)EXTERIA_ACTION_HISTORY;
     if (!ExteriaChatFlagGet(ExteriaChatFlagMenuReport)) mask &= ~(uint32_t)EXTERIA_ACTION_REPORT;
     if (!ExteriaChatFlagGet(ExteriaChatFlagMenuNoQuote)) mask &= ~(uint32_t)EXTERIA_ACTION_FORWARD_HIDDEN;
     if (!ExteriaChatFlagGet(ExteriaChatFlagMenuRemind)) mask &= ~(uint32_t)EXTERIA_ACTION_REMIND;
-    if (!ExteriaChatFlagGet(ExteriaChatFlagMenuSave)) mask &= ~(uint32_t)EXTERIA_ACTION_SAVE;
+    if (!context.allow_view_once_copy && !ExteriaChatFlagGet(ExteriaChatFlagMenuSave)) mask &= ~(uint32_t)EXTERIA_ACTION_SAVE;
     if (!ExteriaChatFlagGet(ExteriaChatFlagMenuRepeat)) mask &= ~(uint32_t)EXTERIA_ACTION_REPEAT;
     if (!ExteriaChatFlagGet(ExteriaChatFlagMenuDetails)) mask &= ~(uint32_t)EXTERIA_ACTION_DETAILS;
     if (!ExteriaChatFlagGet(ExteriaChatFlagMenuBookmark)) mask &= ~(uint32_t)(EXTERIA_ACTION_BOOKMARK | EXTERIA_ACTION_UNBOOKMARK);
@@ -6503,9 +6513,6 @@ static NSArray *ExteriaMenuItems(const ExteriaMessageActionRow *table, size_t co
     else if (message.messageId > 0 && message.reactions.count && _dialog.kind != EXTERIA_DIALOG_CHANNEL && _dialog.kind != EXTERIA_DIALOG_USER && _dialog.kind != EXTERIA_DIALOG_BOT &&
              !message.post && message.forwardKey >= 0 &&
              !(_dialog.topicId > 0 && message.messageId == _dialog.topicId)) mask |= EXTERIA_ACTION_REACTORS;
-    /* a one-time file must not be kept, sent on or sent again by this client */
-    if (ExteriaMessageIsViewOnce(message)) mask &= ~(uint32_t)(EXTERIA_ACTION_FORWARD | EXTERIA_ACTION_FORWARD_HIDDEN | EXTERIA_ACTION_SAVE | EXTERIA_ACTION_GALLERY |
-                                                              EXTERIA_ACTION_COPY_PHOTO | EXTERIA_ACTION_REPEAT | EXTERIA_ACTION_BOOKMARK | EXTERIA_ACTION_UNBOOKMARK);
     if (!mask) return;
     [self dismissInput];
     ExteriaWeakReference *weak = _weak;
@@ -6691,6 +6698,14 @@ static NSArray *ExteriaMenuItems(const ExteriaMessageActionRow *table, size_t co
 }
 
 - (void)performAction:(exteria_message_action)action onMessage:(ExteriaMessage *)message {
+    if (action & (EXTERIA_ACTION_COPY | EXTERIA_ACTION_SELECT_TEXT | EXTERIA_ACTION_COPY_PHOTO | EXTERIA_ACTION_GALLERY |
+                  EXTERIA_ACTION_FORWARD | EXTERIA_ACTION_FORWARD_HIDDEN | EXTERIA_ACTION_SAVE)) {
+        exteria_action_context context = [self actionContextOfMessage:message];
+        if (!(exteria_message_actions_for(&context) & action)) {
+            [self toast:NSLocalizedString(@"chat.copy.restricted", nil)];
+            return;
+        }
+    }
     switch (action) {
     case EXTERIA_ACTION_REACT: [self showReactionPickerForMessage:message]; break;
     case EXTERIA_ACTION_REPLY: [self beginReplyToMessage:message]; break;
@@ -7255,7 +7270,14 @@ static NSDate *ExteriaReminderDate(NSUInteger choice) {
 
 - (void)copySelected {
     NSMutableArray *texts = [NSMutableArray array];
-    for (ExteriaMessage *message in [self selectedMessages]) if (message.text.length) [texts addObject:message.text];
+    for (ExteriaMessage *message in [self selectedMessages]) {
+        exteria_action_context context = [self actionContextOfMessage:message];
+        if (!(exteria_message_actions_for(&context) & EXTERIA_ACTION_COPY)) {
+            [self toast:NSLocalizedString(@"chat.copy.restricted", nil)];
+            return;
+        }
+        [texts addObject:message.text];
+    }
     if (!texts.count) return;
     [UIPasteboard generalPasteboard].string = [texts componentsJoinedByString:@"\n"];
     [self toast:NSLocalizedString(@"profile.copied", nil)];
@@ -8915,14 +8937,15 @@ static UIImage *ExteriaRoundTorchImage(UIColor *color) {
     NSRange range = entity.range;
     if ((entity.style != ExteriaTextStyleCode && entity.style != ExteriaTextStylePre) || !range.length ||
         range.location > message.text.length || range.length > message.text.length - range.location) return;
-    if (message.noForwards || _dialog.noForwards || _channelFull.dialog.noForwards) {
+    BOOL allowProtected = ExteriaChatFlagGet(ExteriaChatFlagAyuCopyProtected);
+    if (!allowProtected && [self isCopyProtectedMessage:message]) {
         [self toast:NSLocalizedString(@"chat.copy.restricted", nil)];
         return;
     }
     NSString *code = [message.text substringWithRange:range];
     NSString *source = message.text;
     int32_t messageId = message.messageId;
-    if (_dialog.peerKind == 1 && !_dialog.saved) {
+    if (!allowProtected && _dialog.peerKind == 1 && !_dialog.saved) {
         ExteriaWeakReference *weak = _weak;
         [_session loadFullUserOfDialog:_dialog completion:^(ExteriaFullUser *user, NSString *errorName) {
             ExteriaChatController *chat = weak.target;
@@ -8936,7 +8959,7 @@ static UIImage *ExteriaRoundTorchImage(UIColor *color) {
                 [chat toast:NSLocalizedString(@"profile.copied", nil)];
             }
         }];
-    } else if (_dialog.peerKind == 3 && (!_channelFull || !_channelFull.membershipKnown)) {
+    } else if (!allowProtected && _dialog.peerKind == 3 && (!_channelFull || !_channelFull.membershipKnown)) {
         ExteriaWeakReference *weak = _weak;
         [_session loadFullChannelOfDialog:_dialog completion:^(ExteriaFullChannel *channel, NSString *errorName) {
             ExteriaChatController *chat = weak.target;
@@ -8960,7 +8983,8 @@ static UIImage *ExteriaRoundTorchImage(UIColor *color) {
 
 - (BOOL)codeCopyMessage:(int32_t)messageId stillMatches:(NSString *)source range:(NSRange)range style:(ExteriaTextStyle)style {
     ExteriaMessage *current = [self messageWithId:messageId];
-    if (!current || current.noForwards || _dialog.noForwards || _channelFull.dialog.noForwards || ![current.text isEqualToString:source]) return NO;
+    if (!current || ![current.text isEqualToString:source]) return NO;
+    if ([self isCopyProtectedMessage:current] && !ExteriaChatFlagGet(ExteriaChatFlagAyuCopyProtected)) return NO;
     BOOL found = NO;
     exteria_entity spoilers[EXTERIA_MESSAGE_ENTITIES_MAX];
     size_t count = 0;

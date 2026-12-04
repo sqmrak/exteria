@@ -5,6 +5,7 @@
 
 #import "exteria_alert_view.h"
 #import "exteria_chat_settings.h"
+#import "exteria_chat_item.h"
 #import "exteria_gift_screen.h"
 #import "exteria_message.h"
 #import "exteria_person.h"
@@ -14,11 +15,16 @@
 #import "exteria_custom_emoji_loader.h"
 #import "exteria_weak_reference.h"
 
-static BOOL ExteriaCanCopyForward(ExteriaMessage *message) {
+BOOL ExteriaAllowsViewOnceCopy(ExteriaMessage *message) {
+    return ExteriaChatFlagGet(ExteriaChatFlagAyuCopyViewOnce) && ExteriaMessageIsViewOnce(message) &&
+        message.media.file && !message.deletedLocally && !ExteriaViewOnceExpired(message);
+}
+
+BOOL ExteriaCanCopyForward(ExteriaMessage *message) {
     ExteriaMedia *media = message.media;
     BOOL fullPhoto = media.kind == EXTERIA_PREVIEW_PHOTO && media.fullPhotoFile != nil;
     return !message.service && exteria_copy_forward_allowed(media.kind, message.text.length > 0,
-        fullPhoto || media.file != nil, media.viewOnce, fullPhoto ? media.fullPhotoSize : media.size, media.duration);
+        fullPhoto || media.file != nil, media.viewOnce && !ExteriaAllowsViewOnceCopy(message), fullPhoto ? media.fullPhotoSize : media.size, media.duration);
 }
 
 static long long ExteriaCopyRandomId(void) {
@@ -30,13 +36,10 @@ static long long ExteriaCopyRandomId(void) {
 }
 
 static void ExteriaCopyMessagesWithLines(ExteriaSession *session, ExteriaMediaCache *cache, NSArray *messages, NSUInteger index, ExteriaDialog *target, NSDictionary *lines, void (^completion)(NSUInteger, NSString *));
-static void ExteriaCopyMessages(ExteriaSession *session, ExteriaMediaCache *cache, NSArray *messages, NSUInteger index, ExteriaDialog *target, void (^completion)(NSUInteger, NSString *)) {
-    ExteriaCopyMessagesWithLines(session, cache, messages, index, target, nil, completion);
-}
-
 static void ExteriaCopyMessagesWithLines(ExteriaSession *session, ExteriaMediaCache *cache, NSArray *messages, NSUInteger index, ExteriaDialog *target, NSDictionary *lines, void (^completion)(NSUInteger, NSString *)) {
     if (index >= messages.count) { completion(index, nil); return; }
     ExteriaMessage *message = [messages objectAtIndex:index];
+    if (!ExteriaCanCopyForward(message)) { completion(index, @"MEDIA_UNAVAILABLE"); return; }
     ExteriaMedia *media = message.media;
     long long randomId = ExteriaCopyRandomId();
     ExteriaSendCompletion done = ^(int32_t messageId, NSString *error) {
@@ -252,17 +255,21 @@ void ExteriaForwardMessages(ExteriaSession *session, ExteriaMediaCache *cache, E
 
 static void ExteriaForwardMessagesNow(ExteriaSession *session, ExteriaMediaCache *cache, ExteriaDialog *from, BOOL chatRestricted, NSArray *messages, ExteriaDialog *target, BOOL hideAuthor, void (^completion)(NSString *message)) {
     NSMutableArray *ids = [NSMutableArray arrayWithCapacity:messages.count];
-    BOOL restricted = chatRestricted;
+    BOOL restricted = chatRestricted, hasViewOnce = NO;
     for (ExteriaMessage *message in messages) {
         [ids addObject:[NSNumber numberWithInt:message.messageId]];
         restricted = restricted || message.noForwards;
+        hasViewOnce = hasViewOnce || message.media.viewOnce;
     }
     BOOL allowCopy = ExteriaChatFlagGet(ExteriaChatFlagAyuCopyProtected);
     __block NSDictionary *authorLines = nil;
     void (^copy)(void) = ^{
         /* a poll, a place or a contact in the pick cannot be sent again; the rest of a pick must still go, and the person is told how many stayed behind */
         NSMutableArray *copyable = [NSMutableArray arrayWithCapacity:messages.count];
-        for (ExteriaMessage *message in messages) if (ExteriaCanCopyForward(message)) [copyable addObject:message];
+        for (ExteriaMessage *message in messages) {
+            if (!message.media.viewOnce && !allowCopy && (chatRestricted || message.noForwards)) continue;
+            if (ExteriaCanCopyForward(message)) [copyable addObject:message];
+        }
         long skipped = (long)(messages.count - copyable.count);
         if (!copyable.count) { completion(NSLocalizedString(@"ayu.copyprotected.failed", nil)); return; }
         ExteriaCopyMessagesWithLines(session, cache, copyable, 0, target, authorLines, ^(NSUInteger sent, NSString *error) {
@@ -285,12 +292,12 @@ static void ExteriaForwardMessagesNow(ExteriaSession *session, ExteriaMediaCache
                 if (!person.name.length) continue;
                 [lines setObject:person.username.length ? [NSString stringWithFormat:@"%@ @%@", person.name, person.username] : person.name forKey:key];
             }
-            authorLines = [lines retain];
+            authorLines = lines;
             copy();
         }];
         return;
     }
-    if (allowCopy && restricted) { copy(); return; }
+    if (hasViewOnce || (allowCopy && restricted)) { copy(); return; }
     [session forwardMessageIds:ids fromDialog:from toDialog:target hideAuthor:hideAuthor completion:^(NSString *error) {
         if (allowCopy && ([error isEqualToString:@"CHAT_FORWARDS_RESTRICTED"] || [error isEqualToString:@"MESSAGE_COPYRIGHTED"])) copy();
         else completion(error ? ExteriaGiftErrorText(error) : nil);

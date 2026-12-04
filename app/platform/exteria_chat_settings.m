@@ -395,6 +395,7 @@ static const struct { NSString *key; BOOL fallback; } ExteriaChatFlagTable[Exter
     [ExteriaChatFlagHideWaves] = {@"exteria.chat.hidewaves", NO},
     [ExteriaChatFlagShowMessageEmojiStatus] = {@"exteria.chat.messageemojistatus", YES},
     [ExteriaChatFlagShowReplyCustomEmoji] = {@"exteria.chat.replycustomemoji", YES},
+    [ExteriaChatFlagAyuCopyViewOnce] = {@"exteria.ayu.copyviewonce", NO},
     [ExteriaChatFlagAyuCopyProtected] = {@"exteria.ayu.copyprotected", NO},
     [ExteriaChatFlagSenderAvatars] = {@"exteria.chat.senderavatars", NO},
     [ExteriaChatFlagHideSearchBar] = {@"exteria.chat.hidesearch", NO},
@@ -550,8 +551,8 @@ void ExteriaChatResetAppearance(void) {
     ExteriaTrace(@"RESET appearance");
     [[NSUserDefaults standardUserDefaults] removeObjectForKey:ExteriaChatTextSizeKey];
     [[NSUserDefaults standardUserDefaults] removeObjectForKey:ExteriaChatBubbleRadiusKey];
-    if (![[NSUserDefaults standardUserDefaults] synchronize]) NSLog(@"exteria: the chat appearance was not reset on disk");
     if (!ExteriaThemeIsClassic()) [[NSUserDefaults standardUserDefaults] removeObjectForKey:ExteriaChatBubbleStyleKey];
+    if (![[NSUserDefaults standardUserDefaults] synchronize]) NSLog(@"exteria: the chat appearance was not reset on disk");
     [[NSNotificationCenter defaultCenter] postNotificationName:ExteriaChatSettingsDidChangeNotification object:nil];
 }
 

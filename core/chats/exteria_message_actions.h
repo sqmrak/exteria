@@ -81,6 +81,11 @@ typedef struct exteria_action_context {
     uint8_t admin;              /* the account owns or administers the broadcast channel */
     uint8_t can_view_stats;     /* the server named the statistics readable by this account, which it does not for an admin of a small channel or one without the right */
     uint8_t forwarded;          /* the message carries a forward header */
+    uint8_t protected_content;
+    uint8_t allow_protected_copy;
+    uint8_t view_once;
+    uint8_t allow_view_once_copy;
+    uint8_t copy_forwardable;
     uint8_t music_saveable;     /* the message is a song with a file the server can put on the profile */
     int32_t views;              /* what the server counted for a channel post */
     int32_t forwards;
@@ -122,7 +127,7 @@ exteria_status exteria_group_read_dates_parse(const exteria_tl_value *answer, ex
    request fail */
 uint32_t exteria_selection_actions(const uint32_t *masks, size_t count);
 
-int exteria_copy_forward_allowed(exteria_preview_kind kind, int has_text, int has_file, int view_once, int64_t size, int32_t duration);
+int exteria_copy_forward_allowed(exteria_preview_kind kind, int has_text, int has_file, int unavailable, int64_t size, int32_t duration);
 
 /* at most EXTERIA_MESSAGES_MAX messages in one request */
 

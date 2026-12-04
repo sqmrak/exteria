@@ -16,6 +16,38 @@ static void test_copy_forward(void) {
     CHECK(!exteria_copy_forward_allowed(EXTERIA_PREVIEW_POLL, 1, 0, 0, 0, 0));
 }
 
+static void test_copy_permissions(void) {
+    exteria_action_context context;
+    memset(&context, 0, sizeof(context));
+    context.message_id = 1;
+    context.media = EXTERIA_PREVIEW_PHOTO;
+    context.media_fetchable = 1;
+    context.has_text = 1;
+    context.copy_forwardable = 1;
+    context.protected_content = 1;
+    uint32_t copying = EXTERIA_ACTION_COPY | EXTERIA_ACTION_SELECT_TEXT | EXTERIA_ACTION_COPY_PHOTO | EXTERIA_ACTION_GALLERY;
+    uint32_t forwarding = EXTERIA_ACTION_FORWARD | EXTERIA_ACTION_FORWARD_HIDDEN | EXTERIA_ACTION_SAVE;
+    CHECK_EQ_INT(exteria_message_actions_for(&context) & (copying | forwarding), 0);
+    context.allow_protected_copy = 1;
+    CHECK_EQ_INT(exteria_message_actions_for(&context) & (copying | forwarding), copying | forwarding);
+    context.copy_forwardable = 0;
+    CHECK_EQ_INT(exteria_message_actions_for(&context) & (copying | forwarding), copying);
+
+    context.view_once = 1;
+    context.copy_forwardable = 1;
+    CHECK_EQ_INT(exteria_message_actions_for(&context) & (copying | forwarding), 0);
+    context.allow_view_once_copy = 1;
+    context.allow_protected_copy = 0;
+    CHECK_EQ_INT(exteria_message_actions_for(&context) & (copying | forwarding), copying | forwarding);
+    CHECK_EQ_INT(exteria_message_actions_for(&context) & EXTERIA_ACTION_BOOKMARK, 0);
+    context.media = EXTERIA_PREVIEW_VOICE;
+    context.has_text = 0;
+    CHECK_EQ_INT(exteria_message_actions_for(&context) & (copying | forwarding), forwarding);
+    context.allow_view_once_copy = 0;
+    context.media_fetchable = 0;
+    CHECK_EQ_INT(exteria_message_actions_for(&context) & (copying | forwarding), 0);
+}
+
 static void test_code_spoilers(void) {
     exteria_entity entities[2];
     memset(entities, 0, sizeof(entities));
@@ -791,6 +823,7 @@ static void test_schedule(void) {
 
 int main(void) {
     test_copy_forward();
+    test_copy_permissions();
     test_code_spoilers();
     test_ghost_read_policy();
     exteria_arena_init(&arena, 4u * 1024u * 1024u);
