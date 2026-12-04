@@ -2080,11 +2080,6 @@
 "proxy.select" = "Использовать";
 "proxy.remove" = "Удалить";
 "proxy.limit" = "Можно сохранить не больше 64 прокси.";
-"proxy.current" = "Текущий прокси";
-"proxy.link.hint" = "tg://proxy или tg://socks";
-"proxy.info" = "Через прокси идут сообщения и файлы Telegram. Звонки и веб-страницы используют Shiro или прямое соединение.";
-"group.tab.voice" = "Голосовые";
-"group.tab.failed" = "Не удалось загрузить раздел";
 "proxy.ws.route.wss" = "Приоритет для Telegram";
 "proxy.ws.route.off" = "Выключен";
 "proxy.ws.route.link" = "Приоритет у прокси по ссылке";
@@ -2098,6 +2093,11 @@
 "proxy.ws.test.failed" = "Не удалось открыть WebSocket до DC 2";
 "proxy.ws.info" = "Сообщения и файлы идут через защищённый WebSocket Telegram. Резервный TCP используется, если WebSocket недоступен или Telegram отклоняет подключение.";
 "proxy.links.header" = "Прокси по ссылке";
+"proxy.current" = "Текущий прокси";
+"proxy.link.hint" = "tg://proxy или tg://socks";
+"proxy.info" = "Через прокси идут сообщения и файлы Telegram. Звонки и веб-страницы используют Shiro или прямое соединение.";
+"group.tab.voice" = "Голосовые";
+"group.tab.failed" = "Не удалось загрузить раздел";
 "chat.status.telegram" = "Служебные уведомления";
 "profile.contact.edit" = "Изменить контакт";
 "profile.contact.placeholder" = "Имя и фамилия";
@@ -2531,6 +2531,7 @@
 "logs.export.info" = "exteria-[никнейм].zip со всеми логами и заметкой об устройстве уйдёт @sqmrak файлом";
 "logs.export.failed" = "Не удалось упаковать логи.";
 "logs.export.sent" = "Ваши логи успешно отправлены главному разработчику.";
+"logs.export.recipient" = "Telegram ещё не передал этому аккаунту данные для отправки разработчику. Откройте чат с ведущим разработчиком и повторите экспорт.";
 "logs.export.unsent" = "Не удалось отправить логи разработчику. Проверьте соединение и попробуйте ещё раз.";
 "logs.share.unavailable" = "Эта система не может поделиться файлом.";
 "logs.loading" = "Загрузка...";

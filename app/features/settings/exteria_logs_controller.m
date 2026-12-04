@@ -295,14 +295,14 @@ static UIColor *ExteriaLogLineColor(NSString *line) {
 
 /* the archive goes to the developer as a file in a private message, with no share sheet in between; a send that failed says so, and the logs stay where they are */
 - (void)deliverArchive:(NSString *)archive {
-    ExteriaProblemReportSendArchive(_session, archive, ^(BOOL sent) {
+    ExteriaProblemReportSendArchive(_session, archive, ^(NSString *failureKey) {
         dispatch_async(dispatch_get_main_queue(), ^{
-            if (sent) {
+            if (!failureKey) {
                 [[NSFileManager defaultManager] removeItemAtPath:archive error:NULL];
                 ExteriaShowNotice(nil, NSLocalizedString(@"logs.export.sent", nil));
                 return;
             }
-            ExteriaShowNotice(nil, NSLocalizedString(@"logs.export.unsent", nil));
+            ExteriaShowNotice(nil, NSLocalizedString(failureKey, nil));
         });
     });
 }
