@@ -5,14 +5,12 @@
 #import "exteria_bookmarks_controller.h"
 #import "exteria_chat_controller.h"
 #import "exteria_dialog.h"
-#import "exteria_more_settings_controller.h"
+#import "exteria_proxy_controller.h"
 #import "exteria_person.h"
 #import "exteria_popup_menu.h"
-#import "exteria_proxy_settings.h"
 #import "exteria_session_channels.h"
 #import "exteria_symbol.h"
 #import "exteria_theme.h"
-#include "exteria_proxy.h"
 
 @interface ExteriaChatsMenu () {
     ExteriaSession *_session;
@@ -54,39 +52,28 @@
 
 - (void)showInView:(UIView *)view anchor:(CGPoint)anchor {
     BOOL dark = ExteriaThemeIsDark();
-    /* the list of proxies is one tap away only while one is on, which is when the connection may need it changed */
-    exteria_proxy proxy;
-    BOOL proxyEnabled = NO;
-    exteria_status proxyStatus = ExteriaProxyRead(&proxy, &proxyEnabled);
-    exteria_wipe(&proxy, sizeof(proxy));
-    if (proxyStatus != EXTERIA_OK) NSLog(@"exteria: proxy settings unavailable: %s", exteria_status_name(proxyStatus));
-    NSMutableArray *titles = [NSMutableArray arrayWithObjects:NSLocalizedString(dark ? @"menu.day" : @"menu.night", nil), NSLocalizedString(@"menu.group", nil),
-                              NSLocalizedString(@"menu.channel", nil), NSLocalizedString(@"menu.saved", nil), NSLocalizedString(@"bookmarks.title", nil), nil];
+    NSArray *titles = [NSArray arrayWithObjects:NSLocalizedString(dark ? @"menu.day" : @"menu.night", nil), NSLocalizedString(@"menu.group", nil),
+        NSLocalizedString(@"menu.channel", nil), NSLocalizedString(@"menu.saved", nil), NSLocalizedString(@"bookmarks.title", nil),
+        NSLocalizedString(@"proxy.title", nil), nil];
     ExteriaSymbol symbols[] = {dark ? ExteriaSymbolSun : ExteriaSymbolMoon, ExteriaSymbolPerson, ExteriaSymbolMegaphone, ExteriaSymbolBookmark, ExteriaSymbolStar, ExteriaSymbolLock};
-    NSUInteger proxyIndex = NSNotFound;
-    if (proxyEnabled) {
-        proxyIndex = titles.count;
-        [titles addObject:NSLocalizedString(@"proxy.title", nil)];
-    }
     /* the card's handler holds this object, which the screen that made it does not keep */
     [self retain];
     ExteriaPopupMenu *menu = [[[ExteriaPopupMenu alloc] initWithTitles:titles symbols:symbols handler:^(NSUInteger index) {
-        if (index == proxyIndex) [self openProxyList];
-        else switch (index) {
+        switch (index) {
         case 0: [self toggleDayNight]; break;
         case 1: [self askNameForMegagroup:YES]; break;
         case 2: [self askNameForMegagroup:NO]; break;
         case 3: [self openSavedMessages]; break;
-        default: [self openBookmarks]; break;
+        case 4: [self openBookmarks]; break;
+        case 5: [self openProxyList]; break;
         }
         [self autorelease];
     }] autorelease];
     [menu showInView:view anchor:anchor];
 }
 
-/* the proxies are kept on the More page of the settings, with the switch and the link prompt */
 - (void)openProxyList {
-    [_host.navigationController pushViewController:[[[ExteriaMoreSettingsController alloc] initWithSession:_session] autorelease] animated:YES];
+    [_host.navigationController pushViewController:[[[ExteriaProxyController alloc] init] autorelease] animated:YES];
 }
 
 - (void)openBookmarks {

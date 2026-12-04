@@ -59,11 +59,12 @@ web links open in exteria, the system browser, or an installed chrome, firefox o
 
 ## proxy
 
-add a `tg://proxy`, `tg://socks`, `t.me/proxy` or `t.me/socks` link on the welcome screen or in more settings.
+add a `tg://proxy`, `tg://socks`, `t.me/proxy` or `t.me/socks` link on the welcome screen or in proxy, from the chats menu or more settings.
 
 - mtproto: plain, `dd` and `ee` secrets; socks5: username and password
 - up to 64 links, kept in the keychain or in `Application Support/Exteria/proxy-link`
 - telegram connections use the proxy, through shiro when it is on; calls and web pages do not
+- tg ws proxy and tcp fallback are on by default and can be changed in proxy. with direct routing, chats and media try `kwsN.web.telegram.org/apiws`. the websocket test checks the tls connection and upgrade on dc 2
 
 ## plugins
 

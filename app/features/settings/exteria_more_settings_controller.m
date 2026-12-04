@@ -4,14 +4,13 @@
 #import "exteria_chat_settings.h"
 #import "exteria_gift_screen.h"
 #import "exteria_problem_report.h"
-#import "exteria_proxy_settings.h"
+#import "exteria_proxy_controller.h"
 #import "exteria_session_data.h"
 #import "exteria_settings_reset.h"
 #import "exteria_sheet.h"
 #import "exteria_symbol.h"
 #import "exteria_theme.h"
 #import "exteria_weak_reference.h"
-#include "exteria_bytes.h"
 
 @interface ExteriaMoreSettingsController () {
     ExteriaSession *_session;
@@ -120,48 +119,12 @@ static NSString *ExteriaDeleteErrorText(NSString *errorName) {
                                                            footer:nil
                                                              rows:[NSArray arrayWithObject:reports]]];
 
-    exteria_proxy proxy;
-    BOOL proxyEnabled = NO;
-    exteria_status proxyStatus = ExteriaProxyRead(&proxy, &proxyEnabled);
-    exteria_wipe(&proxy, sizeof(proxy));
-    ExteriaSettingsRow *proxyToggle = [ExteriaSettingsRow switchRowWithTitle:NSLocalizedString(@"proxy.current", nil)
-        subtitle:ExteriaProxyDisplay() on:proxyEnabled toggle:^(BOOL on) {
-            exteria_status status = ExteriaProxySetEnabled(on);
-            if (status != EXTERIA_OK) ExteriaGiftAlert(nil, NSLocalizedString(status == EXTERIA_E_NOTFOUND ? @"proxy.invalid" : @"proxy.savefailed", nil));
-            [(ExteriaMoreSettingsController *)weak.target rebuild];
-        }];
-    if (proxyStatus != EXTERIA_OK) NSLog(@"exteria: proxy settings unavailable: %s", exteria_status_name(proxyStatus));
-    ExteriaSettingsRow *proxyAdd = [ExteriaSettingsRow rowWithTitle:NSLocalizedString(@"proxy.add", nil) value:nil tap:^{
-        ExteriaPromptText(NSLocalizedString(@"proxy.add", nil), nil, nil, NSLocalizedString(@"proxy.link.hint", nil), ^(NSString *text) {
-            if (!text.length) return;
-            exteria_status status = ExteriaProxyStoreLink([text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]]);
-            if (status != EXTERIA_OK) ExteriaGiftAlert(nil, NSLocalizedString(status == EXTERIA_E_LIMIT ? @"proxy.limit" : status == EXTERIA_E_STORAGE ? @"proxy.savefailed" : @"proxy.invalid", nil));
-            [(ExteriaMoreSettingsController *)weak.target rebuild];
-        });
-    }];
-    NSMutableArray *proxyRows = [NSMutableArray arrayWithObject:proxyToggle];
-    NSArray *savedProxies = nil;
-    exteria_status listStatus = ExteriaProxyList(&savedProxies);
-    if (listStatus != EXTERIA_OK) {
-        NSLog(@"exteria: saved proxies unavailable: %s", exteria_status_name(listStatus));
-        [proxyRows addObject:[ExteriaSettingsRow rowWithTitle:NSLocalizedString(@"proxy.savefailed", nil) value:nil tap:nil]];
-    }
-    for (NSUInteger i = 0; i < savedProxies.count; ++i) {
-        NSDictionary *entry = [savedProxies objectAtIndex:i];
-        NSString *address = [entry objectForKey:@"address"];
-        BOOL selected = [[entry objectForKey:@"selected"] boolValue];
-        [proxyRows addObject:[ExteriaSettingsRow checkRowWithTitle:address subtitle:nil checked:selected tap:^{
+    ExteriaSettingsRow *proxy = [ExteriaSettingsRow rowWithSymbol:ExteriaSymbolLink tone:ExteriaSettingsToneBlue
+        title:NSLocalizedString(@"proxy.title", nil) subtitle:nil value:nil tap:^{
             ExteriaMoreSettingsController *page = weak.target;
-            if (!page) return;
-            ExteriaSettingsChoose(page, address, [NSArray arrayWithObjects:NSLocalizedString(@"proxy.select", nil), NSLocalizedString(@"proxy.remove", nil), nil], ^(NSUInteger action) {
-                exteria_status status = action == 0 ? ExteriaProxySelect(i) : ExteriaProxyRemove(i);
-                if (status != EXTERIA_OK) ExteriaGiftAlert(nil, NSLocalizedString(@"proxy.savefailed", nil));
-                [(ExteriaMoreSettingsController *)weak.target rebuild];
-            });
-        }]];
-    }
-    [proxyRows addObject:proxyAdd];
-    [sections addObject:[ExteriaSettingsSection sectionWithHeader:NSLocalizedString(@"proxy.title", nil) footer:NSLocalizedString(@"proxy.info", nil) rows:proxyRows]];
+            [page.navigationController pushViewController:[[[ExteriaProxyController alloc] init] autorelease] animated:YES];
+        }];
+    [sections addObject:[ExteriaSettingsSection sectionWithHeader:nil footer:nil rows:[NSArray arrayWithObject:proxy]]];
 
     [sections addObject:[ExteriaSettingsSection sectionWithHeader:NSLocalizedString(@"more.experimental", nil) footer:NSLocalizedString(@"more.localpremium.info", nil)
                                                              rows:[NSArray arrayWithObject:[self flagRow:@"more.localpremium" info:nil flag:ExteriaChatFlagLocalPremium rebuild:YES]]]];

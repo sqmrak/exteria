@@ -8,6 +8,7 @@
 
 typedef struct exteria_mt_socket {
     int fd;
+    struct exteria_mt_ws *ws;
     /* set by exteria_mt_socket_start_faketls: what the records of the fake TLS layer keep between reads; owned by the socket */
     struct exteria_mt_faketls *tls;
 } exteria_mt_socket;
@@ -31,5 +32,12 @@ exteria_status exteria_mt_socket_start_faketls(exteria_mt_socket *s, const uint8
 exteria_status exteria_mt_socket_write_all(exteria_mt_socket *s, const uint8_t *data, size_t len, int timeout_ms);
 exteria_status exteria_mt_socket_read(exteria_mt_socket *s, uint8_t *buf, size_t cap, size_t *got, int timeout_ms);
 void exteria_mt_socket_close(exteria_mt_socket *s);
+
+exteria_status exteria_mt_socket_connect_ws(exteria_mt_socket *socket, const char *host, uint16_t port,
+                                          const char *roots, size_t roots_len, int timeout_ms);
+int exteria_mt_socket_pending(const exteria_mt_socket *socket);
+void exteria_mt_ws_close(struct exteria_mt_ws *ws);
+exteria_status exteria_mt_ws_write(struct exteria_mt_ws *ws, const uint8_t *data, size_t len, int timeout_ms);
+exteria_status exteria_mt_ws_read(struct exteria_mt_ws *ws, uint8_t *buf, size_t cap, size_t *got, int timeout_ms);
 
 #endif

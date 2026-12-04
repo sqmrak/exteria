@@ -6,6 +6,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
+#include <openssl/rand.h>
 
 #include <openssl/bio.h>
 #include <openssl/err.h>
@@ -102,17 +104,17 @@ static exteria_status flush(io *c) {
 }
 
 /* one read from the socket into OpenSSL's input */
-static exteria_status fill(io *c) {
+static exteria_status fill_with_poll(io *c, int poll_only) {
     uint8_t buf[READ_STEP];
     size_t got = 0;
     int left = time_left(c);
     exteria_status s;
     if (c->eof) return EXTERIA_E_EOF;
-    if (left == 0) return EXTERIA_E_TIMEOUT;
+    if (left == 0 && !poll_only) return EXTERIA_E_TIMEOUT;
     do {
-        s = exteria_mt_socket_read(&c->socket, buf, sizeof(buf), &got, left > 100 ? 100 : left);
+        s = exteria_mt_socket_read(&c->socket, buf, sizeof(buf), &got, poll_only ? 0 : (left > 100 ? 100 : left));
         left = time_left(c);
-    } while (s == EXTERIA_E_TIMEOUT && left > 0);
+    } while (!poll_only && s == EXTERIA_E_TIMEOUT && left > 0);
     if (s == EXTERIA_E_EOF) {
         c->eof = 1;
         return EXTERIA_E_EOF;
@@ -120,6 +122,10 @@ static exteria_status fill(io *c) {
     if (s != EXTERIA_OK) return s == EXTERIA_E_TIMEOUT ? s : EXTERIA_E_IO;
     if (BIO_write(c->rbio, buf, (int)got) != (int)got) return EXTERIA_E_IO;
     return EXTERIA_OK;
+}
+
+static exteria_status fill(io *c) {
+    return fill_with_poll(c, 0);
 }
 
 static int load_roots(SSL_CTX *ctx, const char *pem, size_t len) {
@@ -190,6 +196,39 @@ static void close_io(io *c) {
     c->ssl = NULL;
 }
 
+static exteria_status tls_write(io *c, const uint8_t *data, size_t len) {
+    while (len) {
+        ERR_clear_error();
+        int n = SSL_write(c->ssl, data, (int)len);
+        int err = n > 0 ? SSL_ERROR_NONE : SSL_get_error(c->ssl, n);
+        exteria_status status = flush(c);
+        if (status != EXTERIA_OK) return status;
+        if (n > 0) {
+            data += n;
+            len -= (size_t)n;
+        } else if (err == SSL_ERROR_WANT_READ) {
+            status = fill(c);
+            if (status != EXTERIA_OK) return status;
+        } else if (err != SSL_ERROR_WANT_WRITE) {
+            return EXTERIA_E_IO;
+        }
+    }
+    return EXTERIA_OK;
+}
+
+static exteria_status write_request(io *c, const char *head, size_t head_len, const uint8_t *body, size_t body_len) {
+    if (!body_len) return tls_write(c, (const uint8_t *)head, head_len);
+    size_t total = head_len + body_len;
+    uint8_t *all = malloc(total);
+    if (!all) return EXTERIA_E_NOMEM;
+    memcpy(all, head, head_len);
+    memcpy(all + head_len, body, body_len);
+    exteria_status status = tls_write(c, all, total);
+    exteria_wipe(all, total);
+    free(all);
+    return status;
+}
+
 /* validates the request, dials, checks the chain and the name, and writes the request; on success the caller owns the connection and closes it */
 static exteria_status open_request(const exteria_https_request *request, const char *method, io *c) {
     SSL_CTX *ctx = NULL;
@@ -202,7 +241,18 @@ static exteria_status open_request(const exteria_https_request *request, const c
         has_line_break(request->path) || strchr(request->host, ' ') || strchr(request->path, ' ')) {
         return EXTERIA_E_ARG;
     }
-    status = build_request(request, method, head, sizeof(head), &head_len);
+    if (method) {
+        status = build_request(request, method, head, sizeof(head), &head_len);
+    } else {
+        /* an upgrade has its own connection header and no HTTP body */
+        int n = snprintf(head, sizeof(head),
+                         "GET /apiws HTTP/1.1\r\nHost: %s\r\nUpgrade: websocket\r\n"
+                         "Connection: Upgrade\r\nSec-WebSocket-Version: 13\r\n"
+                         "Sec-WebSocket-Protocol: binary\r\nOrigin: https://web.telegram.org\r\n"
+                         "Sec-WebSocket-Key: %s\r\n\r\n", request->host, request->headers[0]);
+        status = n > 0 && (size_t)n < sizeof(head) ? EXTERIA_OK : EXTERIA_E_ARG;
+        if (status == EXTERIA_OK) head_len = (size_t)n;
+    }
     if (status != EXTERIA_OK) return status;
     memset(c, 0, sizeof(*c));
     c->request = request;
@@ -254,10 +304,10 @@ static exteria_status open_request(const exteria_https_request *request, const c
         int err;
         ERR_clear_error();
         rc = SSL_do_handshake(c->ssl);
+        err = rc == 1 ? SSL_ERROR_NONE : SSL_get_error(c->ssl, rc);
         status = flush(c);
         if (status != EXTERIA_OK) goto fail;
         if (rc == 1) break;
-        err = SSL_get_error(c->ssl, rc);
         if (err == SSL_ERROR_WANT_READ) {
             status = fill(c);
             if (status == EXTERIA_E_EOF) status = EXTERIA_E_IO;
@@ -278,51 +328,8 @@ static exteria_status open_request(const exteria_https_request *request, const c
         goto fail;
     }
 
-    /* the request, header and body in one write */
-    {
-        size_t total = head_len + request->body_len, sent = 0;
-        uint8_t *all = (uint8_t *)malloc(total);
-        if (!all) {
-            status = EXTERIA_E_NOMEM;
-            goto fail;
-        }
-        memcpy(all, head, head_len);
-        if (request->body_len) memcpy(all + head_len, request->body, request->body_len);
-        while (sent < total) {
-            int w;
-            ERR_clear_error();
-            w = SSL_write(c->ssl, all + sent, (int)(total - sent));
-            if (w > 0) {
-                sent += (size_t)w;
-                status = flush(c);
-                if (status != EXTERIA_OK) {
-                    exteria_wipe(all, total);
-                    free(all);
-                    goto fail;
-                }
-                continue;
-            }
-            if (SSL_get_error(c->ssl, w) != SSL_ERROR_WANT_WRITE && SSL_get_error(c->ssl, w) != SSL_ERROR_WANT_READ) {
-                exteria_wipe(all, total);
-                free(all);
-                status = EXTERIA_E_IO;
-                goto fail;
-            }
-            status = flush(c);
-            if (status != EXTERIA_OK) {
-                exteria_wipe(all, total);
-                free(all);
-                goto fail;
-            }
-            if (SSL_get_error(c->ssl, w) == SSL_ERROR_WANT_READ && (status = fill(c)) != EXTERIA_OK) {
-                exteria_wipe(all, total);
-                free(all);
-                goto fail;
-            }
-        }
-        exteria_wipe(all, total);
-        free(all);
-    }
+    status = write_request(c, head, head_len, request->body, request->body_len);
+    if (status != EXTERIA_OK) goto fail;
     return EXTERIA_OK;
 fail:
     close_io(c);
@@ -506,4 +513,226 @@ void exteria_https_response_free(exteria_https_response *response) {
         free(response->body);
     }
     memset(response, 0, sizeof(*response));
+}
+
+#define WS_FRAME_MAX (4u * 1024u * 1024u)
+
+struct exteria_mt_ws {
+    io stream;
+    uint8_t header[10];
+    size_t header_len;
+    size_t remaining;
+    int fragmented;
+    int control;
+};
+
+static exteria_status tls_read(io *c, uint8_t *out, size_t cap, size_t *got, int poll_only) {
+    for (;;) {
+        ERR_clear_error();
+        int n = SSL_read(c->ssl, out, (int)cap);
+        int err = n > 0 ? SSL_ERROR_NONE : SSL_get_error(c->ssl, n);
+        exteria_status status = flush(c);
+        if (status != EXTERIA_OK) return status;
+        if (n > 0) {
+            *got = (size_t)n;
+            return EXTERIA_OK;
+        }
+        if (err == SSL_ERROR_ZERO_RETURN) return EXTERIA_E_EOF;
+        if (err != SSL_ERROR_WANT_READ) return EXTERIA_E_IO;
+        status = fill_with_poll(c, poll_only);
+        if (status != EXTERIA_OK) return status;
+    }
+}
+
+static int header_has_token(const char *value, const char *token) {
+    size_t n = strlen(token);
+    while (*value) {
+        const char *end = strchr(value, ',');
+        if (!end) end = value + strlen(value);
+        while (value < end && (*value == ' ' || *value == '\t')) ++value;
+        const char *trim = end;
+        while (trim > value && (trim[-1] == ' ' || trim[-1] == '\t')) --trim;
+        if ((size_t)(trim - value) == n && !strncasecmp(value, token, n)) return 1;
+        value = *end ? end + 1 : end;
+    }
+    return 0;
+}
+
+static exteria_status check_upgrade(char *head, const char *accept) {
+    char *end = strstr(head, "\r\n");
+    unsigned seen = 0;
+    if (!end || strncmp(head, "HTTP/1.1 101", 12) || (head[12] != ' ' && head[12] != '\r'))
+        return EXTERIA_E_UNSUPPORTED;
+    for (char *line = end + 2; *line != '\r'; line = end + 2) {
+        end = strstr(line, "\r\n");
+        if (!end) return EXTERIA_E_MALFORMED;
+        *end = 0;
+        char *value = strchr(line, ':');
+        if (!value) return EXTERIA_E_MALFORMED;
+        *value++ = 0;
+        while (*value == ' ' || *value == '\t') ++value;
+        char *last = end;
+        while (last > value && (last[-1] == ' ' || last[-1] == '\t')) *--last = 0;
+        unsigned field;
+        int valid;
+        if (!strcasecmp(line, "Upgrade")) {
+            field = 1;
+            valid = header_has_token(value, "websocket");
+        } else if (!strcasecmp(line, "Connection")) {
+            field = 2;
+            valid = header_has_token(value, "upgrade");
+        } else if (!strcasecmp(line, "Sec-WebSocket-Accept")) {
+            field = 4;
+            valid = !strcmp(value, accept);
+        } else if (!strcasecmp(line, "Sec-WebSocket-Protocol")) {
+            field = 8;
+            valid = !strcmp(value, "binary");
+        } else if (!strcasecmp(line, "Sec-WebSocket-Extensions")) {
+            return EXTERIA_E_MALFORMED;
+        } else {
+            continue;
+        }
+        if (!valid || (seen & field)) return EXTERIA_E_MALFORMED;
+        seen |= field;
+    }
+    return seen == 15 ? EXTERIA_OK : EXTERIA_E_MALFORMED;
+}
+
+exteria_status exteria_mt_socket_connect_ws(exteria_mt_socket *socket, const char *host, uint16_t port,
+                                          const char *roots, size_t roots_len, int timeout_ms) {
+    static const char guid[] = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
+    uint8_t nonce[16], digest[20];
+    char key[25], input[sizeof(key) + sizeof(guid)], accept[29], head[4097];
+    unsigned digest_len = 0;
+    size_t len = 0;
+    if (!socket || socket->fd >= 0) return EXTERIA_E_ARG;
+    if (RAND_bytes(nonce, sizeof(nonce)) != 1) return EXTERIA_E_CRYPTO;
+    EVP_EncodeBlock((unsigned char *)key, nonce, sizeof(nonce));
+    snprintf(input, sizeof(input), "%s%s", key, guid);
+    if (EVP_Digest(input, strlen(input), digest, &digest_len, EVP_sha1(), NULL) != 1 || digest_len != sizeof(digest))
+        return EXTERIA_E_CRYPTO;
+    EVP_EncodeBlock((unsigned char *)accept, digest, sizeof(digest));
+
+    struct exteria_mt_ws *ws = calloc(1, sizeof(*ws));
+    if (!ws) return EXTERIA_E_NOMEM;
+    const char *headers[] = { key, NULL };
+    exteria_https_request request = {
+        .host = host, .port = port, .path = "/apiws", .headers = headers,
+        .roots_pem = roots, .roots_len = roots_len, .timeout_ms = timeout_ms
+    };
+    exteria_mt_socket_init(&ws->stream.socket);
+    exteria_status status = open_request(&request, NULL, &ws->stream);
+    ws->stream.request = NULL;
+    if (status == EXTERIA_OK) {
+        do {
+            size_t got = 0;
+            status = tls_read(&ws->stream, (uint8_t *)head + len, 1, &got, 0);
+            if (status != EXTERIA_OK) break;
+            if (head[len++] == 0) { status = EXTERIA_E_MALFORMED; break; }
+            if (len >= 4 && !memcmp(head + len - 4, "\r\n\r\n", 4)) {
+                head[len] = 0;
+                status = check_upgrade(head, accept);
+                if (status == EXTERIA_OK) {
+                    socket->ws = ws;
+                    socket->fd = ws->stream.socket.fd;
+                    return EXTERIA_OK;
+                }
+                break;
+            }
+        } while (len < sizeof(head) - 1);
+    }
+    exteria_mt_ws_close(ws);
+    return status == EXTERIA_OK ? EXTERIA_E_LIMIT : status;
+}
+
+int exteria_mt_socket_pending(const exteria_mt_socket *socket) {
+    return socket->ws && (SSL_pending(socket->ws->stream.ssl) || BIO_ctrl_pending(socket->ws->stream.rbio));
+}
+
+void exteria_mt_ws_close(struct exteria_mt_ws *ws) {
+    close_io(&ws->stream);
+    free(ws);
+}
+
+exteria_status exteria_mt_ws_write(struct exteria_mt_ws *ws, const uint8_t *data, size_t len, int timeout_ms) {
+    uint8_t header[14], chunk[4096];
+    size_t pos = 2;
+    if (!len) return EXTERIA_OK;
+    if (len > WS_FRAME_MAX) return EXTERIA_E_LIMIT;
+    header[0] = 0x82;
+    header[1] = (uint8_t)(0x80 | (len < 126 ? len : len <= 65535 ? 126 : 127));
+    size_t length_bytes = len < 126 ? 0 : len <= 65535 ? 2 : 8;
+    for (size_t i = length_bytes; i > 0; --i)
+        header[pos++] = (uint8_t)((uint64_t)len >> ((i - 1) * 8));
+    uint8_t *mask = header + pos;
+    if (RAND_bytes(mask, 4) != 1) return EXTERIA_E_CRYPTO;
+    ws->stream.deadline = exteria_system_clock.monotonic_ms(NULL) + (uint64_t)timeout_ms;
+    exteria_status status = tls_write(&ws->stream, header, pos + 4);
+    for (size_t offset = 0; status == EXTERIA_OK && offset < len;) {
+        size_t n = len - offset < sizeof(chunk) ? len - offset : sizeof(chunk);
+        for (size_t i = 0; i < n; ++i) chunk[i] = data[offset + i] ^ mask[(offset + i) & 3];
+        status = tls_write(&ws->stream, chunk, n);
+        offset += n;
+    }
+    return status;
+}
+
+static exteria_status ws_header(struct exteria_mt_ws *ws, int poll_only) {
+    size_t need = 2;
+    for (;;) {
+        if (ws->header_len >= 2) {
+            size_t tag = ws->header[1] & 127u;
+            need = tag < 126 ? 2 : tag == 126 ? 4 : 10;
+            if (ws->header_len == need) break;
+        }
+        size_t got = 0;
+        exteria_status status = tls_read(&ws->stream, ws->header + ws->header_len, need - ws->header_len, &got, poll_only);
+        if (status != EXTERIA_OK) return status;
+        ws->header_len += got;
+    }
+    const uint8_t *h = ws->header;
+    int fin = h[0] & 128;
+    int opcode = h[0] & 15;
+    uint64_t len = h[1] & 127u;
+    if ((h[0] & 0x70) || (h[1] & 128)) return EXTERIA_E_MALFORMED;
+    if (need > 2) {
+        len = 0;
+        for (size_t i = 2; i < need; ++i) len = (len << 8) | h[i];
+        if (len < (need == 4 ? 126u : 65536u)) return EXTERIA_E_MALFORMED;
+    }
+    if (len > WS_FRAME_MAX) return EXTERIA_E_LIMIT;
+    ws->control = opcode >= 8;
+    if (ws->control) {
+        if (!fin || len > 125 || opcode > 10 || (opcode == 8 && len == 1)) return EXTERIA_E_MALFORMED;
+        if (opcode == 8) return EXTERIA_E_EOF;
+        /* Telegram closes the MTProto stream if it receives WebSocket control frames */
+    } else {
+        if (opcode != (ws->fragmented ? 0 : 2)) return EXTERIA_E_MALFORMED;
+        ws->fragmented = !fin;
+    }
+    ws->remaining = (size_t)len;
+    ws->header_len = 0;
+    return EXTERIA_OK;
+}
+
+exteria_status exteria_mt_ws_read(struct exteria_mt_ws *ws, uint8_t *buf, size_t cap, size_t *got, int timeout_ms) {
+    ws->stream.deadline = exteria_system_clock.monotonic_ms(NULL) + (uint64_t)timeout_ms;
+    for (unsigned i = 0; i < 64; ++i) {
+        if (!ws->remaining) {
+            exteria_status status = ws_header(ws, !timeout_ms);
+            if (status != EXTERIA_OK) return status;
+            if (!ws->remaining) continue;
+        }
+        uint8_t discard[125];
+        size_t count = 0;
+        size_t want = ws->control ? ws->remaining : cap < ws->remaining ? cap : ws->remaining;
+        exteria_status status = tls_read(&ws->stream, ws->control ? discard : buf, want, &count, !timeout_ms);
+        if (status != EXTERIA_OK) return status;
+        ws->remaining -= count;
+        if (!ws->control) {
+            *got = count;
+            return EXTERIA_OK;
+        }
+    }
+    return EXTERIA_E_LIMIT;
 }

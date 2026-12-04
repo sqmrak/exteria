@@ -555,16 +555,17 @@ static void ExteriaMediaError(void *ctx, exteria_status status, const char *boun
             fds[1].revents = 0;
             count = 2;
         }
-        int ready = poll(fds, count, (int)next);
+        BOOL buffered = exteria_mt_socket_pending(&_socket);
+        int ready = poll(fds, count, buffered ? 0 : (int)next);
         if (ready < 0 && errno != EINTR) {
             NSLog(@"exteria: media link poll failed, errno %d", errno);
             [self linkLost:EXTERIA_E_IO];
-        } else if (ready > 0) {
+        } else if (ready > 0 || buffered) {
             if (fds[0].revents & POLLIN) {
                 char drain[64];
                 while (read(_wake[0], drain, sizeof(drain)) > 0) {}
             }
-            if (count == 2 && (fds[1].revents & (POLLIN | POLLERR | POLLHUP))) [self readLink];
+            if (count == 2 && (buffered || (fds[1].revents & (POLLIN | POLLERR | POLLHUP)))) [self readLink];
         }
         [pool drain];
     }

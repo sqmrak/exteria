@@ -20,6 +20,8 @@
 
 typedef enum behavior {
     BEHAVE_ANSWER,        /* reads the request and sends reply */
+    BEHAVE_WEBSOCKET,
+    BEHAVE_BAD_WEBSOCKET,
     BEHAVE_CLOSE,         /* closes the socket straight after accept */
     BEHAVE_GARBAGE,       /* completes the handshake and sends something that is not HTTP */
     BEHAVE_SILENT         /* completes the handshake and says nothing */
@@ -39,6 +41,7 @@ typedef struct server {
     size_t request_len;
     size_t first_peek;
     int handshake_ok;
+    int masked_payload_ok;
 } server;
 
 static EVP_PKEY *make_key(void) {
@@ -91,6 +94,34 @@ static char *pem_of(X509 *cert, size_t *len) {
     *len = (size_t)n;
     BIO_free(bio);
     return copy;
+}
+
+static void serve_websocket(server *s, SSL *ssl) {
+    const char *key = strstr(s->request, "\r\nSec-WebSocket-Key: ");
+    if (!key) return;
+    char input[64], accept[29], response[256];
+    uint8_t digest[20];
+    unsigned digest_len = 0;
+    snprintf(input, sizeof(input), "%.24s258EAFA5-E914-47DA-95CA-C5AB0DC85B11", key + sizeof("\r\nSec-WebSocket-Key: ") - 1);
+    if (EVP_Digest(input, strlen(input), digest, &digest_len, EVP_sha1(), NULL) != 1 || digest_len != sizeof(digest)) return;
+    EVP_EncodeBlock((unsigned char *)accept, digest, sizeof(digest));
+    if (s->behave == BEHAVE_BAD_WEBSOCKET) accept[0] = accept[0] == 'A' ? 'B' : 'A';
+    int len = snprintf(response, sizeof(response),
+                       "HTTP/1.1 101 Switching Protocols\r\nConnection: keep-alive, Upgrade\r\n"
+                       "Upgrade: websocket\r\nSec-WebSocket-Accept: %s\r\nSec-WebSocket-Protocol: binary\r\n\r\n", accept);
+    if (SSL_write(ssl, response, len) != len || s->behave == BEHAVE_BAD_WEBSOCKET) return;
+    uint8_t frame[9];
+    for (size_t n = 0; n < sizeof(frame);) {
+        int got = SSL_read(ssl, frame + n, (int)(sizeof(frame) - n));
+        if (got <= 0) return;
+        n += (size_t)got;
+    }
+    s->masked_payload_ok = frame[0] == 0x82 && frame[1] == 0x83 &&
+        (frame[6] ^ frame[2]) == 'a' && (frame[7] ^ frame[3]) == 'b' && (frame[8] ^ frame[4]) == 'c';
+    const uint8_t frames[] = {0x02, 2, 'a', 'b', 0x89, 1, '!', 0x80, 1, 'c', 0x82, 0x80};
+    if (SSL_write(ssl, frames, 1) != 1) return;
+    if (SSL_write(ssl, frames + 1, sizeof(frames) - 1) != (int)sizeof(frames) - 1) return;
+    SSL_shutdown(ssl);
 }
 
 static void *serve(void *arg) {
@@ -150,6 +181,8 @@ static void *serve(void *arg) {
                 sent += (size_t)w;
             }
             SSL_shutdown(ssl);
+        } else if (s->behave == BEHAVE_WEBSOCKET || s->behave == BEHAVE_BAD_WEBSOCKET) {
+            serve_websocket(s, ssl);
         } else if (s->behave == BEHAVE_GARBAGE) {
             SSL_write(ssl, "SSH-2.0-not-http\r\n", 18);
             SSL_shutdown(ssl);
@@ -682,10 +715,41 @@ static void bad_requests(pki *p) {
     exteria_https_response_free(NULL);
 }
 
+static void websocket_exchange(pki *p) {
+    EVP_PKEY *key = p->leaf_key;
+    X509 *leaf = make_cert(key, "localhost", "DNS:localhost", p->ca, p->ca_key, 0, -3600, 3600, 21);
+    for (int bad = 0; bad <= 1; ++bad) {
+        server s;
+        exteria_mt_socket socket;
+        exteria_mt_socket_init(&socket);
+        server_start(&s, leaf, key, bad ? BEHAVE_BAD_WEBSOCKET : BEHAVE_WEBSOCKET, NULL, 0);
+        server_run(&s);
+        exteria_status status = exteria_mt_socket_connect_ws(&socket, "localhost", s.port, p->roots, p->roots_len, 3000);
+        CHECK_EQ_INT(status, bad ? EXTERIA_E_MALFORMED : EXTERIA_OK);
+        if (status == EXTERIA_OK) {
+            uint8_t out[1];
+            size_t got;
+            CHECK_EQ_INT(exteria_mt_socket_write_all(&socket, (const uint8_t *)"abc", 3, 3000), EXTERIA_OK);
+            for (size_t i = 0; i < 3; ++i) {
+                CHECK_EQ_INT(exteria_mt_socket_read(&socket, out, sizeof(out), &got, 3000), EXTERIA_OK);
+                CHECK_EQ_INT(got, 1);
+                CHECK_EQ_INT(out[0], "abc"[i]);
+            }
+            CHECK_EQ_INT(exteria_mt_socket_read(&socket, out, sizeof(out), &got, 3000), EXTERIA_E_MALFORMED);
+        }
+        exteria_mt_socket_close(&socket);
+        CHECK_EQ_INT(socket.fd, -1);
+        server_stop(&s);
+        if (!bad) CHECK(s.masked_payload_ok);
+    }
+    X509_free(leaf);
+}
+
 int main(void) {
     pki p;
     pki_make(&p);
     a_good_exchange(&p);
+    websocket_exchange(&p);
     statuses_and_framing(&p);
     large_reply(&p);
     streamed_file(&p);

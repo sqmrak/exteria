@@ -31,12 +31,15 @@ struct exteria_mt_faketls {
 
 void exteria_mt_socket_init(exteria_mt_socket *s) {
     s->fd = -1;
+    s->ws = NULL;
     s->tls = NULL;
 }
 
 void exteria_mt_socket_close(exteria_mt_socket *s) {
-    if (s->fd >= 0) close(s->fd);
+    if (s->ws) exteria_mt_ws_close(s->ws);
+    else if (s->fd >= 0) close(s->fd);
     s->fd = -1;
+    s->ws = NULL;
     free(s->tls);
     s->tls = NULL;
 }
@@ -199,6 +202,7 @@ exteria_status exteria_mt_socket_write_all(exteria_mt_socket *s, const uint8_t *
     exteria_writer records;
     exteria_status status;
     if (!s || s->fd < 0 || (len && !data) || timeout_ms <= 0) return EXTERIA_E_ARG;
+    if (s->ws) return exteria_mt_ws_write(s->ws, data, len, timeout_ms);
     if (!s->tls) return raw_write_all(s, data, len, timeout_ms);
     exteria_writer_init(&records, len + (len / EXTERIA_FAKETLS_RECORD_MAX + 1) * 5);
     status = exteria_faketls_wrap(data, len, &records);
@@ -215,6 +219,7 @@ exteria_status exteria_mt_socket_read(exteria_mt_socket *s, uint8_t *buf, size_t
     uint64_t deadline;
     if (got) *got = 0;
     if (!s || s->fd < 0 || !buf || cap == 0 || !got || timeout_ms < 0) return EXTERIA_E_ARG;
+    if (s->ws) return exteria_mt_ws_read(s->ws, buf, cap, got, timeout_ms);
     if (!s->tls) return raw_read(s, buf, cap, got, timeout_ms);
     deadline = exteria_system_clock.monotonic_ms(NULL) + (uint64_t)timeout_ms;
     for (;;) {

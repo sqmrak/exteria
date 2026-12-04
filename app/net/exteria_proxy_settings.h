@@ -14,5 +14,10 @@ exteria_status ExteriaProxySelect(NSUInteger index);
 exteria_status ExteriaProxyRemove(NSUInteger index);
 exteria_status ExteriaProxySetEnabled(BOOL enabled);
 NSString *ExteriaProxyDisplay(void);
+BOOL ExteriaTelegramWSEnabled(void);
+void ExteriaTelegramWSSetEnabled(BOOL enabled);
+BOOL ExteriaTelegramWSTCPFallback(void);
+void ExteriaTelegramWSSetTCPFallback(BOOL enabled);
+exteria_status ExteriaTelegramWSProbe(ExteriaShiro *shiro);
 exteria_status ExteriaProxyConnect(ExteriaShiro *shiro, exteria_mt_socket *socket, const char *host, uint16_t port,
                                    int timeout, exteria_mt_client_config *config, BOOL *tunneled);
