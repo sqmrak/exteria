@@ -26,6 +26,7 @@
 #import "exteria_media_action_view.h"
 #import "exteria_markup_view.h"
 #import "exteria_reactions_view.h"
+#import "exteria_reaction_artwork.h"
 #import "exteria_audio_session.h"
 #import "exteria_weak_reference.h"
 #import "exteria_lite_mode.h"
@@ -37,8 +38,8 @@
 #import "exteria_theme.h"
 #import "exteria_blur.h"
 #import "exteria_classic_bubble.h"
-#import "exteria_imported_theme.h"
 #import "exteria_telegram_bubble.h"
+#import "exteria_imported_theme.h"
 #import "exteria_burn_effect.h"
 #include "exteria_message_actions.h"
 
@@ -448,10 +449,10 @@ static void ExteriaDrawCallArrow(CGContextRef context, CGPoint origin, BOOL inco
         if (bubble) ExteriaClassicBubbleGloss(context, self.bounds, outgoing, _tailWidth > 0);
         /* the content is laid out from the bubble's own corner, so a bubble with its tail on the left slides over by the tail */
         if (_tailWidth > 0 && !outgoing) CGContextTranslateCTM(context, _tailWidth, 0);
-    } else {
     } else if (ExteriaChatBubbleStyleStored() == ExteriaChatBubbleTelegram) {
         ExteriaDrawTelegramBubble(context, self.bounds, outgoing, _item.joinsPrevious, _item.joinsNext, _tailWidth);
         if (_tailWidth > 0 && !outgoing) CGContextTranslateCTM(context, _tailWidth, 0);
+    } else {
         CGRect rect = self.bounds;
         CGFloat inner = ExteriaBubbleRadius();
         CGFloat join = MIN(JOIN_RADIUS, inner);
@@ -1888,11 +1889,13 @@ static CGFloat ExteriaPictureSide(ExteriaChatItem *item) {
     [reactionKey release];
     _reactions.inBubble = item.reactionsInside;
     _reactions.outgoing = item.message.outgoing;
-    [_reactions setReactions:[item shownReactions] counts:YES animated:reactionsChanged];
+    NSArray *shownReactions = [item shownReactions];
+    [_reactions setReactions:shownReactions counts:YES animated:reactionsChanged];
+    [ExteriaReactionArtwork loadIconsForReactions:shownReactions media:_media];
     _reactions.alignRight = item.message.outgoing && !item.reactionsInside && !item.giftCard;
     /* the last chip of a message shrinks where it stood, and the frame of an empty row would take it to the corner */
-    if ([item shownReactions].count || !_reactions.animatingOut) _reactions.frame = item.reactionFrame;
-    _reactions.hidden = ![item shownReactions].count && !_reactions.animatingOut;
+    if (shownReactions.count || !_reactions.animatingOut) _reactions.frame = item.reactionFrame;
+    _reactions.hidden = !shownReactions.count && !_reactions.animatingOut;
     [self configureMarkupForItem:item];
     [self configurePostExtrasForItem:item bubble:bubble];
     [self configurePollVotersForItem:item bubble:bubble];

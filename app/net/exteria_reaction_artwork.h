@@ -41,6 +41,7 @@ extern NSString *const ExteriaReactionArtworkDidLoadNotification;
 + (BOOL)hasCatalog;
 /* asks the server once (a call in flight or a catalog in hand is not asked for again), then loads the still icons so the chips of the screens draw them */
 + (void)loadWithSession:(ExteriaSession *)session media:(ExteriaMediaCache *)media;
++ (void)loadIconsForReactions:(NSArray *)reactions media:(ExteriaMediaCache *)media;
 /* a lottie view of one of the animations, ready to play, once its file is in hand; the completion runs on the main thread, with nil for a document that is not a lottie
    file, a file that cannot be fetched, or while reduced motion is on */
 + (void)animationViewForDocument:(ExteriaCustomEmojiDocument *)document media:(ExteriaMediaCache *)media completion:(void (^)(ExteriaLottieView *view))completion;

@@ -118,6 +118,19 @@ static NSMutableDictionary *sArt;
     }];
 }
 
++ (void)loadIconsForReactions:(NSArray *)reactions media:(ExteriaMediaCache *)media {
+    if (!media || !reactions.count || !sArt) return;
+    NSMutableArray *missing = nil;
+    for (ExteriaReaction *reaction in reactions) {
+        if (reaction.row.kind != EXTERIA_REACTION_EMOJI) continue;
+        ExteriaCustomEmojiDocument *icon = [self artForEmoji:reaction.emoji].icon;
+        if (!icon || ![ExteriaCustomEmoji needsLoad:icon.documentId]) continue;
+        if (!missing) missing = [NSMutableArray array];
+        [missing addObject:icon];
+    }
+    if (missing.count) [ExteriaCustomEmojiLoader loadPicturesOfDocuments:missing media:media picture:nil];
+}
+
 + (void)takeCatalog:(NSArray *)art media:(ExteriaMediaCache *)media {
     [ExteriaReactionArtwork setCatalog:art];
     NSMutableArray *icons = [NSMutableArray arrayWithCapacity:art.count];

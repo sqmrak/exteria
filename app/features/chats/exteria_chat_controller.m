@@ -3165,6 +3165,7 @@ static NSString *ExteriaBareEmoji(NSString *emoji) {
     [self refreshBackBadge];
     _visible = YES;
     [self rebuildItems];
+    [self restoreVisibleEmoji];
     [self refreshVoiceChat];
     [self loadTopicMessageCount];
     ExteriaNotifierSetOpenChat(_dialog.peerKind, _dialog.peerId);
@@ -3311,7 +3312,10 @@ static NSString *const ExteriaChatScrollKey = @"exteria.chat.scrollpos";
 }
 
 - (void)applicationBecameActive {
-    if (_visible) [self rebuildItems];
+    if (_visible) {
+        [self rebuildItems];
+        [self restoreVisibleEmoji];
+    }
     [self flushLiveMessages];
     [self refreshAnimations];
     if (_visible) {
@@ -4426,6 +4430,18 @@ static void ExteriaRedrawTree(UIView *view) {
 
 - (void)redrawVisibleCells {
     for (UITableViewCell *cell in _table.visibleCells) ExteriaRedrawTree(cell.contentView);
+}
+
+- (void)restoreVisibleEmoji {
+    [ExteriaReactionArtwork loadWithSession:_session media:_media];
+    /* ios 6 can evict the pictures while the chat is suspended, and equal rows keep their existing cells */
+    for (UITableViewCell *cell in _table.visibleCells) {
+        if (![cell isKindOfClass:[ExteriaMessageCell class]]) continue;
+        ExteriaChatItem *item = [(ExteriaMessageCell *)cell item];
+        [ExteriaReactionArtwork loadIconsForReactions:[item shownReactions] media:_media];
+    }
+    [self redrawVisibleCells];
+    ExteriaRedrawTree(_pinnedBar);
 }
 
 /* this account as a person, for the chips that show who reacted; the chips keep their number until it arrives */
