@@ -100,7 +100,7 @@
     if (![entry dialog]) return;
     ExteriaWeakReference *weak = [ExteriaWeakReference referenceTo:self];
     NSArray *options = [NSArray arrayWithObjects:NSLocalizedString(@"calls.callback", nil), NSLocalizedString(@"calls.openchat", nil), nil];
-    [ExteriaSheet presentInView:self.view title:entry.name message:nil options:options destructive:nil cancelTitle:NSLocalizedString(@"picker.cancel", nil)
+    [ExteriaSheet presentInView:tableView.window title:entry.name message:nil options:options destructive:nil cancelTitle:NSLocalizedString(@"picker.cancel", nil)
                         handler:^(NSUInteger index) {
         ExteriaCallsController *me = weak.target;
         if (!me) return;
