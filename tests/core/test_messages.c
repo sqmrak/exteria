@@ -2221,6 +2221,24 @@ static void test_forward_origin(void) {
     CHECK_EQ_INT(row->forward_origin_kind, 3);
     CHECK_EQ_INT(row->forward_origin_id, 4242);
     CHECK_EQ_INT(row->forward_origin_message, 318);
+    set(m, "peer_id", peer_user(1271266957LL));
+    set(m, "from_id", peer_user(1271266957LL));
+    set(header, "from_id", peer_user(77));
+    CHECK_EQ_INT(exteria_message_read(m, row), EXTERIA_OK);
+    CHECK_EQ_INT(row->from_id, 77);
+    set(header, "saved_from_id", peer_user(88));
+    CHECK_EQ_INT(exteria_message_read(m, row), EXTERIA_OK);
+    CHECK_EQ_INT(row->from_id, 88);
+    CHECK_EQ_INT(row->forward_from, 88);
+    CHECK_EQ_INT(row->forward_origin_message, 318);
+    header = obj("messageFwdHeader");
+    set(header, "from_id", peer_user(77));
+    set_str(header, "saved_from_name", "Hidden Commenter");
+    set(m, "fwd_from", header);
+    CHECK_EQ_INT(exteria_message_read(m, row), EXTERIA_OK);
+    CHECK_EQ_INT(row->from_id, 0);
+    CHECK_EQ_INT(row->forward_from, 0);
+    CHECK(!strcmp(row->forward_name, "Hidden Commenter"));
     free(row);
 }
 

@@ -847,3 +847,7 @@ exteria_status exteria_archive_summary_parse(const exteria_tl_value *info, const
     free(rows);
     return status;
 }
+
+int exteria_dialog_is_replies(int32_t peer_kind, int64_t peer_id) {
+    return peer_kind == 1 && (peer_id == 1271266957LL || peer_id == 708513LL);
+}

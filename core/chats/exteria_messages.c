@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "exteria_dialogs.h"
 #include "exteria_store.h"
 #include "exteria_tl_ids.h"
 
@@ -926,9 +927,22 @@ exteria_status exteria_message_read(const exteria_tl_value *m, exteria_message_r
             out->forward_origin_id = origin.id;
             exteria_tl_get_i32(header, "saved_from_msg_id", &out->forward_origin_message);
         }
-        if (exteria_peer_from_tl(exteria_tl_get(header, "from_id"), &origin) == EXTERIA_OK) {
+        exteria_peer peer;
+        int replies = exteria_peer_from_tl(exteria_tl_get(m, "peer_id"), &peer) == EXTERIA_OK &&
+                      exteria_dialog_is_replies(peer.kind, peer.id);
+        int hidden = replies && exteria_tl_has(header, "saved_from_name");
+        if (hidden) copy_text(out->forward_name, sizeof(out->forward_name), header, "saved_from_name", 0);
+        if (!hidden &&
+            ((replies && exteria_peer_from_tl(exteria_tl_get(header, "saved_from_id"), &origin) == EXTERIA_OK) ||
+             exteria_peer_from_tl(exteria_tl_get(header, "from_id"), &origin) == EXTERIA_OK)) {
             if (origin.kind == 1) out->forward_from = origin.id;
             else if (origin.kind == 3) out->forward_from = -origin.id;
+        }
+        if (replies) {
+            /* the bot delivers the notification, but the saved forward names the commenter */
+            out->from_id = out->forward_from > 0 ? out->forward_from : 0;
+            out->from_channel = out->forward_from < 0 ? -out->forward_from : 0;
+            out->post = 0;
         }
     }
     if (exteria_tl_has(m, "grouped_id")) exteria_tl_get_i64(m, "grouped_id", &out->grouped_id);

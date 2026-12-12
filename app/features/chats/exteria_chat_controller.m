@@ -545,7 +545,7 @@ static NSString *ExteriaMessageSummary(ExteriaMessage *message);
     /* a message that failed while this chat was closed, or when it was left, is still the person's to send again or delete */
     [_local addObjectsFromArray:[session takeUnsentMessagesForDialog:dialog]];
     _people = [[NSMutableDictionary alloc] init];
-    [_people setObject:[self chatAsPerson] forKey:[NSNumber numberWithLongLong:0]];
+    if (!dialog.replies) [_people setObject:[self chatAsPerson] forKey:[NSNumber numberWithLongLong:0]];
     _items = [[NSArray alloc] init];
     _itemCache = [[NSMutableDictionary alloc] init];
     _replyCache = [[NSCache alloc] init];
@@ -2366,11 +2366,11 @@ enum { ExteriaChatAlertClear = 9101, ExteriaChatAlertDelete, ExteriaChatAlertDel
     /* the saved messages are listed once the person has marked any is shown only then */
     if ([[ExteriaBookmarks bookmarksForSession:_session] entries].count) MENU_ROW(ExteriaSymbolFave, @"bookmarks.title", ExteriaChatMenuBookmarks);
     if (bot) {
-        MENU_ROW(ExteriaSymbolSettingsOld, @"chat.menu.bot.settings", ExteriaChatMenuBotSettings);
+        if (!_dialog.replies) MENU_ROW(ExteriaSymbolSettingsOld, @"chat.menu.bot.settings", ExteriaChatMenuBotSettings);
         MENU_ROW(ExteriaSymbolHelp, @"chat.menu.bot.help", ExteriaChatMenuBotHelp);
         if (!_dialog.saved) MENU_ROW(ExteriaSymbolReport, @"report.title", ExteriaChatMenuReport);
     }
-    if (_dialog.kind == EXTERIA_DIALOG_USER || bot || (channelLike && !_joinPending)) {
+    if (!_dialog.replies && (_dialog.kind == EXTERIA_DIALOG_USER || bot || (channelLike && !_joinPending))) {
         MENU_ROW(channelLike ? ExteriaSymbolLogout : ExteriaSymbolTrash,
                  channelLike ? (_dialog.kind == EXTERIA_DIALOG_GROUP ? @"channel.menu.leave.group" : @"channel.menu.leave") : @"chat.menu.delete", ExteriaChatMenuDelete);
     }
@@ -4743,7 +4743,7 @@ static void ExteriaRedrawTree(UIView *view) {
             if (message.service == EXTERIA_SERVICE_SHARING_REQUEST + 1) item.sharingExpired = sharingExpired;
             [item wordCommunityLineForDialog:_dialog people:_people];
             if (_dialog.replies) {
-                [item dropForwardText];
+                if (item.senderName.length || (!message.forwardKey && !message.forwardName.length)) [item dropForwardText];
                 if (message.forwardOriginId && message.forwardOriginMessage > 0) [item showOpenChatRow];
             }
             /* the post at the head of the comments is the copy the group made of the post of its channel, and the line that names the channel says what the thread is about

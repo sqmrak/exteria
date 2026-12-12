@@ -22,7 +22,7 @@
 @synthesize saved = _saved;
 
 - (BOOL)replies {
-    return _peerKind == 1 && !_saved && (_peerId == 1271266957LL || _peerId == 708513LL);
+    return !_saved && exteria_dialog_is_replies(_peerKind, _peerId);
 }
 
 @synthesize contact = _contact;
@@ -179,7 +179,7 @@ static NSString *ExteriaPreviewLabel(exteria_preview_kind kind, NSString *text) 
     _participantsCount = row->participants_count;
     if (row->folder) _title = [NSLocalizedString(@"chats.archive", nil) copy];
     else if (row->saved) _title = [NSLocalizedString(@"chats.saved", nil) copy];
-    else if (row->peer_kind == 1 && (row->peer_id == 1271266957LL || row->peer_id == 708513LL)) _title = [NSLocalizedString(@"chats.replies", nil) copy];
+    else if (exteria_dialog_is_replies(row->peer_kind, row->peer_id)) _title = [NSLocalizedString(@"chats.replies", nil) copy];
     else if (row->deleted || !row->title[0]) _title = [NSLocalizedString(@"chats.deleted", nil) copy];
     else _title = [ExteriaFilteredText(ExteriaUtf8(row->title)) copy];
     _initials = [(row->saved || row->deleted ? @"" : ExteriaInitialsOfName(_title)) copy];

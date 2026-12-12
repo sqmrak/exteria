@@ -239,4 +239,6 @@ exteria_status exteria_dialogs_ensure_archive(exteria_dialog_row *rows, size_t c
 exteria_status exteria_archive_summary_parse(const exteria_tl_value *info, const exteria_tl_value *contents,
                                               int64_t self_id, int32_t now, exteria_dialog_row *out);
 
+int exteria_dialog_is_replies(int32_t peer_kind, int64_t peer_id);
+
 #endif
