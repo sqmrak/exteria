@@ -1110,6 +1110,9 @@ static UIImage *ExteriaBatteryImage(float fill, UIColor *color) {
 
 - (void)drawPlaceholderInRect:(CGRect)rect {
     [ExteriaColorMuted() setFill];
+    CGFloat height = ceil(self.font.lineHeight);
+    rect.origin.y += floor((rect.size.height - height) / 2);
+    rect.size.height = height;
     ExteriaDrawStringIn(self.placeholder, self.font, rect, ExteriaStringTailTruncate, ExteriaTextAlignmentLeft);
 }
 
@@ -1697,6 +1700,7 @@ static UIImage *ExteriaBatteryImage(float fill, UIColor *color) {
     _searchButton.hidden = !_searchable;
     [root addSubview:_searchButton];
     _searchField = [[ExteriaSettingsSearchField alloc] init];
+    _searchField.contentVerticalAlignment = UIControlContentVerticalAlignmentCenter;
     _searchField.backgroundColor = [UIColor clearColor];
     _searchField.textColor = ExteriaImportedThemeColor("root.searchBar.inputText") ?: ExteriaColorTitle();
     _searchField.returnKeyType = UIReturnKeySearch;
