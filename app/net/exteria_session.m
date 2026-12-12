@@ -1818,7 +1818,7 @@ static void ExteriaAuthChanged(void *ctx, exteria_auth_state state, exteria_stat
 - (void)openLink {
     const char *host = exteria_dc_host(_dc);
     BOOL tunneled = NO;
-    exteria_status status = ExteriaProxyConnect(_shiro, &_socket, host, exteria_dc_port(), CONNECT_TIMEOUT_MS, &_client.config, &tunneled);
+    exteria_status status = ExteriaProxyConnect(_shiro, &_socket, host, exteria_dc_port(), CONNECT_TIMEOUT_MS, NO, &_client.config, &tunneled);
     _tunneled = status == EXTERIA_OK && tunneled;
     if (status == EXTERIA_OK) {
         _client.mt.config.transport = _client.config.transport;

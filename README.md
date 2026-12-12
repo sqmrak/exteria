@@ -64,7 +64,7 @@ add a `tg://proxy`, `tg://socks`, `t.me/proxy` or `t.me/socks` link on the welco
 - mtproto: plain, `dd` and `ee` secrets; socks5: username and password
 - up to 64 links, kept in the keychain or in `Application Support/Exteria/proxy-link`
 - telegram connections use the proxy, through shiro when it is on; calls and web pages do not
-- tg ws proxy and tcp fallback are on by default and can be changed in proxy. with direct routing, chats and media try `kwsN.web.telegram.org/apiws`. the websocket test checks the tls connection and upgrade on dc 2
+- tg ws proxy and tcp fallback are on by default and can be changed in proxy. with direct routing, chats start at `kwsN.web.telegram.org/apiws` and media at `kwsN-1.web.telegram.org/apiws`. each tries the other host, then the dc address with the same tls names. the websocket test checks the tls connection and upgrade on dc 2
 
 ## plugins
 

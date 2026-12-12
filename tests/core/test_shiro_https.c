@@ -96,9 +96,25 @@ static char *pem_of(X509 *cert, size_t *len) {
     return copy;
 }
 
+static int websocket_alpn(SSL *ssl, const unsigned char **out, unsigned char *out_len,
+                          const unsigned char *in, unsigned int in_len, void *arg) {
+    (void)ssl;
+    (void)arg;
+    if (in_len != 9 || memcmp(in, "\x08http/1.1", 9)) return SSL_TLSEXT_ERR_ALERT_FATAL;
+    *out = in + 1;
+    *out_len = 8;
+    return SSL_TLSEXT_ERR_OK;
+}
+
 static void serve_websocket(server *s, SSL *ssl) {
     const char *key = strstr(s->request, "\r\nSec-WebSocket-Key: ");
-    if (!key) return;
+    const char *name = SSL_get_servername(ssl, TLSEXT_NAMETYPE_host_name);
+    const unsigned char *alpn;
+    unsigned int alpn_len;
+    SSL_get0_alpn_selected(ssl, &alpn, &alpn_len);
+    if (!key || !name || strcmp(name, "localhost") || alpn_len != 8 || memcmp(alpn, "http/1.1", 8) ||
+        strncmp(s->request, "GET /apiws HTTP/1.1\r\n", sizeof("GET /apiws HTTP/1.1\r\n") - 1) ||
+        !strstr(s->request, "\r\nHost: localhost\r\n") || strstr(s->request, "\r\nOrigin:")) return;
     char input[64], accept[29], response[256];
     uint8_t digest[20];
     unsigned digest_len = 0;
@@ -160,6 +176,8 @@ static void *serve(void *arg) {
     SSL_CTX_set_max_proto_version(ctx, s->max_version);
     SSL_CTX_use_certificate(ctx, s->cert);
     SSL_CTX_use_PrivateKey(ctx, s->key);
+    if (s->behave == BEHAVE_WEBSOCKET || s->behave == BEHAVE_BAD_WEBSOCKET)
+        SSL_CTX_set_alpn_select_cb(ctx, websocket_alpn, NULL);
     ssl = SSL_new(ctx);
     SSL_set_fd(ssl, fd);
     if (SSL_accept(ssl) == 1) {
@@ -733,7 +751,7 @@ static void websocket_exchange(pki *p) {
         exteria_mt_socket_init(&socket);
         server_start(&s, leaf, key, bad ? BEHAVE_BAD_WEBSOCKET : BEHAVE_WEBSOCKET, NULL, 0);
         server_run(&s);
-        exteria_status status = exteria_mt_socket_connect_ws(&socket, "localhost", s.port, p->roots, p->roots_len, 3000);
+        exteria_status status = exteria_mt_socket_connect_ws(&socket, "localhost", "127.0.0.1", s.port, p->roots, p->roots_len, 3000);
         CHECK_EQ_INT(status, bad ? EXTERIA_E_MALFORMED : EXTERIA_OK);
         if (status == EXTERIA_OK) {
             uint8_t out[1];

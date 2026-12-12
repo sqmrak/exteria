@@ -33,7 +33,7 @@ exteria_status exteria_mt_socket_write_all(exteria_mt_socket *s, const uint8_t *
 exteria_status exteria_mt_socket_read(exteria_mt_socket *s, uint8_t *buf, size_t cap, size_t *got, int timeout_ms);
 void exteria_mt_socket_close(exteria_mt_socket *s);
 
-exteria_status exteria_mt_socket_connect_ws(exteria_mt_socket *socket, const char *host, uint16_t port,
+exteria_status exteria_mt_socket_connect_ws(exteria_mt_socket *socket, const char *host, const char *address, uint16_t port,
                                           const char *roots, size_t roots_len, int timeout_ms);
 int exteria_mt_socket_pending(const exteria_mt_socket *socket);
 void exteria_mt_ws_close(struct exteria_mt_ws *ws);

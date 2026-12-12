@@ -248,7 +248,7 @@ static exteria_status open_request(const exteria_https_request *request, const c
         int n = snprintf(head, sizeof(head),
                          "GET /apiws HTTP/1.1\r\nHost: %s\r\nUpgrade: websocket\r\n"
                          "Connection: Upgrade\r\nSec-WebSocket-Version: 13\r\n"
-                         "Sec-WebSocket-Protocol: binary\r\nOrigin: https://web.telegram.org\r\n"
+                         "Sec-WebSocket-Protocol: binary\r\n"
                          "Sec-WebSocket-Key: %s\r\n\r\n", request->host, request->headers[0]);
         status = n > 0 && (size_t)n < sizeof(head) ? EXTERIA_OK : EXTERIA_E_ARG;
         if (status == EXTERIA_OK) head_len = (size_t)n;
@@ -266,6 +266,13 @@ static exteria_status open_request(const exteria_https_request *request, const c
     if (SSL_CTX_set_min_proto_version(ctx, TLS1_2_VERSION) != 1) {
         SSL_CTX_free(ctx);
         return EXTERIA_E_CRYPTO;
+    }
+    if (!method) {
+        static const unsigned char alpn[] = "\x08http/1.1";
+        if (SSL_CTX_set_alpn_protos(ctx, alpn, sizeof(alpn) - 1) != 0) {
+            SSL_CTX_free(ctx);
+            return EXTERIA_E_CRYPTO;
+        }
     }
     SSL_CTX_set_verify(ctx, SSL_VERIFY_PEER, NULL);
     if (load_roots(ctx, request->roots_pem, request->roots_len) == 0) {
@@ -600,7 +607,7 @@ static exteria_status check_upgrade(char *head, const char *accept) {
     return seen == 15 ? EXTERIA_OK : EXTERIA_E_MALFORMED;
 }
 
-exteria_status exteria_mt_socket_connect_ws(exteria_mt_socket *socket, const char *host, uint16_t port,
+exteria_status exteria_mt_socket_connect_ws(exteria_mt_socket *socket, const char *host, const char *address, uint16_t port,
                                           const char *roots, size_t roots_len, int timeout_ms) {
     static const char guid[] = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
     uint8_t nonce[16], digest[20];
@@ -619,7 +626,7 @@ exteria_status exteria_mt_socket_connect_ws(exteria_mt_socket *socket, const cha
     if (!ws) return EXTERIA_E_NOMEM;
     const char *headers[] = { key, NULL };
     exteria_https_request request = {
-        .host = host, .port = port, .path = "/apiws", .headers = headers,
+        .host = host, .connect_ip = address, .port = port, .path = "/apiws", .headers = headers,
         .roots_pem = roots, .roots_len = roots_len, .timeout_ms = timeout_ms
     };
     exteria_mt_socket_init(&ws->stream.socket);

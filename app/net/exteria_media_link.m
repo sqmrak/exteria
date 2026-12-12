@@ -489,7 +489,7 @@ static void ExteriaMediaError(void *ctx, exteria_status status, const char *boun
 }
 
 - (void)openLink {
-    exteria_status status = ExteriaProxyConnect(_shiro, &_socket, exteria_dc_host(_dc), exteria_dc_port(), CONNECT_TIMEOUT_MS, &_client.config, NULL);
+    exteria_status status = ExteriaProxyConnect(_shiro, &_socket, exteria_dc_host(_dc), exteria_dc_port(), CONNECT_TIMEOUT_MS, YES, &_client.config, NULL);
     if (status == EXTERIA_OK) {
         _client.mt.config.transport = _client.config.transport;
         _client.mt.config.obfuscation = _client.config.obfuscation;

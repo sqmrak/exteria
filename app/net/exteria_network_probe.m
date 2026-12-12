@@ -22,7 +22,7 @@ static const int32_t ExteriaProbeDatacenters[] = {2, 4};
             exteria_mt_client_config config;
             memset(&config, 0, sizeof(config));
             config.dc_id = ExteriaProbeDatacenters[i];
-            exteria_status status = ExteriaProxyConnect(shiro, &socket, host, exteria_dc_port(), PROBE_TIMEOUT_MS, &config, &tunneled);
+            exteria_status status = ExteriaProxyConnect(shiro, &socket, host, exteria_dc_port(), PROBE_TIMEOUT_MS, NO, &config, &tunneled);
             exteria_mt_socket_close(&socket);
             if (status == EXTERIA_OK) {
                 result = ExteriaProbeReachable;

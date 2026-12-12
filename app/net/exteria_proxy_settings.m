@@ -10,6 +10,7 @@
 #include <string.h>
 #include <unistd.h>
 #include "exteria_clock.h"
+#include "exteria_session_file.h"
 #include "exteria_bytes.h"
 
 NSString *const ExteriaProxyDidChangeNotification = @"ExteriaProxyDidChange";
@@ -304,7 +305,13 @@ static BOOL ShiroUsesOwnRoute(ExteriaShiro *shiro) {
     return shiro && shiro.route != ExteriaShiroRouteDirect;
 }
 
-static exteria_status OpenTelegramWebSocket(ExteriaShiro *shiro, exteria_mt_socket *socket, int32_t dc, int timeout) {
+static BOOL TelegramGatewayUnavailable(exteria_status status) {
+    return status == EXTERIA_E_TIMEOUT || status == EXTERIA_E_IO || status == EXTERIA_E_EOF ||
+           status == EXTERIA_E_UNSUPPORTED || status == EXTERIA_E_NOTFOUND;
+}
+
+static exteria_status OpenTelegramWebSocket(ExteriaShiro *shiro, exteria_mt_socket *socket, int32_t dc,
+                                           BOOL media, int timeout) {
     if (ShiroUsesOwnRoute(shiro)) return EXTERIA_E_STATE;
     NSString *path = [[NSBundle mainBundle] pathForResource:@"telegram-roots" ofType:@"pem"];
     NSData *roots = path ? [NSData dataWithContentsOfFile:path] : nil;
@@ -312,13 +319,27 @@ static exteria_status OpenTelegramWebSocket(ExteriaShiro *shiro, exteria_mt_sock
         NSLog(@"exteria: Telegram WebSocket roots are missing");
         return EXTERIA_E_NOTFOUND;
     }
-    char endpoint[32];
-    snprintf(endpoint, sizeof(endpoint), "kws%d.web.telegram.org", (int)dc);
+    const char *address = exteria_dc_host(dc);
+    if (!address || timeout <= 0) return EXTERIA_E_ARG;
+    char hosts[2][32];
+    snprintf(hosts[0], sizeof(hosts[0]), "kws%d%s.web.telegram.org", (int)dc, media ? "-1" : "");
+    snprintf(hosts[1], sizeof(hosts[1]), "kws%d%s.web.telegram.org", (int)dc, media ? "" : "-1");
+    uint64_t deadline = exteria_system_clock.monotonic_ms(NULL) + (uint64_t)timeout;
     exteria_traffic_set_cellular(ExteriaNetworkOnCellular());
-    exteria_status status = exteria_mt_socket_connect_ws(socket, endpoint, 443, roots.bytes, roots.length, timeout);
-    if (status == EXTERIA_OK && ShiroUsesOwnRoute(shiro)) {
-        exteria_mt_socket_close(socket);
-        return EXTERIA_E_STATE;
+    /* byebyedpi tries both dns hosts before dialing the dc address with the same tls names */
+    exteria_status status = EXTERIA_E_IO;
+    for (unsigned attempt = 0; attempt < 4; ++attempt) {
+        if (ShiroUsesOwnRoute(shiro)) return EXTERIA_E_STATE;
+        uint64_t now = exteria_system_clock.monotonic_ms(NULL);
+        if (now >= deadline) return EXTERIA_E_TIMEOUT;
+        int slice = (int)(deadline - now) / (int)(4 - attempt);
+        status = exteria_mt_socket_connect_ws(socket, hosts[attempt % 2], attempt < 2 ? NULL : address,
+                                             443, roots.bytes, roots.length, slice > 0 ? slice : 1);
+        if (status == EXTERIA_OK && ShiroUsesOwnRoute(shiro)) {
+            exteria_mt_socket_close(socket);
+            return EXTERIA_E_STATE;
+        }
+        if (!TelegramGatewayUnavailable(status)) break;
     }
     return status;
 }
@@ -333,43 +354,44 @@ exteria_status ExteriaTelegramWSProbe(ExteriaShiro *shiro) {
 
     exteria_mt_socket socket;
     exteria_mt_socket_init(&socket);
-    status = OpenTelegramWebSocket(shiro, &socket, 2, 5000);
+    status = OpenTelegramWebSocket(shiro, &socket, 2, NO, 5000);
     exteria_mt_socket_close(&socket);
     return status;
 }
 
 static exteria_status ConnectTelegram(ExteriaShiro *shiro, exteria_mt_socket *socket, const char *host, uint16_t port,
-                                      int timeout, exteria_mt_client_config *config, BOOL *tunneled) {
+                                      int timeout, BOOL media, exteria_mt_client_config *config, BOOL *tunneled) {
     int32_t dc = config->dc_id;
     if (!ExteriaTelegramWSEnabled() || timeout <= 0 || config->is_test || dc < 1 || dc > 5 || ShiroUsesOwnRoute(shiro))
         return ExteriaShiroConnectSocket(shiro, socket, host, port, timeout, tunneled);
 
     BOOL fallback = ExteriaTelegramWSTCPFallback() && timeout > 1;
     uint64_t deadline = exteria_system_clock.monotonic_ms(NULL) + (uint64_t)timeout;
-    exteria_status status = OpenTelegramWebSocket(shiro, socket, dc, fallback ? timeout / 2 : timeout);
+    exteria_status status = OpenTelegramWebSocket(shiro, socket, dc, media, fallback ? timeout / 2 : timeout);
     if (status == EXTERIA_OK) {
         if (tunneled) *tunneled = NO;
         config->obfuscation.enabled = 1;
+        config->obfuscation.dc_id = (int16_t)(media ? -dc : dc);
         return EXTERIA_OK;
     }
     NSLog(@"exteria: Telegram WebSocket DC %d failed (%d)", (int)dc, status);
-    if (!fallback || (status != EXTERIA_E_TIMEOUT && status != EXTERIA_E_IO && status != EXTERIA_E_EOF &&
-                      status != EXTERIA_E_UNSUPPORTED && status != EXTERIA_E_NOTFOUND)) return status;
+    if (!fallback || !TelegramGatewayUnavailable(status)) return status;
     uint64_t now = exteria_system_clock.monotonic_ms(NULL);
     if (now >= deadline) return EXTERIA_E_TIMEOUT;
     return ExteriaShiroConnectSocket(shiro, socket, host, port, (int)(deadline - now), tunneled);
 }
 
 exteria_status ExteriaProxyConnect(ExteriaShiro *shiro, exteria_mt_socket *socket, const char *host, uint16_t port,
-                                   int timeout, exteria_mt_client_config *config, BOOL *tunneled) {
+                                   int timeout, BOOL media, exteria_mt_client_config *config, BOOL *tunneled) {
     exteria_proxy proxy;
     BOOL enabled = NO;
     exteria_status status = ExteriaProxyRead(&proxy, &enabled);
     if (status != EXTERIA_OK) return status;
     config->transport = EXTERIA_MT_INTERMEDIATE;
+    config->obfuscation.dc_id = (int16_t)config->dc_id;
     config->obfuscation.has_secret = 0;
     memset(config->obfuscation.secret, 0, sizeof(config->obfuscation.secret));
-    if (!enabled) return ConnectTelegram(shiro, socket, host, port, timeout, config, tunneled);
+    if (!enabled) return ConnectTelegram(shiro, socket, host, port, timeout, media, config, tunneled);
     uint64_t deadline = exteria_system_clock.monotonic_ms(NULL) + (uint64_t)timeout;
     status = ExteriaShiroConnectSocket(shiro, socket, proxy.server, proxy.port, timeout, tunneled);
     uint64_t now = exteria_system_clock.monotonic_ms(NULL);
