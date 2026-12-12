@@ -523,7 +523,9 @@ struct exteria_mt_ws {
     size_t header_len;
     size_t remaining;
     int fragmented;
-    int control;
+    int opcode;
+    uint8_t ping[125];
+    size_t ping_len;
 };
 
 static exteria_status tls_read(io *c, uint8_t *out, size_t cap, size_t *got, int poll_only) {
@@ -654,19 +656,17 @@ void exteria_mt_ws_close(struct exteria_mt_ws *ws) {
     free(ws);
 }
 
-exteria_status exteria_mt_ws_write(struct exteria_mt_ws *ws, const uint8_t *data, size_t len, int timeout_ms) {
+static exteria_status ws_write_frame(struct exteria_mt_ws *ws, uint8_t opcode, const uint8_t *data, size_t len) {
     uint8_t header[14], chunk[4096];
     size_t pos = 2;
-    if (!len) return EXTERIA_OK;
     if (len > WS_FRAME_MAX) return EXTERIA_E_LIMIT;
-    header[0] = 0x82;
+    header[0] = (uint8_t)(0x80 | opcode);
     header[1] = (uint8_t)(0x80 | (len < 126 ? len : len <= 65535 ? 126 : 127));
     size_t length_bytes = len < 126 ? 0 : len <= 65535 ? 2 : 8;
     for (size_t i = length_bytes; i > 0; --i)
         header[pos++] = (uint8_t)((uint64_t)len >> ((i - 1) * 8));
     uint8_t *mask = header + pos;
     if (RAND_bytes(mask, 4) != 1) return EXTERIA_E_CRYPTO;
-    ws->stream.deadline = exteria_system_clock.monotonic_ms(NULL) + (uint64_t)timeout_ms;
     exteria_status status = tls_write(&ws->stream, header, pos + 4);
     for (size_t offset = 0; status == EXTERIA_OK && offset < len;) {
         size_t n = len - offset < sizeof(chunk) ? len - offset : sizeof(chunk);
@@ -675,6 +675,12 @@ exteria_status exteria_mt_ws_write(struct exteria_mt_ws *ws, const uint8_t *data
         offset += n;
     }
     return status;
+}
+
+exteria_status exteria_mt_ws_write(struct exteria_mt_ws *ws, const uint8_t *data, size_t len, int timeout_ms) {
+    if (!len) return EXTERIA_OK;
+    ws->stream.deadline = exteria_system_clock.monotonic_ms(NULL) + (uint64_t)timeout_ms;
+    return ws_write_frame(ws, 2, data, len);
 }
 
 static exteria_status ws_header(struct exteria_mt_ws *ws, int poll_only) {
@@ -701,11 +707,11 @@ static exteria_status ws_header(struct exteria_mt_ws *ws, int poll_only) {
         if (len < (need == 4 ? 126u : 65536u)) return EXTERIA_E_MALFORMED;
     }
     if (len > WS_FRAME_MAX) return EXTERIA_E_LIMIT;
-    ws->control = opcode >= 8;
-    if (ws->control) {
+    ws->opcode = opcode;
+    if (opcode >= 8) {
         if (!fin || len > 125 || opcode > 10 || (opcode == 8 && len == 1)) return EXTERIA_E_MALFORMED;
         if (opcode == 8) return EXTERIA_E_EOF;
-        /* Telegram closes the MTProto stream if it receives WebSocket control frames */
+        ws->ping_len = 0;
     } else {
         if (opcode != (ws->fragmented ? 0 : 2)) return EXTERIA_E_MALFORMED;
         ws->fragmented = !fin;
@@ -721,17 +727,28 @@ exteria_status exteria_mt_ws_read(struct exteria_mt_ws *ws, uint8_t *buf, size_t
         if (!ws->remaining) {
             exteria_status status = ws_header(ws, !timeout_ms);
             if (status != EXTERIA_OK) return status;
-            if (!ws->remaining) continue;
         }
-        uint8_t discard[125];
-        size_t count = 0;
-        size_t want = ws->control ? ws->remaining : cap < ws->remaining ? cap : ws->remaining;
-        exteria_status status = tls_read(&ws->stream, ws->control ? discard : buf, want, &count, !timeout_ms);
-        if (status != EXTERIA_OK) return status;
-        ws->remaining -= count;
-        if (!ws->control) {
-            *got = count;
-            return EXTERIA_OK;
+        if (ws->remaining) {
+            uint8_t discard[125];
+            uint8_t *dest = ws->opcode == 9 ? ws->ping + ws->ping_len : ws->opcode == 10 ? discard : buf;
+            size_t want = ws->opcode >= 8 || cap > ws->remaining ? ws->remaining : cap;
+            size_t count = 0;
+            exteria_status status = tls_read(&ws->stream, dest, want, &count, !timeout_ms);
+            if (status != EXTERIA_OK) return status;
+            ws->remaining -= count;
+            if (ws->opcode < 8) {
+                *got = count;
+                return EXTERIA_OK;
+            }
+            if (ws->opcode == 9) ws->ping_len += count;
+        }
+        if (ws->opcode == 9 && !ws->remaining) {
+            uint64_t deadline = ws->stream.deadline;
+            /* polling reads still need a small write window for the reply to a gateway ping */
+            if (!timeout_ms) ws->stream.deadline = exteria_system_clock.monotonic_ms(NULL) + 100;
+            exteria_status status = ws_write_frame(ws, 10, ws->ping, ws->ping_len);
+            ws->stream.deadline = deadline;
+            if (status != EXTERIA_OK) return status == EXTERIA_E_TIMEOUT ? EXTERIA_E_IO : status;
         }
     }
     return EXTERIA_E_LIMIT;

@@ -118,9 +118,18 @@ static void serve_websocket(server *s, SSL *ssl) {
     }
     s->masked_payload_ok = frame[0] == 0x82 && frame[1] == 0x83 &&
         (frame[6] ^ frame[2]) == 'a' && (frame[7] ^ frame[3]) == 'b' && (frame[8] ^ frame[4]) == 'c';
-    const uint8_t frames[] = {0x02, 2, 'a', 'b', 0x89, 1, '!', 0x80, 1, 'c', 0x82, 0x80};
+    const uint8_t frames[] = {0x02, 2, 'a', 'b', 0x89, 1, '!'};
     if (SSL_write(ssl, frames, 1) != 1) return;
     if (SSL_write(ssl, frames + 1, sizeof(frames) - 1) != (int)sizeof(frames) - 1) return;
+    uint8_t pong[7];
+    for (size_t n = 0; n < sizeof(pong);) {
+        int got = SSL_read(ssl, pong + n, (int)(sizeof(pong) - n));
+        if (got <= 0) return;
+        n += (size_t)got;
+    }
+    if (pong[0] != 0x8a || pong[1] != 0x81 || (pong[6] ^ pong[2]) != '!') return;
+    const uint8_t tail[] = {0x80, 1, 'c', 0x82, 0x80};
+    if (SSL_write(ssl, tail, sizeof(tail)) != (int)sizeof(tail)) return;
     SSL_shutdown(ssl);
 }
 
