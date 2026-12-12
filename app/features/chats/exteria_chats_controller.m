@@ -48,6 +48,7 @@
 #import "exteria_string_drawing.h"
 #include "exteria_clock.h"
 #include "exteria_list_state.h"
+#include "exteria_scroll.h"
 
 #define SEARCH_HEIGHT (ExteriaThemeIsApple() ? 36.0 : 38.0)
 #define HEADER_HEIGHT (SEARCH_HEIGHT + 12)
@@ -68,6 +69,7 @@ static CGFloat ExteriaChatsHeaderTop(void) {
     /* the picture of the old rows that is leaving while a change of folder slides the new ones in */
     UIView *_leavingRows;
     BOOL _archiveHidden;
+    CGFloat _archivePullStart;
     /* the channels the feed of unread channels has shown since the person opened one from this list */
     NSMutableSet *_feedSeen;
     BOOL _vpnHidden;
@@ -636,6 +638,7 @@ static UIImage *ExteriaStoryAddImage(void) {
         [_folders refresh];
     }
     self.table.tableHeaderView = _header;
+    if (!_folderId && !self.showsBack) self.table.alwaysBounceVertical = YES;
     UILongPressGestureRecognizer *peek = [[[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(peekChat:)] autorelease];
     [self.table addGestureRecognizer:peek];
     [self.table addGestureRecognizer:[[[ExteriaForceTouchRecognizer alloc] initWithTarget:self action:@selector(peekChat:)] autorelease]];
@@ -1368,6 +1371,16 @@ static NSString *ExteriaDialogRowKey(ExteriaDialog *dialog) {
 - (void)scrollViewWillBeginDragging:(UIScrollView *)scrollView {
     [super scrollViewWillBeginDragging:scrollView];
     [self closeOpenCell];
+    _archivePullStart = scrollView.contentOffset.y + scrollView.contentInset.top;
+}
+
+- (void)scrollViewDidEndDragging:(UIScrollView *)scrollView willDecelerate:(BOOL)decelerate {
+    [super scrollViewDidEndDragging:scrollView willDecelerate:decelerate];
+    if (scrollView != self.table || _folderId || self.showsBack || _folders.selectedFolder.folderId ||
+        self.navigationController.topViewController != self) return;
+    CGFloat end = scrollView.contentOffset.y + scrollView.contentInset.top;
+    BOOL cancelled = scrollView.panGestureRecognizer.state == UIGestureRecognizerStateCancelled;
+    if (exteria_scroll_opens_archive(_archivePullStart, end, cancelled)) [self openArchive:nil];
 }
 
 - (void)viewDidAppear:(BOOL)animated {

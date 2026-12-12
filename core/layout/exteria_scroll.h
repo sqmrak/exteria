@@ -24,6 +24,11 @@ static inline double exteria_scroll_readable_height(double height, double inset,
     return height > cover ? height - cover : 0;
 }
 
+/* open the archive only on a completed pull that began at the top of the list */
+static inline int exteria_scroll_opens_archive(double start, double end, int cancelled) {
+    return !cancelled && start <= 1.0 && end <= -48.0;
+}
+
 /* only user movement changes whether new messages follow the end; moving up stops following at once */
 int exteria_scroll_tracks_bottom(int following, int user_scrolling, double previous_offset, double offset, double end);
 

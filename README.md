@@ -18,6 +18,7 @@
 ## features
 
 - chats, folders, archive, stories, polls, reactions, custom emoji
+- pull down from the top of the main chats list in the modern or apple theme to open the archive
 - reactions use the icons and animations of the server: still icons on the chips, a pop in the picker, a burst when one is put on a message. a free account keeps one reaction per message, Premium up to the limit the server names (3)
 - stickers: static, animated and video
 - voice notes, round videos, gifs, files, albums, flac music
