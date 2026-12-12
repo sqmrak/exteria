@@ -116,9 +116,9 @@ uint32_t exteria_message_actions_for(const exteria_action_context *c) {
        another admin when the account lacks the right to edit messages, and the answer is shown */
     may_edit = c->outgoing || (c->broadcast && c->can_post && c->admin);
     if (c->outgoing && c->has_text && !c->has_entities && words_only) mask |= EXTERIA_ACTION_REPEAT;
-    if (may_edit && c->has_text && !c->has_entities && words_only) mask |= EXTERIA_ACTION_EDIT;
+    if (may_edit && c->has_text && (!c->has_entities || c->mentions_only) && words_only) mask |= EXTERIA_ACTION_EDIT;
     /* a picture, a video, an animation, a file or a song carries a caption, which may be written or changed, also when it has none yet; the media itself stays */
-    if (may_edit && !c->has_entities && (c->media == EXTERIA_PREVIEW_PHOTO || c->media == EXTERIA_PREVIEW_VIDEO || c->media == EXTERIA_PREVIEW_GIF ||
+    if (may_edit && (!c->has_entities || c->mentions_only) && (c->media == EXTERIA_PREVIEW_PHOTO || c->media == EXTERIA_PREVIEW_VIDEO || c->media == EXTERIA_PREVIEW_GIF ||
                                             c->media == EXTERIA_PREVIEW_FILE || c->media == EXTERIA_PREVIEW_AUDIO)) mask |= EXTERIA_ACTION_EDIT;
     if (may_write) mask |= c->pinned_now ? EXTERIA_ACTION_UNPIN : EXTERIA_ACTION_PIN;
     if (c->outgoing || c->saved_chat || (c->broadcast && c->can_post)) mask |= EXTERIA_ACTION_DELETE;

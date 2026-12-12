@@ -68,7 +68,8 @@ typedef struct exteria_action_context {
     uint8_t outgoing;
     uint8_t service;
     uint8_t has_text;
-    uint8_t has_entities;       /* bold, links and the like, which a plain field cannot give back */
+    uint8_t has_entities;
+    uint8_t mentions_only;     /* the server reads @usernames again from the edited text */
     exteria_preview_kind media; /* none or text for a message of words alone */
     uint8_t reactions_possible;
     uint8_t has_username;       /* the chat is public, so a message has a link without asking the server */

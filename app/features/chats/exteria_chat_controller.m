@@ -6367,6 +6367,12 @@ static NSString *ExteriaMessageSummary(ExteriaMessage *message) {
     context.service = message.service;
     context.has_text = message.text.length > 0;
     context.has_entities = message.entities.count > 0;
+    context.mentions_only = context.has_entities;
+    for (ExteriaTextEntity *entity in message.entities) {
+        if (entity.style == ExteriaTextStyleMention) continue;
+        context.mentions_only = 0;
+        break;
+    }
     context.media = message.media.kind;
     context.reactions_possible = message.reactionsPossible && ![self reactionsHidden];
     ExteriaPerson *sender = message.outgoing ? nil : [_people objectForKey:[NSNumber numberWithLongLong:message.senderKey]];
@@ -6965,6 +6971,7 @@ static NSString *ExteriaEntitySignature(NSArray *entities) {
         [self cancelCompose];
         return;
     }
+    BOOL waitsForEntities = original.entities.count > 0;
     _editBusy = YES;
     ExteriaWeakReference *weak = _weak;
     /* a message with a picture, a video or a file changes its caption, and the media stays */
@@ -6980,7 +6987,7 @@ static NSString *ExteriaEntitySignature(NSArray *entities) {
             ExteriaGiftAlert(nil, ExteriaGiftErrorText(errorName));
             return;
         }
-        if (!errorName) {
+        if (!errorName && !waitsForEntities) {
             /* the server's copy comes back through the store, and reads the same; until it does the row says edited with the new words */
             ExteriaMessage *shown = [chat messageWithId:messageId];
             [shown noteEditedToText:text];

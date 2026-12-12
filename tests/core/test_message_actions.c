@@ -184,6 +184,12 @@ static void test_rules(void) {
     /* formatting cannot go back through a plain field */
     c.has_entities = 1;
     CHECK_EQ_INT(exteria_message_actions_for(&c), base | EXTERIA_ACTION_DELETE);
+    c.mentions_only = 1;
+    CHECK_EQ_INT(exteria_message_actions_for(&c), base | EXTERIA_ACTION_EDIT | EXTERIA_ACTION_DELETE);
+    c.peer_kind = 3;
+    CHECK(exteria_message_actions_for(&c) & EXTERIA_ACTION_EDIT);
+    c.peer_kind = 2;
+    c.mentions_only = 0;
     c.has_entities = 0;
     /* a photo with a caption can be copied and its caption edited, but not repeated as a text */
     c.media = EXTERIA_PREVIEW_PHOTO;
