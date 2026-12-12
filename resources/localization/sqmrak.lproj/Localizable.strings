@@ -634,6 +634,10 @@
 "bots.error.link" = "эту ссылку нельзя открыть";
 "bots.error.unknown" = "запрос не выполнен: %@";
 
+"media.open.gallery" = "сохранить и открыть";
+"media.open.filza" = "открыть в Filza";
+"media.open.other" = "открыть с помощью…";
+"media.open.gallery.failed" = "файл сохранён, но открыть «Фото» не удалось";
 "media.save" = "сохранить в галерею";
 "media.showinchat" = "показать в чате";
 "media.share" = "поделиться";

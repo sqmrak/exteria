@@ -31,3 +31,7 @@ class ShareRegistration(unittest.TestCase):
         rule = extension["NSExtensionAttributes"]["NSExtensionActivationRule"]
         for kind in ("File", "Image", "Movie"):
             self.assertEqual(rule[f"NSExtensionActivationSupports{kind}WithMaxCount"], 10)
+
+    def test_outgoing_schemes(self):
+        schemes = plist("packaging/Info.plist")["LSApplicationQueriesSchemes"]
+        self.assertTrue({"filza", "photos-redirect"} <= set(schemes))

@@ -723,6 +723,8 @@
 	</array>
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
+		<string>filza</string>
+		<string>photos-redirect</string>
 		<string>senko</string>
 		<string>rewind</string>
 		<string>googlechrome</string>

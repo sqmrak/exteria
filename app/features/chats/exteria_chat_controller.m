@@ -91,6 +91,7 @@
 #import "exteria_notifications_chat_controller.h"
 #import "exteria_notifier.h"
 #import "exteria_platform.h"
+#import "exteria_filza.h"
 #import "exteria_session_stickermanage.h"
 #import "exteria_split_controller.h"
 #import "exteria_theme.h"
@@ -5741,6 +5742,7 @@ static void ExteriaRedrawTree(UIView *view) {
     }
     ExteriaMediaViewer *viewer = [[[ExteriaMediaViewer alloc] initWithArticleOfMessage:message media:items captions:captions selected:selected mediaCache:_media
                                                                          senderNames:senderNames chatTitle:_dialog.title] autorelease];
+    viewer.protectedChat = _dialog.noForwards || _channelFull.dialog.noForwards;
     if (!viewer) return;
     ExteriaWeakReference *weakChat = [ExteriaWeakReference referenceTo:self];
     viewer.showInChatHandler = ^(ExteriaMessage *shown) {
@@ -8814,6 +8816,7 @@ static UIImage *ExteriaRoundTorchImage(UIColor *color) {
     }
     ExteriaMediaViewer *viewer = [[[ExteriaMediaViewer alloc] initWithMessages:messages selected:selected media:_media
         senderNames:senderNames chatTitle:_dialog.title] autorelease];
+    viewer.protectedChat = _dialog.noForwards || _channelFull.dialog.noForwards;
     ExteriaWeakReference *weakChat = [ExteriaWeakReference referenceTo:self];
     viewer.showInChatHandler = ^(ExteriaMessage *shown) {
         ExteriaChatController *me = (ExteriaChatController *)weakChat.target;
@@ -8954,21 +8957,50 @@ static UIImage *ExteriaRoundTorchImage(UIColor *color) {
 }
 
 - (void)openDocumentAtPath:(NSString *)path name:(NSString *)name fromCell:(ExteriaMessageCell *)cell {
+    BOOL restricted = cell.item.message.media.viewOnce || ([self isCopyProtectedMessage:cell.item.message] && !ExteriaChatFlagGet(ExteriaChatFlagAyuCopyProtected));
+    if (restricted) {
+        [self toast:NSLocalizedString(@"chat.copy.restricted", nil)];
+        return;
+    }
     NSURL *url = ExteriaNamedLink(path, name.length ? name : @"file.bin", @"document");
     if (!url) {
         ExteriaGiftAlert(nil, NSLocalizedString(@"chat.file.open.failed", nil));
         return;
     }
     [self dismissInput];
+    Class previewClass = NSClassFromString(@"QLPreviewController");
+    BOOL preview = [previewClass respondsToSelector:@selector(canPreviewItem:)] && [previewClass canPreviewItem:url];
+    NSMutableArray *choices = [NSMutableArray array];
+    if (preview) [choices addObject:NSLocalizedString(@"media.preview", nil)];
+    [choices addObject:NSLocalizedString(@"media.open.other", nil)];
+    NSInteger filza = (NSInteger)choices.count;
+    if (ExteriaFilzaAvailable()) [choices addObject:NSLocalizedString(@"media.open.filza", nil)];
+    ExteriaWeakReference *weak = _weak;
+    void (^open)(NSInteger) = ^(NSInteger index) {
+        ExteriaChatController *chat = weak.target;
+        if (!chat || !chat.view.window) return;
+        if (index == filza) {
+            ExteriaOpenInFilza(url, ^(BOOL opened) {
+                if (!opened && weak.target) ExteriaGiftAlert(nil, NSLocalizedString(@"chat.file.open.failed", nil));
+            });
+            return;
+        }
+        [chat presentDocument:url preview:preview && index == 0 fromCell:cell];
+    };
+    if (choices.count == 1) open(0);
+    else ExteriaChooseFromView(cell ?: self.view, url.lastPathComponent, choices, -1, open);
+}
+
+- (void)presentDocument:(NSURL *)url preview:(BOOL)preview fromCell:(ExteriaMessageCell *)cell {
     _document.delegate = nil;
+    [_document dismissMenuAnimated:NO];
     [_document release];
     _document = [[UIDocumentInteractionController interactionControllerWithURL:url] retain];
     _document.delegate = self;
-    /* a file that quick look cannot show (an ipa) still gets a preview from presentPreviewAnimated: on ios 5 to 7, a bare page with an Open in button inside the
-       preview, and that button did nothing; those files go straight to the menu of apps */
-    Class previewClass = NSClassFromString(@"QLPreviewController");
-    if (previewClass && [previewClass canPreviewItem:url] && [_document presentPreviewAnimated:YES]) return;
-    if (![_document presentOpenInMenuFromRect:cell.bounds inView:cell animated:YES]) ExteriaGiftAlert(nil, NSLocalizedString(@"chat.file.open.failed", nil));
+    if (preview && [_document presentPreviewAnimated:YES]) return;
+    UIView *anchor = self.view;
+    CGRect rect = cell.window ? [cell convertRect:cell.bounds toView:anchor] : CGRectMake(CGRectGetMidX(anchor.bounds), CGRectGetMidY(anchor.bounds), 1, 1);
+    if (![_document presentOpenInMenuFromRect:rect inView:anchor animated:YES]) ExteriaGiftAlert(nil, NSLocalizedString(@"media.share.unavailable", nil));
 }
 
 - (UIViewController *)documentInteractionControllerViewControllerForPreview:(UIDocumentInteractionController *)controller {

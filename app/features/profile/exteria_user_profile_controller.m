@@ -713,6 +713,7 @@ static UIColor *ExteriaDarkenedBackdrop(uint32_t rgb) {
     (void)tabs;
     ExteriaMediaViewer *viewer = [[[ExteriaMediaViewer alloc] initWithMessages:messages selected:message media:self.media senderNames:nil
                                                                      chatTitle:_dialog.title] autorelease];
+    viewer.protectedChat = _dialog.noForwards;
     ExteriaWeakReference *weakScreen = [ExteriaWeakReference referenceTo:self];
     viewer.showInChatHandler = ^(ExteriaMessage *shown) {
         id me = weakScreen.target;

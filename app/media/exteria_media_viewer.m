@@ -21,6 +21,7 @@
 #import "exteria_photo_editor.h"
 #import "exteria_animation.h"
 #import "exteria_platform.h"
+#import "exteria_filza.h"
 #include "exteria_photo_zoom.h"
 #import "exteria_popup_menu.h"
 #import "exteria_time.h"
@@ -29,6 +30,12 @@
 #include "exteria_media_drag.h"
 
 #define EXTERIA_VIEWER_PHOTO_SIDE_MAX 2048.0
+
+typedef enum {
+    ExteriaMediaShare,
+    ExteriaMediaOpenIn,
+    ExteriaMediaFilza
+} ExteriaMediaDestination;
 
 static char ExteriaMediaPlayerStatusContext;
 
@@ -107,6 +114,9 @@ static char ExteriaMediaPlayerStatusContext;
     BOOL _muted;
     BOOL _statusHidden;
     BOOL _saving;
+    BOOL _sharing;
+    BOOL _openGallery;
+    NSUInteger _saveGeneration;
     BOOL _photoReady;
     /* the one-time mode: set by the initializer, and the burn that runs before the viewer leaves */
     BOOL _oneTime;
@@ -120,6 +130,8 @@ static char ExteriaMediaPlayerStatusContext;
 @end
 
 @implementation ExteriaMediaViewer
+
+@synthesize protectedChat = _protectedChat;
 @synthesize cancelHandler = _cancelHandler;
 @synthesize showInChatHandler = _showInChatHandler;
 
@@ -926,68 +938,133 @@ static NSString *ExteriaVideoTime(double seconds) {
 
 - (void)previous { [self pageToIndex:_index - 1]; }
 - (void)next { [self pageToIndex:_index + 1]; }
+- (BOOL)mayExport {
+    if (_closed || _oneTime || self.shownMedia.viewOnce) return NO;
+    if ((_protectedChat || self.message.noForwards) && !ExteriaChatFlagGet(ExteriaChatFlagAyuCopyProtected)) {
+        [self notice:NSLocalizedString(@"chat.copy.restricted", nil)];
+        return NO;
+    }
+    return YES;
+}
+
 - (void)showMenu {
-    if (!_more.enabled) return;
-    /* sharing has its own button in the bar, so the menu holds what the bar has no button for */
-    BOOL canShow = _showInChatHandler && self.message;
+    if (!_more.enabled || _oneTime) return;
     NSMutableArray *titles = [NSMutableArray arrayWithObject:NSLocalizedString(@"media.save", nil)];
-    ExteriaSymbol symbols[] = {ExteriaSymbolGallery, ExteriaSymbolMessage};
-    if (canShow) [titles addObject:NSLocalizedString(@"media.showinchat", nil)];
+    ExteriaSymbol symbols[5] = {ExteriaSymbolArrowDown};
+    NSUInteger gallery = NSNotFound, filza = NSNotFound;
+    if ([[UIApplication sharedApplication] canOpenURL:[NSURL URLWithString:@"photos-redirect://"]]) {
+        gallery = titles.count;
+        symbols[gallery] = ExteriaSymbolGallery;
+        [titles addObject:NSLocalizedString(@"media.open.gallery", nil)];
+    }
+    if (ExteriaFilzaAvailable()) {
+        filza = titles.count;
+        symbols[filza] = ExteriaSymbolDocument;
+        [titles addObject:NSLocalizedString(@"media.open.filza", nil)];
+    }
+    NSUInteger other = titles.count;
+    symbols[other] = ExteriaSymbolShareOut;
+    [titles addObject:NSLocalizedString(@"media.open.other", nil)];
+    if (_showInChatHandler && self.message) {
+        symbols[titles.count] = ExteriaSymbolMessage;
+        [titles addObject:NSLocalizedString(@"media.showinchat", nil)];
+    }
+    NSUInteger generation = _generation;
     ExteriaWeakReference *weak = _weak;
     ExteriaPopupMenu *menu = [[[ExteriaPopupMenu alloc] initWithTitles:titles
         symbols:symbols handler:^(NSUInteger index) {
             ExteriaMediaViewer *viewer = weak.target;
-            if (!viewer || viewer->_closed) return;
-            if (index == 0) [viewer save]; else [viewer showInChat];
+            if (!viewer || viewer->_closed || viewer->_generation != generation) return;
+            if (index == 0 || index == gallery) [viewer saveOpeningGallery:index == gallery];
+            else if (index == filza || index == other) [viewer exportTo:index == filza ? ExteriaMediaFilza : ExteriaMediaOpenIn];
+            else [viewer showInChat];
         }] autorelease];
     [menu showInView:self.view anchor:CGPointMake(CGRectGetMaxX(_more.frame) - 8, CGRectGetMaxY(_more.frame))];
 }
+
 - (void)forward {
-    [self.view endEditing:YES];
-    _wantsPlay = NO; [_player pause]; [self tick];
-    if (self.isVideo && _loadedPath) {
-        if (_sharePath) [[NSFileManager defaultManager] removeItemAtPath:_sharePath error:NULL];
-        [_sharePath release];
-        _sharePath = [[NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"exteria-share-%08x.mp4", arc4random()]] copy];
-        NSUInteger generation = _generation;
-        ExteriaWeakReference *weak = _weak;
-        /* what goes to another app is the plain form of a fragmented video, which the apps of an old system can open */
-        ExteriaStageVideoAsync(_loadedPath, _sharePath, ^(BOOL staged, NSError *error) {
-            ExteriaMediaViewer *me = weak.target;
-            if (!me || me->_closed || me->_generation != generation) return;
-            if (!staged) {
-                NSLog(@"exteria: cannot stage video for sharing: %@", error); [me notice:NSLocalizedString(@"media.share.failed", nil)]; return;
-            }
-            [me presentShareItems:[NSArray arrayWithObject:[NSURL fileURLWithPath:me->_sharePath]]];
-        });
-        return;
-    }
-    if (_image.image) [self presentShareItems:[NSArray arrayWithObject:_image.image]];
+    [self exportTo:ExteriaMediaShare];
 }
 
-- (void)presentShareItems:(NSArray *)items {
-    Class activityClass = NSClassFromString(@"UIActivityViewController");
-    if (activityClass) {
-        id activity = [[activityClass alloc] initWithActivityItems:items applicationActivities:nil];
-        if ([activity respondsToSelector:NSSelectorFromString(@"popoverPresentationController")]) {
-            id popover = [activity performSelector:NSSelectorFromString(@"popoverPresentationController")];
-            [popover setValue:_top forKey:@"sourceView"];
-            [popover setValue:[NSValue valueWithCGRect:_forward.frame] forKey:@"sourceRect"];
-        }
-        [self presentViewController:activity animated:YES completion:nil]; [activity release];
-    } else {
-        if (!self.isVideo) {
-            if (_sharePath) [[NSFileManager defaultManager] removeItemAtPath:_sharePath error:NULL];
-            [_sharePath release];
-            _sharePath = [[NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"exteria-share-%08x.jpg", arc4random()]] copy];
-            if (![UIImageJPEGRepresentation(_image.image, 0.9) writeToFile:_sharePath atomically:YES]) { [self notice:NSLocalizedString(@"media.share.failed", nil)]; return; }
-        }
-        _document.delegate = nil; [_document release];
-        _document = [[UIDocumentInteractionController interactionControllerWithURL:[NSURL fileURLWithPath:_sharePath]] retain];
-        _document.delegate = self;
-        if (![_document presentOpenInMenuFromRect:_forward.frame inView:_top animated:YES]) [self notice:NSLocalizedString(@"media.share.unavailable", nil)];
+- (void)exportTo:(ExteriaMediaDestination)destination {
+    if (_sharing || ![self mayExport]) return;
+    [self.view endEditing:YES];
+    _wantsPlay = NO;
+    [_player pause];
+    [self tick];
+    BOOL video = self.isVideo;
+    UIImage *photo = video ? nil : _image.image;
+    if ((video && !_loadedPath) || (!video && !photo)) {
+        [self notice:NSLocalizedString(@"media.share.failed", nil)];
+        return;
     }
+    if (!video && destination == ExteriaMediaShare && NSClassFromString(@"UIActivityViewController")) {
+        [self presentShareItem:photo];
+        return;
+    }
+    _sharing = YES;
+    NSString *name = [NSString stringWithFormat:@"exteria-share-%08x%08x.%@", arc4random(), arc4random(), video ? @"mp4" : @"jpg"];
+    NSString *path = [NSTemporaryDirectory() stringByAppendingPathComponent:name];
+    NSString *source = _loadedPath;
+    NSUInteger generation = _generation;
+    ExteriaWeakReference *weak = _weak;
+    dispatch_async(ExteriaVideoStageQueue(), ^{
+        NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
+        NSError *error = nil;
+        BOOL ready = video ? ExteriaStageVideo(source, path, &error) :
+                             [UIImageJPEGRepresentation(photo, 0.9) writeToFile:path options:NSDataWritingAtomic error:&error];
+        if (!ready) NSLog(@"exteria: cannot prepare shared media: %@", error);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            ExteriaMediaViewer *viewer = weak.target;
+            if (viewer) viewer->_sharing = NO;
+            if (!viewer || viewer->_closed || viewer->_generation != generation || !ready) {
+                [[NSFileManager defaultManager] removeItemAtPath:path error:NULL];
+                if (viewer && !viewer->_closed && viewer->_generation == generation) [viewer notice:NSLocalizedString(@"media.share.failed", nil)];
+                return;
+            }
+            if (viewer->_sharePath) [[NSFileManager defaultManager] removeItemAtPath:viewer->_sharePath error:NULL];
+            [viewer->_sharePath release];
+            viewer->_sharePath = [path copy];
+            NSURL *url = [NSURL fileURLWithPath:path];
+            if (destination == ExteriaMediaFilza) {
+                viewer->_sharing = YES;
+                ExteriaOpenInFilza(url, ^(BOOL opened) {
+                    ExteriaMediaViewer *current = weak.target;
+                    if (!current) return;
+                    current->_sharing = NO;
+                    if (!opened && !current->_closed) [current notice:NSLocalizedString(@"chat.file.open.failed", nil)];
+                });
+            } else if (destination == ExteriaMediaShare && NSClassFromString(@"UIActivityViewController")) {
+                [viewer presentShareItem:url];
+            } else {
+                [viewer openFile:url fromButton:destination == ExteriaMediaShare ? viewer->_forward : viewer->_more];
+            }
+        });
+        [pool drain];
+    });
 }
+
+- (void)openFile:(NSURL *)url fromButton:(UIButton *)button {
+    _document.delegate = nil;
+    [_document dismissMenuAnimated:NO];
+    [_document release];
+    _document = [[UIDocumentInteractionController interactionControllerWithURL:url] retain];
+    _document.delegate = self;
+    if (![_document presentOpenInMenuFromRect:button.frame inView:_top animated:YES]) [self notice:NSLocalizedString(@"media.share.unavailable", nil)];
+}
+
+- (void)presentShareItem:(id)item {
+    Class activityClass = NSClassFromString(@"UIActivityViewController");
+    id activity = [[activityClass alloc] initWithActivityItems:[NSArray arrayWithObject:item] applicationActivities:nil];
+    if ([activity respondsToSelector:NSSelectorFromString(@"popoverPresentationController")]) {
+        id popover = [activity performSelector:NSSelectorFromString(@"popoverPresentationController")];
+        [popover setValue:_top forKey:@"sourceView"];
+        [popover setValue:[NSValue valueWithCGRect:_forward.frame] forKey:@"sourceRect"];
+    }
+    [self presentViewController:activity animated:YES completion:nil];
+    [activity release];
+}
+
 /* a one-time file that was seen burns before the viewer goes; one that never loaded just leaves, and the message stays as it was */
 - (void)close {
     if (!_oneTime || !_opened) { [self closeNow]; return; }
@@ -1053,8 +1130,10 @@ static NSString *ExteriaVideoTime(double seconds) {
     UIAlertView *alert = [[ExteriaAlertClass() alloc] initWithTitle:nil message:text delegate:nil cancelButtonTitle:NSLocalizedString(@"notice.ok", nil) otherButtonTitles:nil];
     [alert show]; [alert release];
 }
-- (void)save {
-    if (_saving) return;
+- (void)saveOpeningGallery:(BOOL)openGallery {
+    if (_saving || ![self mayExport]) return;
+    _openGallery = openGallery;
+    _saveGeneration = _generation;
     if (self.isVideo && _loadedPath) {
         /* the library takes the plain form of a fragmented video, and a plain one is pinned by a hard link without a copy */
         NSString *temporary = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"exteria-save-%08x.mp4", arc4random()]];
@@ -1082,7 +1161,12 @@ static NSString *ExteriaVideoTime(double seconds) {
 - (void)image:(UIImage *)image didFinishSavingWithError:(NSError *)error contextInfo:(void *)context {
     (void)image; (void)context; _saving = NO;
     if (error) NSLog(@"exteria: cannot save photo: %@", error);
-    if (!_closed) [self notice:NSLocalizedString(error ? @"media.save.failed" : @"media.saved", nil)];
+    if (!_closed && _saveGeneration == _generation) {
+        NSString *key = error ? @"media.save.failed" : @"media.saved";
+        if (!error && _openGallery && ![[UIApplication sharedApplication] openURL:[NSURL URLWithString:@"photos-redirect://"]])
+            key = @"media.open.gallery.failed";
+        [self notice:NSLocalizedString(key, nil)];
+    }
     [self release];
 }
 - (void)video:(NSString *)path didFinishSavingWithError:(NSError *)error contextInfo:(void *)context {

@@ -16,6 +16,7 @@
 /* the sender looks at their own one-time file before the other side has: the same viewer, but nothing is reported to the server and nothing burns. A file that is
    still going up is read from the copy on this phone */
 - (id)initWithOneTimePreviewOfMessage:(ExteriaMessage *)message media:(ExteriaMediaCache *)media;
+@property (nonatomic, assign) BOOL protectedChat;
 @property (nonatomic, copy) void (^cancelHandler)(void);
 /* when set, the menu gets "show in chat"; it runs after the viewer is gone, with the message that was on the screen */
 @property (nonatomic, copy) void (^showInChatHandler)(ExteriaMessage *message);

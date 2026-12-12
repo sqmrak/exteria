@@ -632,6 +632,10 @@
 "bots.error.link" = "This link cannot be opened";
 "bots.error.unknown" = "Request failed: %@";
 
+"media.open.gallery" = "Save & Open Photos";
+"media.open.filza" = "Open in Filza";
+"media.open.other" = "Open in Another App…";
+"media.open.gallery.failed" = "Saved, but Photos could not be opened.";
 "media.save" = "Save to Gallery";
 "media.showinchat" = "Show in Chat";
 "media.share" = "Share";
