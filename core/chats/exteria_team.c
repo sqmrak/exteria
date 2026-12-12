@@ -28,6 +28,7 @@ static const exteria_team_member members[] = {
     {INT64_C(8386200629), "Siqvw", OFF, 1},
     {INT64_C(5780958694), "appIebionic", OFF, 1},
     {INT64_C(8822867512), "rakamaqfo", OFF, 1},
+    {INT64_C(1971667839), "libertea", OFF, 1},
     {INT64_C(5390055485), "nestorvashenko", DEV, 0},
     {INT64_C(940506028), "Maks_097", ExteriaMarkTester, 0},
     {INT64_C(7801631734), "QuaIcomm", ExteriaMarkTester, 0},

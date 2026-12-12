@@ -8,7 +8,8 @@ int main(void) {
         INT64_C(558269829), INT64_C(8796163695), INT64_C(5561372449), INT64_C(6198068395),
         INT64_C(8510741400), INT64_C(6392973712), INT64_C(5191291829), INT64_C(5586697397),
         INT64_C(7118797604), INT64_C(8256044236), INT64_C(1415625115), INT64_C(588487063),
-        INT64_C(8190976381), INT64_C(749971450), INT64_C(8386200629), INT64_C(5780958694), INT64_C(8822867512)
+        INT64_C(8190976381), INT64_C(749971450), INT64_C(8386200629), INT64_C(5780958694), INT64_C(8822867512),
+        INT64_C(1971667839)
     };
     size_t official = 0;
     CHECK(exteria_team_member_for_id(0) == NULL);
@@ -27,6 +28,7 @@ int main(void) {
     CHECK_EQ_INT(exteria_team_marks(INT64_C(8386200629)), ExteriaMarkOfficialTester);
     CHECK_EQ_INT(exteria_team_marks(INT64_C(5780958694)), ExteriaMarkOfficialTester);
     CHECK_EQ_INT(exteria_team_marks(INT64_C(8822867512)), ExteriaMarkOfficialTester);
+    CHECK_EQ_INT(exteria_team_marks(INT64_C(1971667839)), ExteriaMarkOfficialTester);
     CHECK_EQ_INT(exteria_team_marks(INT64_C(1415625115)), ExteriaMarkOfficialTester | ExteriaMarkFlawSeer);
     CHECK_EQ_INT(exteria_team_marks(INT64_C(558269829)), ExteriaMarkOfficialTester | ExteriaMarkFlawSeer);
     CHECK_EQ_INT(exteria_team_marks(INT64_C(5586697397)), ExteriaMarkOfficialTester | ExteriaMarkFlawSeer);
@@ -55,6 +57,6 @@ int main(void) {
     }
     CHECK_EQ_INT(exteria_team_marks(INT64_C(8604942411)), ExteriaMarkVideoFix);
     CHECK(!exteria_team_is_developer(INT64_C(8604942411)));
-    CHECK_EQ_INT((int)official, 17);
+    CHECK_EQ_INT(official, sizeof(expected) / sizeof(expected[0]));
     return test_finish("test_team");
 }
