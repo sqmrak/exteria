@@ -88,6 +88,18 @@
 				<key>UIPrerenderedIcon</key>
 				<true/>
 			</dict>
+			<key>MeowGram</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array>
+					<string>MeowGram-60@2x.png</string>
+					<string>MeowGram-60@3x.png</string>
+					<string>MeowGram-57.png</string>
+					<string>MeowGram-57@2x.png</string>
+				</array>
+				<key>UIPrerenderedIcon</key>
+				<true/>
+			</dict>
 			<key>Exteraless</key>
 			<dict>
 				<key>CFBundleIconFiles</key>
@@ -207,6 +219,19 @@
 					<string>SenkoGram-83.5@2x.png</string>
 					<string>SenkoGram-72.png</string>
 					<string>SenkoGram-72@2x.png</string>
+				</array>
+				<key>UIPrerenderedIcon</key>
+				<true/>
+			</dict>
+			<key>MeowGram</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array>
+					<string>MeowGram-76.png</string>
+					<string>MeowGram-76@2x.png</string>
+					<string>MeowGram-83.5@2x.png</string>
+					<string>MeowGram-72.png</string>
+					<string>MeowGram-72@2x.png</string>
 				</array>
 				<key>UIPrerenderedIcon</key>
 				<true/>

@@ -54,7 +54,7 @@
     label.font = ExteriaFontMedium(12);
     label.tag = 2;
     label.adjustsFontSizeToFitWidth = YES;
-    label.text = name ? name : @"Exteria";
+    label.text = [name isEqualToString:@"MeowGram"] ? @"MeowGram :3" : (name ?: @"Exteria");
     [self addSubview:label];
     self.accessibilityLabel = label.text;
     return self;

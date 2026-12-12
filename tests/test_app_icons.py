@@ -9,6 +9,9 @@ from PIL import Image
 from tools import make_assets
 
 
+ROUNDED_LEGACY_SIDES = set(make_assets.LEGACY_ICON_SIDES) - set(make_assets.OPAQUE_ICON_SIDES)
+
+
 class AppIconTests(unittest.TestCase):
     def test_deb_icons_round_every_primary_size(self):
         root = Path(make_assets.ROOT)
@@ -17,7 +20,7 @@ class AppIconTests(unittest.TestCase):
             for name, side in make_assets.deb_icon_files():
                 with self.subTest(name=name):
                     path = Path(directory) / name
-                    self.assert_launcher_icon(path, side, True)
+                    self.assert_launcher_icon(path, side, side not in make_assets.OPAQUE_ICON_SIDES)
                     self.assertEqual(path.read_bytes(), (root / "resources/deb-icons" / name).read_bytes())
 
     def test_deb_icons_of_the_old_home_screen_carry_the_gloss(self):
@@ -31,7 +34,10 @@ class AppIconTests(unittest.TestCase):
                     if side in make_assets.LEGACY_ICON_SIDES:
                         # the highlight lightens the upper half and leaves the corners as they were
                         self.assertGreater(sum(after), sum(before))
-                        self.assertEqual(icon.getpixel((0, 0))[3], 0)
+                        if side in ROUNDED_LEGACY_SIDES:
+                            self.assertEqual(icon.getpixel((0, 0))[3], 0)
+                        else:
+                            self.assertEqual(icon.mode, "RGB")
                     else:
                         self.assertEqual(after, before)
 
@@ -70,7 +76,7 @@ class AppIconTests(unittest.TestCase):
             for name, side in make_assets.APP_ICONS.items():
                 with self.subTest(name=name):
                     path = Path(directory) / name
-                    rounded = side in make_assets.LEGACY_ICON_SIDES
+                    rounded = side in ROUNDED_LEGACY_SIDES
                     self.assert_launcher_icon(path, side, rounded)
                     with Image.open(path) as icon:
                         self.assertEqual(icon.getpixel((side // 2, side // 2))[:3], (41, 79, 113))
@@ -93,7 +99,7 @@ class AppIconTests(unittest.TestCase):
             for name in make_assets.ALTERNATE_ICONS:
                 for suffix, side in make_assets.ALTERNATE_ICON_SIZES:
                     with self.subTest(name=name, suffix=suffix):
-                        self.assert_launcher_icon(out / (name.capitalize() + suffix + ".png"), side, side in make_assets.LEGACY_ICON_SIDES)
+                        self.assert_launcher_icon(out / (name.capitalize() + suffix + ".png"), side, side in ROUNDED_LEGACY_SIDES)
 
     def test_primary_icon_is_prerendered(self):
         root = Path(make_assets.ROOT)
@@ -121,7 +127,7 @@ class AppIconTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             make_assets.build_senkogram_icons(source, directory)
             for suffix, side in make_assets.ALTERNATE_ICON_SIZES:
-                self.assert_launcher_icon(Path(directory) / ("SenkoGram" + suffix + ".png"), side, side in make_assets.LEGACY_ICON_SIDES)
+                self.assert_launcher_icon(Path(directory) / ("SenkoGram" + suffix + ".png"), side, side in ROUNDED_LEGACY_SIDES)
             for suffix, side in make_assets.SPLASH_SIDES:
                 self.assert_launcher_icon(Path(directory) / ("splash_senkogram" + suffix + ".png"), side, True)
 
@@ -130,9 +136,41 @@ class AppIconTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             make_assets.build_image_icons(source, "Telegram", directory)
             for suffix, side in make_assets.ALTERNATE_ICON_SIZES:
-                self.assert_launcher_icon(Path(directory) / ("Telegram" + suffix + ".png"), side, side in make_assets.LEGACY_ICON_SIDES)
+                self.assert_launcher_icon(Path(directory) / ("Telegram" + suffix + ".png"), side, side in ROUNDED_LEGACY_SIDES)
             for suffix, side in make_assets.SPLASH_SIDES:
                 self.assert_launcher_icon(Path(directory) / ("splash_telegram" + suffix + ".png"), side, True)
+
+    def test_meowgram_uses_the_same_master_for_launcher_and_splash(self):
+        root = Path(make_assets.ROOT)
+        icons = root / "resources/icons"
+        plist = plistlib.loads((root / "packaging/Info.plist").read_bytes())
+        names = set()
+        for key in ("CFBundleIcons", "CFBundleIcons~ipad"):
+            alternate = plist[key]["CFBundleAlternateIcons"]["MeowGram"]
+            self.assertTrue(alternate["UIPrerenderedIcon"])
+            names.update(alternate["CFBundleIconFiles"])
+        sizes = {"MeowGram" + suffix + ".png": side for suffix, side in make_assets.ALTERNATE_ICON_SIZES}
+        self.assertEqual(names, sizes.keys())
+        with tempfile.TemporaryDirectory() as directory:
+            make_assets.build_image_icons(icons / "source/meowgram.png", "MeowGram", directory)
+            for path in Path(directory).iterdir():
+                with self.subTest(name=path.name):
+                    self.assertEqual(path.read_bytes(), (icons / path.name).read_bytes())
+            for name, side in sizes.items():
+                with self.subTest(name=name), Image.open(icons / name) as icon:
+                    legacy = side in make_assets.LEGACY_ICON_SIDES
+                    rounded = side not in make_assets.OPAQUE_ICON_SIDES
+                    self.assert_launcher_icon(icons / name, side, legacy and rounded)
+                    deb = root / "resources/deb-icons" / name
+                    self.assert_launcher_icon(deb, side, rounded)
+                    with Image.open(deb) as image:
+                        expected = make_assets.glossed_icon(icon, side) if legacy else make_assets.legacy_icon(icon, side, force=True)
+                        self.assertEqual(image.tobytes(), expected.tobytes())
+                    if legacy:
+                        flat = root / "resources/deb-icons-flat" / name
+                        self.assert_launcher_icon(flat, side, rounded)
+                        with Image.open(flat) as image:
+                            self.assertEqual(image.tobytes(), make_assets.legacy_icon(icon, side, force=True).tobytes())
 
     def test_every_plist_icon_has_expected_shape(self):
         root = Path(make_assets.ROOT)
@@ -153,7 +191,7 @@ class AppIconTests(unittest.TestCase):
             with self.subTest(name=name):
                 path = root / "resources/icons" / name
                 with Image.open(path) as icon:
-                    rounded = icon.width in make_assets.LEGACY_ICON_SIDES
+                    rounded = icon.width in ROUNDED_LEGACY_SIDES
                 self.assert_launcher_icon(path, rounded=rounded)
 
 

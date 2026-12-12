@@ -757,8 +757,8 @@ def build_animations(source_dir, out_dir):
 # the alternate app icons of the chat settings: the launcher icons that are a plain color with a
 # picture over it
 ALTERNATE_ICONS = ("exteraless", "blueprint", "red", "nya", "ayu", "quack")
-# the names of the files, which the images of SenkoGram and Telegram share with the color icons above
-ALTERNATE_ICON_NAMES = tuple(name.capitalize() for name in ALTERNATE_ICONS) + ("SenkoGram", "Telegram")
+# the launcher file stems shared by the plist and the deb icon generator
+ALTERNATE_ICON_NAMES = tuple(name.capitalize() for name in ALTERNATE_ICONS) + ("SenkoGram", "Telegram", "MeowGram")
 # name of the file, side in pixels: the sizes the home screen of an iPhone and an iPad ask for
 ALTERNATE_ICON_SIZES = (("-60@2x", 120), ("-60@3x", 180), ("-76", 76), ("-76@2x", 152), ("-83.5@2x", 167),
                         ("-57", 57), ("-57@2x", 114), ("-72", 72), ("-72@2x", 144))
@@ -938,7 +938,7 @@ def build_flags(svg_dir, countries, out_dir):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("part", choices=("icons", "debicons", "qrlogo", "splash", "giftanon", "launch", "animations", "symbols", "material", "alticons", "senkogram", "telegram", "phone", "flags", "all"))
+    parser.add_argument("part", choices=("icons", "debicons", "qrlogo", "splash", "giftanon", "launch", "animations", "symbols", "material", "alticons", "senkogram", "telegram", "meowgram", "phone", "flags", "all"))
     parser.add_argument("--source", default=os.path.join(ROOT, "resources/icons/source/exteria.png"))
     parser.add_argument("--animations", default=os.environ.get("EXTERIA_LOTTIE_RAW", ""))
     parser.add_argument("--phone-video", default=os.environ.get("EXTERIA_PHONE_VIDEO", ""))
@@ -985,6 +985,8 @@ def main():
         build_senkogram_icons(os.path.join(ROOT, "resources/icons/source/senkogram.png"), os.path.join(args.out, "icons"))
     if args.part in ("telegram", "all"):
         build_image_icons(os.path.join(ROOT, "resources/icons/source/telegram.png"), "Telegram", os.path.join(args.out, "icons"))
+    if args.part in ("meowgram", "all"):
+        build_image_icons(os.path.join(ROOT, "resources/icons/source/meowgram.png"), "MeowGram", os.path.join(args.out, "icons"))
     if args.part in ("phone", "all"):
         if not args.phone_video:
             sys.exit("set EXTERIA_PHONE_VIDEO to IntroPhone.mp4")
