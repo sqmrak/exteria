@@ -33,6 +33,28 @@
 }
 @end
 
+/* the round mask and its border turn together after the swap, so a slow camera never leaves the disc edge-on */
+void ExteriaAnimateRoundCameraFlip(CALayer *disc, UIView *icon) {
+    if (!disc || ExteriaReduceMotionEnabled() || ![UIView areAnimationsEnabled]) return;
+    CATransform3D perspective = CATransform3DIdentity;
+    perspective.m34 = -1.0 / MAX(600, disc.bounds.size.width * 2);
+    NSValue *face = [NSValue valueWithCATransform3D:disc.transform];
+    NSValue *outgoing = [NSValue valueWithCATransform3D:CATransform3DRotate(perspective, M_PI_2, 0, 1, 0)];
+    NSValue *incoming = [NSValue valueWithCATransform3D:CATransform3DRotate(perspective, -M_PI_2, 0, 1, 0)];
+    CAKeyframeAnimation *turn = [CAKeyframeAnimation animationWithKeyPath:@"transform"];
+    turn.values = [NSArray arrayWithObjects:face, outgoing, incoming, face, nil];
+    turn.keyTimes = [NSArray arrayWithObjects:@0, @0.499, @0.501, @1, nil];
+    turn.duration = 0.38;
+    turn.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+    [disc addAnimation:turn forKey:@"exteria.camera.turn"];
+    CABasicAnimation *spin = [CABasicAnimation animationWithKeyPath:@"transform.rotation.z"];
+    spin.fromValue = [NSNumber numberWithDouble:-M_PI];
+    spin.toValue = @0;
+    spin.duration = turn.duration;
+    spin.timingFunction = turn.timingFunction;
+    [icon.layer addAnimation:spin forKey:@"exteria.camera.spin"];
+}
+
 void ExteriaAnimateView(UIView *view, CGAffineTransform transform, CGFloat alpha,
                         exteria_motion_curve curve, void (^completion)(BOOL finished)) {
     ExteriaAnimateViewAfter(view, transform, alpha, curve, 0, completion);

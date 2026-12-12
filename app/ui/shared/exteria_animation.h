@@ -2,6 +2,8 @@
 
 #include "exteria_motion.h"
 
+void ExteriaAnimateRoundCameraFlip(CALayer *disc, UIView *icon);
+
 /* retarget from the visible layer so dismissing during entry never jumps */
 void ExteriaAnimateView(UIView *view, CGAffineTransform transform, CGFloat alpha,
                         exteria_motion_curve curve, void (^completion)(BOOL finished));

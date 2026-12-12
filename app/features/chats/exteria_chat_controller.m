@@ -7903,8 +7903,6 @@ static UIImage *ExteriaRoundTorchImage(UIColor *color) {
     }];
 }
 
-/* the circle dims and shrinks a little while the camera is swapped (the picture goes black for a moment while the
-   session is held) */
 - (void)flipRoundCamera {
     if (!_roundRecorder || !_roundPreview || _roundFlipping || _roundTorchBusy) return;
     _roundFlipping = YES;
@@ -7912,24 +7910,15 @@ static UIImage *ExteriaRoundTorchImage(UIColor *color) {
     UIView *preview = _roundPreview;
     UIView *disc = [preview.subviews count] ? [preview.subviews objectAtIndex:0] : nil;
     UIView *flip = [preview.subviews count] > 1 ? [preview.subviews objectAtIndex:1] : nil;
-    [UIView animateWithDuration:0.16 delay:0 options:UIViewAnimationOptionCurveEaseIn animations:^{
-        disc.alpha = 0.25f;
-        disc.transform = CGAffineTransformMakeScale(0.94f, 0.94f);
-        flip.transform = CGAffineTransformMakeRotation((CGFloat)M_PI);
-    } completion:nil];
+    ExteriaRoundRecorder *recorder = _roundRecorder;
     ExteriaWeakReference *weak = _weak;
-    [_roundRecorder switchCameraWithCompletion:^(BOOL switched) {
+    [recorder switchCameraWithCompletion:^(BOOL switched) {
         ExteriaChatController *chat = weak.target;
-        if (!chat) return;
+        if (!chat || chat->_roundRecorder != recorder || chat->_roundPreview != preview) return;
         chat->_roundFlipping = NO;
         [chat applyRoundFlash];
         [chat refreshRoundTorch];
-        /* a little later than the swap, so the first frame of the new camera is already in the layer */
-        [UIView animateWithDuration:0.3 delay:switched ? 0.12 : 0 options:UIViewAnimationOptionCurveEaseOut animations:^{
-            disc.alpha = 1;
-            disc.transform = CGAffineTransformIdentity;
-            flip.transform = CGAffineTransformMakeRotation(0);
-        } completion:nil];
+        if (switched) ExteriaAnimateRoundCameraFlip(disc.layer, flip);
     }];
 }
 
@@ -8003,6 +7992,7 @@ static UIImage *ExteriaRoundTorchImage(UIColor *color) {
 - (void)dismissRoundPreviewSent:(BOOL)sent {
     UIView *preview = _roundPreview;
     _roundPreview = nil;
+    _roundFlipping = NO;
     _roundTorch = nil;
     _roundTorchBusy = NO;
     if (!preview) return;
@@ -8050,6 +8040,7 @@ static UIImage *ExteriaRoundTorchImage(UIColor *color) {
     [_roundPreview removeFromSuperview];
     [_roundPreview release];
     _roundPreview = nil;
+    _roundFlipping = NO;
     _roundTorch = nil;
     _roundTorchBusy = NO;
     [self removeRoundShade];
