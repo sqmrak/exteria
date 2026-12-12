@@ -3420,6 +3420,8 @@ static void ExteriaSwipeTick(void) {
     }
     if (!_item || _item.kind == ExteriaChatItemPill) return;
     CGPoint point = [tap locationInView:self.contentView];
+    UIView *hit = [self.contentView hitTest:point withEvent:nil];
+    if (hit == _senderButton || hit == _avatarButton) return;
     if (_item.showsPoll && [_delegate respondsToSelector:@selector(messageCell:didTapPollAnswer:)]) {
         CGPoint inPoll = CGPointMake(point.x - _item.bubbleFrame.origin.x, point.y - _item.bubbleFrame.origin.y);
         if (_item.pollButtonTitle.length && CGRectContainsPoint(_item.pollButtonFrame, inPoll)) {
