@@ -92,6 +92,7 @@ meow build
 
 built with [meow](https://github.com/sqmrak/meow), see `meow.toml`. needs `EXTERIA_TC EXTERIA_SDK_V7 EXTERIA_SDK_V64 EXTERIA_OPENSSL_V7 EXTERIA_OPENSSL_V64 EXTERIA_VIDEO_V7 EXTERIA_VIDEO_V64 EXTERIA_PYTHON_V7 EXTERIA_PYTHON_V64 EXTERIA_PYTHON_BUNDLE`, optional `EXTERIA_CRT_V7` (the `crt1.3.1.o` of the armv7 sdk when left out) and `MEOW_LDID` (the ldid of the toolchain when left out). api id and hash come from `local/credentials.env` (`EXTERIA_API_ID`, `EXTERIA_API_HASH`). output: `build/ios/Exteria-v<version>.ipa`, its `.sha256` and `build/ios/Exteria-v<version>.deb`.
 
+- `meow build livecontainer`: builds `build/ios/Exteria-v<version>-livecontainer.ipa` with thin arm64 binaries for the app and share extension, for import and signing in LiveContainer
 - `meow doctor`: the toolchain and sdks meow found
 - `meow build check-symbols`: imports of the armv7 slice against the ios 5 runtime, needs `EXTERIA_SDK_V5`
 - `meow build check-compat`: calls newer than ios 5.0 in the ios 6.1 headers, needs `EXTERIA_SDK_V6`

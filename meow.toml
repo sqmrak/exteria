@@ -349,6 +349,52 @@ from = "${PY_BUNDLE}/python"
 to = "python"
 mode = "644"
 
+# livecontainer imports the arm64 binaries and handles signing with its own certificate
+[ipa.livecontainer]
+output = "build/ios/Exteria-v${field:packaging/deb/control:Version}-livecontainer.ipa"
+prefix = "Payload/Exteria.app"
+needs = ["version", "stage", "check-livecontainer-app", "check-livecontainer-share"]
+
+[verify.check-livecontainer-app]
+file = "build/arm64/Exteria"
+slices = ["arm64"]
+min_ios = "7.0"
+allow_dylibs = ["/usr/lib/", "/System/Library/Frameworks/"]
+require_symbols = ["_main"]
+
+[verify.check-livecontainer-share]
+file = "build/arm64/ExteriaShare"
+slices = ["arm64"]
+min_ios = "8.0"
+allow_dylibs = ["/usr/lib/", "/System/Library/Frameworks/"]
+
+[[ipa.livecontainer.file]]
+from = "build/arm64/Exteria"
+to = "Exteria"
+mode = "755"
+
+[[ipa.livecontainer.file]]
+from = "packaging/Info.plist"
+to = "Info.plist"
+
+[[ipa.livecontainer.file]]
+from = "build/arm64/ExteriaShare"
+to = "PlugIns/ExteriaShare.appex/ExteriaShare"
+mode = "755"
+
+[[ipa.livecontainer.file]]
+from = "extension/share/Info.plist"
+to = "PlugIns/ExteriaShare.appex/Info.plist"
+
+[[ipa.livecontainer.tree]]
+from = "build/stage/Exteria.app"
+to = ""
+
+[[ipa.livecontainer.tree]]
+from = "${PY_BUNDLE}/python"
+to = "python"
+mode = "644"
+
 # the app checks the download against this file, which a release carries next to the ipa
 [step.ipa-sha256]
 run = [["bash", "scripts/ipa_sha256.sh", "build/ios/Exteria-v${field:packaging/deb/control:Version}.ipa"]]
