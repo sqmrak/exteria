@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>application-identifier</key>
-	<string>com.sqmrak.exteria</string>
+	<string>com.sqmrak.exteria.share</string>
 	<key>com.apple.security.application-groups</key>
 	<array>
 		<string>group.com.sqmrak.exteria</string>

@@ -20,6 +20,7 @@
     NSMutableArray *_texts;
     NSString *_failure;
     NSUInteger _pending;
+    BOOL _unreadable;
 }
 @end
 
@@ -86,7 +87,12 @@ static BOOL ExteriaShareRussian(void) {
 }
 
 - (NSString *)uniqueNameFor:(NSString *)name {
-    NSString *candidate = name.length ? name : @"file";
+    NSString *candidate = name.lastPathComponent.length ? name.lastPathComponent : @"file";
+    /* hidden names are rejected by the reader and the manifest replaces a file of its own name */
+    if ([candidate hasPrefix:@"."] || [candidate isEqualToString:@"/"] ||
+        [candidate caseInsensitiveCompare:MANIFEST_NAME] == NSOrderedSame ||
+        [candidate caseInsensitiveCompare:@"manifest.taken"] == NSOrderedSame)
+        candidate = [@"shared-" stringByAppendingString:[candidate isEqualToString:@"/"] ? @"file" : candidate];
     NSString *base = [candidate stringByDeletingPathExtension], *extension = [candidate pathExtension];
     NSUInteger n = 1;
     while ([[NSFileManager defaultManager] fileExistsAtPath:[_folder stringByAppendingPathComponent:candidate]]) {
@@ -116,7 +122,13 @@ static BOOL ExteriaShareRussian(void) {
     for (id item in [[self context] valueForKey:@"inputItems"]) {
         NSString *title = [item valueForKey:@"attributedContentText"] ? [[item valueForKey:@"attributedContentText"] string] : nil;
         if (title.length) [_texts addObject:title];
-        for (id provider in [item valueForKey:@"attachments"]) if (providers.count < ITEMS_MAX) [providers addObject:provider];
+        for (id provider in [item valueForKey:@"attachments"]) {
+            if (providers.count == ITEMS_MAX) {
+                [self failWith:ExteriaShareRussian() ? @"Выберите до 10 файлов" : @"Choose up to 10 files"];
+                return;
+            }
+            [providers addObject:provider];
+        }
     }
     if (!providers.count) {
         if (_texts.count) [self finish];
@@ -124,37 +136,52 @@ static BOOL ExteriaShareRussian(void) {
         return;
     }
     _pending = providers.count;
-    for (id provider in providers) [self load:provider];
+    for (id provider in providers) [self load:provider preferFile:YES];
 }
 
 static BOOL ExteriaProviderHas(id provider, NSString *type) {
     return ((BOOL (*)(id, SEL, NSString *))objc_msgSend)(provider, NSSelectorFromString(@"hasItemConformingToTypeIdentifier:"), type);
 }
 
-/* the most specific kind the provider holds: a movie or a picture or a file, then a link, then text */
-- (void)load:(id)provider {
-    NSArray *kinds = [NSArray arrayWithObjects:@"public.movie", @"public.image", @"public.file-url", @"public.url", @"public.plain-text", @"public.data", nil];
-    NSString *chosen = nil;
-    for (NSString *kind in kinds) if (ExteriaProviderHas(provider, kind)) { chosen = kind; break; }
+/* a file url keeps the original name, but a photo provider may only grant access to the image representation */
+- (void)load:(id)provider preferFile:(BOOL)preferFile {
+    NSArray *kinds = [NSArray arrayWithObjects:@"public.movie", @"public.image", @"public.url", @"public.plain-text", @"public.data", nil];
+    BOOL file = preferFile && ExteriaProviderHas(provider, @"public.file-url");
+    NSString *chosen = file ? @"public.file-url" : nil;
+    if (!file) {
+        for (NSString *kind in kinds) if (ExteriaProviderHas(provider, kind)) { chosen = kind; break; }
+    }
     if (!chosen) { [self loaded:nil]; return; }
     void (^handler)(id, NSError *) = ^(id item, NSError *error) {
         if (error) NSLog(@"exteria share: an attachment did not load: %@", error);
-        [self loaded:item ? [self keep:item kind:chosen provider:provider] : nil];
+        BOOL valid = !file || ([item isKindOfClass:[NSURL class]] && [(NSURL *)item isFileURL]);
+        NSDictionary *entry = item && valid ? [self keep:item kind:chosen] : nil;
+        if (!entry && file && (ExteriaProviderHas(provider, @"public.movie") || ExteriaProviderHas(provider, @"public.image"))) {
+            [self load:provider preferFile:NO];
+            return;
+        }
+        [self loaded:entry];
     };
     ((void (*)(id, SEL, NSString *, NSDictionary *, void (^)(id, NSError *)))objc_msgSend)(provider,
         NSSelectorFromString(@"loadItemForTypeIdentifier:options:completionHandler:"), chosen, nil, handler);
 }
 
 /* on a queue of the system: one item is written into the folder, and the name or text it left is returned for the manifest */
-- (id)keep:(id)item kind:(NSString *)kind provider:(id)provider {
-    (void)provider;
+- (NSDictionary *)keep:(id)item kind:(NSString *)kind {
     NSFileManager *manager = [NSFileManager defaultManager];
     if ([item isKindOfClass:[NSURL class]] && [(NSURL *)item isFileURL]) {
         /* the providers answer on several queues, and the name is chosen and taken under one lock so two files of one name do not meet */
         @synchronized (self) {
             NSString *name = [self uniqueNameFor:[(NSURL *)item lastPathComponent]];
             NSError *error = nil;
-            if ([manager copyItemAtPath:[(NSURL *)item path] toPath:[_folder stringByAppendingPathComponent:name] error:&error]) return [NSDictionary dictionaryWithObject:name forKey:@"file"];
+            NSURL *url = item;
+            SEL start = NSSelectorFromString(@"startAccessingSecurityScopedResource");
+            BOOL scoped = [url respondsToSelector:start] && ((BOOL (*)(id, SEL))objc_msgSend)(url, start);
+            NSDictionary *attributes = [manager attributesOfItemAtPath:url.path error:&error];
+            BOOL copied = [attributes.fileType isEqualToString:NSFileTypeRegular] &&
+                          [manager copyItemAtPath:url.path toPath:[_folder stringByAppendingPathComponent:name] error:&error];
+            if (scoped) ((void (*)(id, SEL))objc_msgSend)(url, NSSelectorFromString(@"stopAccessingSecurityScopedResource"));
+            if (copied) return [NSDictionary dictionaryWithObject:name forKey:@"file"];
             NSLog(@"exteria share: cannot copy %@: %@", [(NSURL *)item lastPathComponent], error);
             return nil;
         }
@@ -180,6 +207,7 @@ static BOOL ExteriaProviderHas(id provider, NSString *type) {
 - (void)loaded:(NSDictionary *)entry {
     dispatch_async(dispatch_get_main_queue(), ^{
         NSString *file = [entry objectForKey:@"file"], *text = [entry objectForKey:@"text"];
+        if (!entry) _unreadable = YES;
         if (file) [_files addObject:file];
         if (text) [_texts addObject:text];
         if (--_pending == 0) [self finish];
@@ -189,7 +217,7 @@ static BOOL ExteriaProviderHas(id provider, NSString *type) {
 #pragma mark finishing
 
 - (void)finish {
-    if (!_files.count && !_texts.count) { [self failWith:ExteriaShareRussian() ? @"Не удалось прочитать вложения" : @"The attachments could not be read"]; return; }
+    if (_unreadable || (!_files.count && !_texts.count)) { [self failWith:ExteriaShareRussian() ? @"Не удалось прочитать вложения" : @"The attachments could not be read"]; return; }
     NSDictionary *manifest = [NSDictionary dictionaryWithObjectsAndKeys:_files, @"files", [_texts componentsJoinedByString:@"\n"], @"text", nil];
     if (![manifest writeToFile:[_folder stringByAppendingPathComponent:MANIFEST_NAME] atomically:YES]) {
         [self failWith:ExteriaShareRussian() ? @"Не удалось сохранить файлы" : @"The files could not be kept"];
@@ -206,8 +234,7 @@ static BOOL ExteriaProviderHas(id provider, NSString *type) {
     SEL open = NSSelectorFromString(@"openURL:");
     for (UIResponder *responder = [self nextResponder]; responder; responder = [responder nextResponder]) {
         if (![responder respondsToSelector:open]) continue;
-        ((BOOL (*)(id, SEL, NSURL *))objc_msgSend)(responder, open, url);
-        return;
+        if (((BOOL (*)(id, SEL, NSURL *))objc_msgSend)(responder, open, url)) return;
     }
     NSLog(@"exteria share: no responder opens the app, it will find the files when it is opened");
 }

@@ -256,10 +256,14 @@ static void ExteriaPlaceClassicBadge(UITabBar *bar, CGFloat width, NSInteger ind
         return !dialog.folder && !dialog.community && (dialog.kind != EXTERIA_DIALOG_CHANNEL || dialog.canPost);
     };
     ExteriaWeakReference *weak = [ExteriaWeakReference referenceTo:self];
+    picker.cancelHandler = ^{ ExteriaShareDiscard(directory); };
     picker.pickHandler = ^(NSArray *dialogs) {
         ExteriaMainController *main = weak.target;
         ExteriaDialog *target = [dialogs lastObject];
-        if (!main || !target) return;
+        if (!main || !target) {
+            ExteriaShareDiscard(directory);
+            return;
+        }
         ExteriaShareSendFiles(urls, text, target, main->_session, ^(NSString *errorName) {
             ExteriaShareDiscard(directory);
             ExteriaMainController *again = weak.target;
@@ -268,6 +272,15 @@ static void ExteriaPlaceClassicBadge(UITabBar *bar, CGFloat width, NSInteger ind
         });
     };
     UINavigationController *navigation = _classicTabs ? (UINavigationController *)_classicTabs.selectedViewController : self.navigationController;
+    /* a push below a full screen viewer leaves the recipient picker invisible */
+    UIViewController *presented = navigation.presentedViewController ?: self.view.window.rootViewController.presentedViewController;
+    if (presented) {
+        while (presented.presentedViewController) presented = presented.presentedViewController;
+        UINavigationController *sheet = [[[UINavigationController alloc] initWithRootViewController:picker] autorelease];
+        sheet.navigationBarHidden = YES;
+        [presented presentViewController:sheet animated:YES completion:nil];
+        return;
+    }
     if (_classicTabs) [navigation popToRootViewControllerAnimated:NO];
     else [navigation popToViewController:self animated:NO];
     [navigation pushViewController:picker animated:YES];

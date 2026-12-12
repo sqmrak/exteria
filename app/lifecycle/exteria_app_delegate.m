@@ -188,6 +188,8 @@ static NSString *ExteriaSupportDirectory(void) {
 /* copies the file of an "open in" into a folder of the app's own temporary directory, under its own name; nil when it cannot be read, which is logged with the reason */
 static NSURL *ExteriaKeepOpenedFile(NSURL *url, NSString **directory) {
     NSFileManager *manager = [NSFileManager defaultManager];
+    if (!url.path.isAbsolutePath || !url.lastPathComponent.length || [url.lastPathComponent isEqualToString:@"."] ||
+        [url.lastPathComponent isEqualToString:@".."]) return nil;
     BOOL scoped = NO;
     SEL start = NSSelectorFromString(@"startAccessingSecurityScopedResource");
     if ([url respondsToSelector:start]) scoped = ((BOOL (*)(id, SEL))objc_msgSend)(url, start);
@@ -195,12 +197,14 @@ static NSURL *ExteriaKeepOpenedFile(NSURL *url, NSString **directory) {
     NSError *error = nil;
     NSString *name = [url lastPathComponent];
     NSString *target = [folder stringByAppendingPathComponent:name];
-    BOOL kept = name.length && [manager createDirectoryAtPath:folder withIntermediateDirectories:YES attributes:nil error:&error] &&
-                [manager copyItemAtPath:[url path] toPath:target error:&error];
+    NSDictionary *attributes = [manager attributesOfItemAtPath:url.path error:&error];
+    BOOL created = [attributes.fileType isEqualToString:NSFileTypeRegular] &&
+                   [manager createDirectoryAtPath:folder withIntermediateDirectories:NO attributes:nil error:&error];
+    BOOL kept = created && [manager copyItemAtPath:url.path toPath:target error:&error];
     if (scoped) ((void (*)(id, SEL))objc_msgSend)(url, NSSelectorFromString(@"stopAccessingSecurityScopedResource"));
     if (!kept) {
         NSLog(@"exteria: the opened file %@ could not be copied: %@", name, error);
-        [manager removeItemAtPath:folder error:NULL];
+        if (created) [manager removeItemAtPath:folder error:NULL];
         return nil;
     }
     *directory = folder;
@@ -237,7 +241,10 @@ static NSString *ExteriaSharedTextFromURL(NSURL *url) {
            only while this call runs, and the chat is picked later, which made the send fail with SHARE_FILE_UNREADABLE. the copy is what is sent and what is removed afterwards */
         NSString *directory = nil;
         NSURL *kept = ExteriaKeepOpenedFile(url, &directory);
-        if (!kept) return NO;
+        if (!kept) {
+            ExteriaShowNotice(nil, NSLocalizedString(@"share.error.unreadable", nil));
+            return NO;
+        }
         NSDictionary *info = [NSDictionary dictionaryWithObjectsAndKeys:[NSArray arrayWithObject:kept], @"urls", directory, @"directory", nil];
         dispatch_async(dispatch_get_main_queue(), ^{
             [[NSNotificationCenter defaultCenter] postNotificationName:ExteriaShareFilesNotification object:self userInfo:info];
