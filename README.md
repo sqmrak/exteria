@@ -31,7 +31,7 @@
 - two looks: modern, and classic with the glossy ios 5 and 6 style and a hue of your own (ios 5 to 10)
 - `.tgios-theme` files in the modern look
 - in-app browser for web links, a sheet that slides up and is pulled down to close
-- a font file of your own (`.ttf` or `.otf`) or Rubik for the whole app, in chat settings
+- a font file of your own (`.ttf` or `.otf`) for the whole app, in chat settings
 - plugins, power saver, local notifications
 - russian, english
 

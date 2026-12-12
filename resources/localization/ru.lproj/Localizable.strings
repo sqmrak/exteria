@@ -2566,7 +2566,6 @@
 "font.header" = "Шрифт";
 "font.custom" = "Свой шрифт";
 "font.custom.none" = "Системный";
-"font.rubik" = "Rubik во всём приложении";
 "font.change" = "Выбрать другой файл";
 "font.remove" = "Убрать шрифт";
 "font.pick.title" = "Выберите шрифт";

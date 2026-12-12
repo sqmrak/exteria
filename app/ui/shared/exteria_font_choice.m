@@ -4,7 +4,6 @@
 #include <pthread.h>
 #import "exteria_theme.h"
 
-static NSString *const ExteriaRubikKey = @"ExteriaRubikEverywhere";
 static NSString *const ExteriaCustomFontPostScriptKey = @"ExteriaCustomFontPostScript";
 static NSString *const ExteriaCustomFontTitleKey = @"ExteriaCustomFontTitle";
 static NSString *const ExteriaCustomFontFileKey = @"ExteriaCustomFontFile";
@@ -59,7 +58,6 @@ static void ExteriaRestoreLocked(void) {
 }
 
 UIFont *ExteriaFontChoiceFont(int weight, CGFloat size) {
-    static NSString *const rubik[] = {@"Rubik-Regular", @"Rubik-Medium", @"Rubik-Bold", @"Rubik-Bold"};
     if (weight < 0 || weight > 3) return nil;
     NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
     NSString *custom = [defaults stringForKey:ExteriaCustomFontPostScriptKey];
@@ -70,18 +68,7 @@ UIFont *ExteriaFontChoiceFont(int weight, CGFloat size) {
         UIFont *font = [UIFont fontWithName:custom size:size];
         if (font) return font;
     }
-    if ([defaults boolForKey:ExteriaRubikKey]) return [UIFont fontWithName:rubik[weight] size:size];
     return nil;
-}
-
-BOOL ExteriaFontRubikEverywhere(void) {
-    return [[NSUserDefaults standardUserDefaults] boolForKey:ExteriaRubikKey];
-}
-
-void ExteriaFontStoreRubikEverywhere(BOOL on) {
-    [[NSUserDefaults standardUserDefaults] setBool:on forKey:ExteriaRubikKey];
-    if (![[NSUserDefaults standardUserDefaults] synchronize]) NSLog(@"exteria: the font choice was not saved");
-    ExteriaFontsDidChange();
 }
 
 NSString *ExteriaFontCustomName(void) {

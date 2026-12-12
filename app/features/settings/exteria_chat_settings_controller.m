@@ -510,20 +510,14 @@ static NSString *ExteriaNightStateText(void) {
 
 #pragma mark font
 
-/* the font file row and, under it, the switch that sets the whole app in Rubik; a font file wins over the switch */
 - (ExteriaSettingsSection *)fontSection {
     ExteriaWeakReference *weak = _weak;
     NSString *custom = ExteriaFontCustomName();
-    NSMutableArray *rows = [NSMutableArray array];
-    [rows addObject:[ExteriaSettingsRow rowWithSymbol:ExteriaSymbolDocument tone:ExteriaSettingsTonePurple title:NSLocalizedString(@"font.custom", nil) subtitle:nil
+    ExteriaSettingsRow *row = [ExteriaSettingsRow rowWithSymbol:ExteriaSymbolDocument tone:ExteriaSettingsTonePurple title:NSLocalizedString(@"font.custom", nil) subtitle:nil
                                                 value:custom ? custom : NSLocalizedString(@"font.custom.none", nil) tap:^{
         [(ExteriaChatSettingsController *)weak.target customFontTapped];
-    }]];
-    [rows addObject:[ExteriaSettingsRow switchRowWithTitle:NSLocalizedString(@"font.rubik", nil) subtitle:nil on:ExteriaFontRubikEverywhere() toggle:^(BOOL on) {
-        ExteriaFontStoreRubikEverywhere(on);
-        [(ExteriaChatSettingsController *)weak.target fontsChanged];
-    }]];
-    return [ExteriaSettingsSection sectionWithHeader:NSLocalizedString(@"font.header", nil) footer:nil rows:rows];
+    }];
+    return [ExteriaSettingsSection sectionWithHeader:NSLocalizedString(@"font.header", nil) footer:nil rows:[NSArray arrayWithObject:row]];
 }
 
 - (void)customFontTapped {

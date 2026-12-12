@@ -2561,7 +2561,6 @@
 "font.header" = "Font";
 "font.custom" = "Custom font";
 "font.custom.none" = "Default";
-"font.rubik" = "Rubik for the whole app";
 "font.change" = "Choose another file";
 "font.remove" = "Remove the font";
 "font.pick.title" = "Choose a font";
