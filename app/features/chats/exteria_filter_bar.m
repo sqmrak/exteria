@@ -10,8 +10,8 @@
 #import "exteria_folder_icon.h"
 
 #define CHIP_HEIGHT 32.0
-#define CHIP_GAP 8.0
-#define CHIP_PADDING 14.0
+#define CHIP_GAP (ExteriaThemeIsApple() ? 0.0 : 8.0)
+#define CHIP_PADDING (ExteriaThemeIsApple() ? 10.0 : 14.0)
 #define CHIP_BADGE_HEIGHT 20.0
 #define CHIP_ICON_SIDE 20.0
 /* the icon beside a name, and the narrower padding of a tab that is only an icon */
@@ -54,7 +54,7 @@
     _title = [[ExteriaEmojiLabel alloc] init];
     _title.backgroundColor = [UIColor clearColor];
     _title.text = title;
-    _title.font = ExteriaFontMedium(15);
+    _title.font = ExteriaThemeIsApple() ? ExteriaFontSemibold(15) : ExteriaFontMedium(15);
     [self addSubview:_title];
     _icon = [[UIImageView alloc] init];
     _icon.userInteractionEnabled = NO;
@@ -94,6 +94,11 @@
     }
     /* on the filled chip the count turns white on a lighter plate so it stays readable */
     _badge.backgroundColor = active ? [UIColor colorWithWhite:1 alpha:0.28] : ExteriaColorAccent();
+    if (ExteriaThemeIsApple()) {
+        self.backgroundColor = [UIColor clearColor];
+        _title.textColor = active ? ExteriaColorAccent() : ExteriaColorSecondary();
+        _badge.backgroundColor = active ? ExteriaColorAccent() : ExteriaColorMuted();
+    }
     self.accessibilityTraits = active ? (UIAccessibilityTraitButton | UIAccessibilityTraitSelected) : UIAccessibilityTraitButton;
     [self refreshIcon];
 }
@@ -108,7 +113,7 @@
 }
 
 - (void)refreshIcon {
-    UIColor *ink = _plate || _active ? [UIColor whiteColor] : ExteriaColorSecondary();
+    UIColor *ink = _title.textColor;
     _icon.image = _iconName.length ? ExteriaFolderIconImage(_iconName, CHIP_ICON_SIDE, ink) : nil;
 }
 
@@ -173,6 +178,7 @@
     UIScrollView *_scroll;
     NSMutableArray *_chips;
     BOOL _revealSelection;
+    UIView *_underline;
     ExteriaFolderTabStyle _tabStyle;
 }
 @end
@@ -192,6 +198,13 @@
     _scroll.showsVerticalScrollIndicator = NO;
     _scroll.scrollsToTop = NO;
     [self addSubview:_scroll];
+    if (ExteriaThemeIsApple()) {
+        _underline = [[UIView alloc] init];
+        _underline.backgroundColor = ExteriaColorAccent();
+        _underline.layer.cornerRadius = 1.5;
+        _underline.userInteractionEnabled = NO;
+        [_scroll addSubview:_underline];
+    }
     _chips = [[NSMutableArray alloc] init];
     _tabStyle = ExteriaFolderTabStyleStored();
     for (NSString *title in titles) {
@@ -206,6 +219,7 @@
 }
 
 - (void)dealloc {
+    [_underline release];
     [_scroll release];
     [_chips release];
     [super dealloc];
@@ -274,14 +288,26 @@
 - (void)layoutSubviews {
     [super layoutSubviews];
     _scroll.frame = self.bounds;
-    CGFloat x = 16;
+    CGFloat inset = _underline ? 6 : 16;
+    CGFloat x = inset;
     CGFloat y = (self.bounds.size.height - CHIP_HEIGHT) / 2;
     for (ExteriaChip *chip in _chips) {
         CGFloat width = [chip fittingWidth];
         chip.frame = CGRectMake(x, y, width, CHIP_HEIGHT);
         x += width + CHIP_GAP;
     }
-    _scroll.contentSize = CGSizeMake(x - CHIP_GAP + 16, self.bounds.size.height);
+    _scroll.contentSize = CGSizeMake(MAX(0, x - CHIP_GAP + inset), self.bounds.size.height);
+    if (_underline) {
+        _underline.hidden = _selectedIndex < 0 || (NSUInteger)_selectedIndex >= _chips.count;
+        if (!_underline.hidden) {
+            UIView *chip = [_chips objectAtIndex:(NSUInteger)_selectedIndex];
+            BOOL slide = _revealSelection && _underline.bounds.size.width > 0;
+            _underline.bounds = CGRectMake(0, 0, MAX(16, chip.bounds.size.width - 16), 3);
+            CGPoint center = CGPointMake(chip.center.x, self.bounds.size.height - 1.5);
+            if (slide) ExteriaAnimatePosition(_underline, center, EXTERIA_MOTION_APPLE_PEEK);
+            else _underline.center = center;
+        }
+    }
     if (_revealSelection && self.bounds.size.width > 0 && _selectedIndex >= 0 && (NSUInteger)_selectedIndex < _chips.count) {
         _revealSelection = NO;
         UIView *selected = [_chips objectAtIndex:(NSUInteger)_selectedIndex];

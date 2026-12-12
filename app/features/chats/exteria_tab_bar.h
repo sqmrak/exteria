@@ -32,6 +32,7 @@
 /* titles are localized strings, symbols are ExteriaSymbol values wrapped in NSNumber, or NSNull for a tab that
    shows the profile photo instead of a symbol; both arrays have one entry per tab */
 - (id)initWithTitles:(NSArray *)titles symbols:(NSArray *)symbols;
+- (void)enableTabDrag;
 - (void)setBadge:(NSInteger)count forIndex:(NSInteger)index;
 /* another caption and symbol for a tab (a plugin retitled it); a tab that wears the profile photo keeps its photo and takes the caption only */
 - (void)setTitle:(NSString *)title symbol:(NSNumber *)symbol forIndex:(NSInteger)index;

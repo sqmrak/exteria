@@ -11,6 +11,7 @@
 #import "exteria_senko_popup.h"
 #import "exteria_shiro_button.h"
 #import "exteria_theme.h"
+#import "exteria_apple_surface.h"
 #import "exteria_wave_background_view.h"
 #import "exteria_wave_button.h"
 #import "exteria_weak_reference.h"
@@ -180,6 +181,7 @@ static UILabel *ExteriaWelcomeLabel(UIColor *color, NSInteger lines) {
     [_proxy setTitle:NSLocalizedString(@"proxy.title", nil) forState:UIControlStateNormal];
     [_proxy setTitleColor:ExteriaColorAccent() forState:UIControlStateNormal];
     _proxy.titleLabel.font = ExteriaFontMedium(14);
+    if (ExteriaThemeIsApple()) ExteriaAppleSurface(_proxy, 20);
     [_proxy addTarget:self action:@selector(proxyTapped) forControlEvents:UIControlEventTouchUpInside];
     [root addSubview:_proxy];
 
@@ -264,7 +266,7 @@ static UILabel *ExteriaWelcomeLabel(UIColor *color, NSInteger lines) {
     _dots.frame = CGRectMake(side + layout.dots.x, layout.dots.y, layout.dots.width, layout.dots.height);
     _dots.diameter = (CGFloat)layout.dot_diameter;
     _button.frame = CGRectMake(side + layout.button.x, layout.button.y, layout.button.width, layout.button.height);
-    _button.cornerRadius = (CGFloat)layout.button_radius;
+    _button.cornerRadius = ExteriaThemeIsApple() ? 12 : (CGFloat)layout.button_radius;
     _button.titleSize = (CGFloat)layout.button_size;
     /* the link goes under the button, or over it when the button sits too low for a line beneath */
     CGFloat linkHeight = 36;

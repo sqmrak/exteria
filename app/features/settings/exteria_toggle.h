@@ -1,8 +1,6 @@
 #import <UIKit/UIKit.h>
 
-/* the switch of the modern theme, drawn the way Yozora draws it (Material 3): a small thumb at the left when off, a large one at the right when on, travelling on the
-   wobble curve. the classic theme keeps the switch of the system, which this control then holds inside itself. on, setOn:animated: and the value changed event are those
-   of UISwitch; main thread only */
+/* Apple and Modern draw their own tracks, Classic keeps the system switch */
 @interface ExteriaToggle : UIControl
 
 @property (nonatomic, assign, getter=isOn) BOOL on;

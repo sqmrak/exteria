@@ -4,6 +4,7 @@
 #import "exteria_passcode_store.h"
 #import "exteria_platform.h"
 #import "exteria_theme.h"
+#import "exteria_apple_surface.h"
 
 @interface ExteriaPasscodeFlowController () {
     ExteriaPasscodeFlowMode _mode;
@@ -56,6 +57,11 @@
     _cancel.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
     _cancel.contentEdgeInsets = UIEdgeInsetsMake(0, 8, 0, 0);
     [_cancel addTarget:self action:@selector(cancelPressed) forControlEvents:UIControlEventTouchUpInside];
+    if (ExteriaThemeIsApple()) {
+        ExteriaAppleSurface(_cancel, 22);
+        _cancel.contentHorizontalAlignment = UIControlContentHorizontalAlignmentCenter;
+        _cancel.contentEdgeInsets = UIEdgeInsetsZero;
+    }
     [root addSubview:_cancel];
     if (_mode == ExteriaPasscodeFlowSetup) {
         _options = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
@@ -66,6 +72,11 @@
         _options.contentHorizontalAlignment = UIControlContentHorizontalAlignmentRight;
         _options.contentEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 8);
         [_options addTarget:self action:@selector(switchType) forControlEvents:UIControlEventTouchUpInside];
+        if (ExteriaThemeIsApple()) {
+            ExteriaAppleSurface(_options, 22);
+            _options.contentHorizontalAlignment = UIControlContentHorizontalAlignmentCenter;
+            _options.contentEdgeInsets = UIEdgeInsetsMake(0, 8, 0, 8);
+        }
         [root addSubview:_options];
     }
     [self showStep];

@@ -130,11 +130,14 @@ void ExteriaImportedThemeReload(BOOL dark) {
     free(ExteriaImportedActive);
     ExteriaImportedActive = NULL;
     pthread_mutex_unlock(&ExteriaImportedLock);
-    if (!ExteriaImportedThemeSelected(dark)) return;
+    BOOL apple = ExteriaThemeIsApple();
+    if (!apple && !ExteriaImportedThemeSelected(dark)) return;
+    NSURL *url = apple ? [[NSBundle mainBundle] URLForResource:dark ? @"apple-night" : @"apple-day" withExtension:@"tgios-theme"]
+                       : [NSURL fileURLWithPath:ExteriaImportedPath(dark)];
     exteria_tgios_theme *theme = malloc(sizeof(*theme));
     if (!theme) { NSLog(@"exteria: imported theme memory unavailable"); return; }
-    NSString *error = ExteriaImportedRead([NSURL fileURLWithPath:ExteriaImportedPath(dark)], theme, NULL);
-    if (error) { NSLog(@"exteria: imported theme unavailable: %@", error); free(theme); ExteriaImportedThemeUseBuiltin(dark); return; }
+    NSString *error = ExteriaImportedRead(url, theme, NULL);
+    if (error) { NSLog(@"exteria: imported theme unavailable: %@", error); free(theme); if (!apple) ExteriaImportedThemeUseBuiltin(dark); return; }
     pthread_mutex_lock(&ExteriaImportedLock);
     ExteriaImportedActive = theme;
     pthread_mutex_unlock(&ExteriaImportedLock);

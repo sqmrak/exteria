@@ -147,9 +147,12 @@
     ExteriaWeakReference *previewWeak = _weak;
     _preview.heightHandler = ^{ [(ExteriaWallpaperController *)previewWeak.target updateRowHeights]; };
     [_picker release];
-    /* the classic look keeps the square with metal discs; the modern one has the expressive editor */
-    _picker = ExteriaThemeIsClassic() ? (UIControl<ExteriaTintControl> *)[[ExteriaTintPicker alloc] init] : (UIControl<ExteriaTintControl> *)[[ExteriaTintEditor alloc] init];
-    [_picker addTarget:self action:@selector(tintCommitted:) forControlEvents:UIControlEventTouchUpInside];
+    _picker = nil;
+    if (!_peerId && !ExteriaThemeIsApple()) {
+        /* the classic look keeps the square with metal discs; the modern one has the expressive editor */
+        _picker = ExteriaThemeIsClassic() ? (UIControl<ExteriaTintControl> *)[[ExteriaTintPicker alloc] init] : (UIControl<ExteriaTintControl> *)[[ExteriaTintEditor alloc] init];
+        [_picker addTarget:self action:@selector(tintCommitted:) forControlEvents:UIControlEventTouchUpInside];
+    }
     [_grid release];
     _grid = [[ExteriaWallpaperGridView alloc] init];
     ExteriaWeakReference *weak = _weak;
@@ -172,7 +175,8 @@
         if (!me) return;
         [me store:ExteriaWallpaperPreset(index)];
         [me rebuild];
-    };    [self buildCustomizationViews];
+    };
+    if (_picker) [self buildCustomizationViews];
 }
 
 /* the rows under the tabs come in from the side the new tab lies on: with a wobble, a spring that overshoots and settles back, in the modern style, and with a plain ease in the
@@ -417,7 +421,7 @@ static NSUInteger ExteriaChosenPreset(ExteriaWallpaperSetting stored) {
 - (void)rebuild {
     ExteriaWeakReference *weak = _weak;
     ExteriaWallpaperSetting setting = [self stored];
-    BOOL tabbed = !_peerId;
+    BOOL tabbed = !_peerId && !ExteriaThemeIsApple();
     if (tabbed && _tab == 1) {
         self.sections = [self customizationSections];
         [self reloadSettings];
@@ -430,16 +434,18 @@ static NSUInteger ExteriaChosenPreset(ExteriaWallpaperSetting stored) {
     ExteriaSettingsRow *picture = [ExteriaSettingsRow viewRowWithView:preview height:^CGFloat(CGFloat width) { return [preview heightForWidth:width]; }];
     [sections addObject:[ExteriaSettingsSection sectionWithHeader:nil footer:nil rows:[NSArray arrayWithObject:picture]]];
 
-    /* the purple of the app until a color is picked; the wallpaper does not give the app its color */
-    float hue = 286, saturation = 0.6f, brightness = 1;
-    ExteriaThemeStoredCustomTint(&hue, &saturation, &brightness);
-    _picker.hue = hue;
-    _picker.saturation = saturation;
-    _picker.brightness = brightness;
-    UIControl<ExteriaTintControl> *picker = _picker;
-    ExteriaSettingsRow *tint = [ExteriaSettingsRow viewRowWithView:picker height:^CGFloat(CGFloat width) { (void)width; return picker.preferredHeight; }];
-    /* the color of the app is the app's, not the chat's */
-    if (!_peerId) [sections addObject:[ExteriaSettingsSection sectionWithHeader:NSLocalizedString(@"chatset.tint.header", nil) footer:nil rows:[NSArray arrayWithObject:tint]]];
+    if (tabbed) {
+        /* the purple of the app until a color is picked; the wallpaper does not give the app its color */
+        float hue = 286, saturation = 0.6f, brightness = 1;
+        ExteriaThemeStoredCustomTint(&hue, &saturation, &brightness);
+        _picker.hue = hue;
+        _picker.saturation = saturation;
+        _picker.brightness = brightness;
+        UIControl<ExteriaTintControl> *picker = _picker;
+        ExteriaSettingsRow *tint = [ExteriaSettingsRow viewRowWithView:picker height:^CGFloat(CGFloat width) { (void)width; return picker.preferredHeight; }];
+        /* the color of the app is the app's, not the chat's */
+        [sections addObject:[ExteriaSettingsSection sectionWithHeader:NSLocalizedString(@"chatset.tint.header", nil) footer:nil rows:[NSArray arrayWithObject:tint]]];
+    }
 
     ExteriaWallpaperGridView *grid = _grid;
     grid.chosenIndex = ExteriaChosenPreset(setting);

@@ -180,12 +180,16 @@ typedef enum {
     /* the rows of the exteraless story menu that the chat menu has no glyph for: a picture with a copy mark, the arrow out of a box, and the link of a story */
     ExteriaSymbolCopyPhoto,
     ExteriaSymbolShareOut,
-    ExteriaSymbolLinkStory
+    ExteriaSymbolLinkStory,
+    ExteriaSymbolSelect,
+    ExteriaSymbolTrendingSticker
 } ExteriaSymbol;
 
 /* the glyph in one color, a square of pointSize points; every symbol is a mask cut drawables, so the look is the
    same on every system */
 UIImage *ExteriaSymbolImage(ExteriaSymbol symbol, CGFloat pointSize, UIColor *color);
+UIImage *ExteriaModernSymbolImage(ExteriaSymbol symbol, CGFloat pointSize, UIColor *color);
+UIImage *ExteriaTintedAssetImage(NSString *name, CGFloat pointSize, UIColor *color);
 
 /* the check and the cross of settings rows: the Material ones in the modern look, the original glyphs in the classic one */
 ExteriaSymbol ExteriaSymbolCheckMark(void);

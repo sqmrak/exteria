@@ -5,6 +5,9 @@
 #import "exteria_chat_settings.h"
 #import "exteria_platform.h"
 #import "exteria_theme.h"
+#include "exteria_control_track.h"
+
+#define APPLE_HANDLE 28.0
 
 #define TRACK_HEIGHT 20.0
 #define HANDLE_WIDTH 5.0
@@ -16,6 +19,7 @@
     CALayer *_inactive;
     CALayer *_active;
     CALayer *_handle;
+    CGFloat _grabOffset;
     float _minimum;
     float _maximum;
     float _value;
@@ -58,8 +62,12 @@ static CGFloat size_handle(CGFloat height) { return MIN(height, 34); }
     [super dealloc];
 }
 
+- (CGFloat)inset {
+    return ExteriaThemeIsApple() ? MIN(APPLE_HANDLE, MIN(self.bounds.size.width, self.bounds.size.height)) / 2 : SIDE_INSET;
+}
+
 - (CGFloat)travel {
-    return MAX(1, self.bounds.size.width - SIDE_INSET * 2);
+    return MAX(0, self.bounds.size.width - 2 * [self inset]);
 }
 
 - (float)fraction {
@@ -70,15 +78,21 @@ static CGFloat size_handle(CGFloat height) { return MIN(height, 34); }
    full circles */
 - (void)place {
     CGSize size = self.bounds.size;
-    CGFloat track = MIN(TRACK_HEIGHT, size.height);
+    BOOL apple = ExteriaThemeIsApple();
+    CGFloat track = MIN(apple ? 4 : TRACK_HEIGHT, size.height);
     CGFloat top = floor((size.height - track) / 2);
-    CGFloat x = SIDE_INSET + [self fraction] * [self travel];
+    CGFloat x = [self inset] + MAX(0, MIN(1, [self fraction])) * [self travel];
     CGFloat activeWidth = MAX(0, x - HANDLE_GAP - SIDE_INSET);
     CGFloat restStart = x + HANDLE_GAP;
     CGFloat restWidth = MAX(0, size.width - SIDE_INSET - restStart);
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
-    _active.frame = CGRectMake(SIDE_INSET, top, activeWidth, track);
+    if (apple) {
+        activeWidth = x;
+        restStart = 0;
+        restWidth = size.width;
+    }
+    _active.frame = CGRectMake(apple ? 0 : SIDE_INSET, top, activeWidth, track);
     _active.cornerRadius = MIN(track / 2, activeWidth / 2);
     _inactive.frame = CGRectMake(restStart, top, restWidth, track);
     _inactive.cornerRadius = MIN(track / 2, restWidth / 2);
@@ -90,8 +104,16 @@ static CGFloat size_handle(CGFloat height) { return MIN(height, 34); }
     [super layoutSubviews];
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
-    _handle.bounds = CGRectMake(0, 0, HANDLE_WIDTH, size_handle(self.bounds.size.height));
-    _handle.cornerRadius = HANDLE_WIDTH / 2;
+    BOOL apple = ExteriaThemeIsApple();
+    CGFloat side = [self inset] * 2;
+    _inactive.backgroundColor = (apple ? [UIColor colorWithWhite:ExteriaThemeIsDark() ? 0.3 : 0.84 alpha:1] : [ExteriaColorAccent() colorWithAlphaComponent:0.22]).CGColor;
+    _active.backgroundColor = ExteriaColorAccent().CGColor;
+    _handle.backgroundColor = (apple ? [UIColor whiteColor] : ExteriaColorAccent()).CGColor;
+    _handle.bounds = apple ? CGRectMake(0, 0, side, side) : CGRectMake(0, 0, HANDLE_WIDTH, size_handle(self.bounds.size.height));
+    _handle.cornerRadius = apple ? side / 2 : HANDLE_WIDTH / 2;
+    _handle.shadowOffset = CGSizeMake(0, 2);
+    _handle.shadowOpacity = apple ? 0.24 : 0;
+    _handle.shadowRadius = 2;
     [CATransaction commit];
     [self place];
 }
@@ -124,14 +146,19 @@ static CGFloat size_handle(CGFloat height) { return MIN(height, 34); }
         [CATransaction setAnimationDuration:0.25];
         [CATransaction setAnimationTimingFunction:[CAMediaTimingFunction functionWithControlPoints:0.34f:1.45f:0.64f:1.0f]];
     }
-    _handle.bounds = CGRectMake(0, 0, width, size_handle(self.bounds.size.height));
+    if (ExteriaThemeIsApple()) {
+        _handle.shadowRadius = squeezed ? 4 : 2;
+        _handle.shadowOpacity = squeezed ? 0.32 : 0.24;
+    } else {
+        _handle.bounds = CGRectMake(0, 0, width, size_handle(self.bounds.size.height));
+    }
     [CATransaction commit];
 }
 
 - (void)setValueForTouch:(UITouch *)touch {
     CGFloat x = [touch locationInView:self].x;
-    float fraction = (float)((x - SIDE_INSET) / [self travel]);
-    fraction = fraction < 0 ? 0 : (fraction > 1 ? 1 : fraction);
+    if ([self travel] <= 0) return;
+    float fraction = (float)exteria_track_fraction(x - _grabOffset, self.bounds.size.width, [self inset]);
     float before = _value;
     self.value = _minimum + fraction * (_maximum - _minimum);
     if (_value != before) [self sendActionsForControlEvents:UIControlEventValueChanged];
@@ -139,6 +166,8 @@ static CGFloat size_handle(CGFloat height) { return MIN(height, 34); }
 
 - (BOOL)beginTrackingWithTouch:(UITouch *)touch withEvent:(UIEvent *)event {
     (void)event;
+    CGFloat delta = [touch locationInView:self].x - _handle.position.x;
+    _grabOffset = ExteriaThemeIsApple() && fabs(delta) <= [self inset] ? delta : 0;
     [self squeeze:YES];
     [self setValueForTouch:touch];
     return YES;

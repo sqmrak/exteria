@@ -1,5 +1,8 @@
 #import "exteria_folder_icon.h"
 
+#import "exteria_symbol.h"
+#import "exteria_theme.h"
+
 /* the bits of the rules of a folder, in the order of exteria_folders.h */
 enum {
     ExteriaFolderRuleContacts = 1u << 0,
@@ -47,6 +50,11 @@ NSString *ExteriaFolderIconName(NSString *emoticon, uint32_t flags) {
 }
 
 UIImage *ExteriaFolderIconImage(NSString *name, CGFloat side, UIColor *color) {
+    if (!name.length) return nil;
+    if (ExteriaThemeIsApple()) {
+        UIImage *image = ExteriaTintedAssetImage([@"apple-glyph-folder-" stringByAppendingString:name], side, color);
+        return image ?: ExteriaTintedAssetImage(@"apple-glyph-folder-custom", side, color);
+    }
     static NSCache *cache;
     static NSCache *masks;
     if (!cache) {
@@ -54,7 +62,6 @@ UIImage *ExteriaFolderIconImage(NSString *name, CGFloat side, UIColor *color) {
         cache.countLimit = 96;
         masks = [[NSCache alloc] init];
     }
-    if (!name.length) return nil;
     CGFloat r = 0, g = 0, b = 0, a = 0;
     if (![color getRed:&r green:&g blue:&b alpha:&a]) {
         CGFloat white = 0;

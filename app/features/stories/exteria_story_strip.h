@@ -26,6 +26,7 @@
 
 /* asks the server for the strip; a failure keeps what is shown, because a list with stale rings is better than none */
 - (void)reload;
+- (void)addTapped;
 /* the same, unless the strip was fetched a moment ago: a chat list refreshes often and the server needs no hammering */
 - (void)refresh;
 /* the width the row is laid out in */

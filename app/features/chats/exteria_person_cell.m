@@ -9,9 +9,9 @@
 #import "exteria_platform.h"
 #import "exteria_theme.h"
 
-#define ROW_HEIGHT 64.0
-#define AVATAR_SIZE 44.0
-#define SIDE_MARGIN 14.0
+#define ROW_HEIGHT (ExteriaThemeIsApple() ? 56.0 : 64.0)
+#define AVATAR_SIZE (ExteriaThemeIsApple() ? 40.0 : 44.0)
+#define SIDE_MARGIN (ExteriaThemeIsApple() ? 12.0 : 14.0)
 #define TAG_HEIGHT 26.0
 #define TAG_PADDING 12.0
 
@@ -71,8 +71,9 @@ static UILabel *ExteriaPersonLabel(UIFont *font, NSInteger alignment) {
     selected.backgroundColor = ExteriaColorField();
     self.selectedBackgroundView = selected;
     _avatar = [[ExteriaAvatarView alloc] init];
+    if (ExteriaThemeIsApple()) _avatar.circular = YES;
     [self.contentView addSubview:_avatar];
-    _name = [ExteriaPersonEmojiLabel(ExteriaFontSemibold(16.5), ExteriaTextAlignmentLeft) retain];
+    _name = [ExteriaPersonEmojiLabel(ExteriaFontSemibold(ExteriaThemeIsApple() ? 17 : 16.5), ExteriaTextAlignmentLeft) retain];
     _name.dropsUndrawable = YES;
     [self.contentView addSubview:_name];
     _subtitle = [ExteriaPersonEmojiLabel(ExteriaFontRegular(14), ExteriaTextAlignmentLeft) retain];
@@ -188,8 +189,9 @@ static UILabel *ExteriaPersonLabel(UIFont *font, NSInteger alignment) {
     }
     CGFloat textWidth = MAX(0, right - textX);
     if (_subtitle.text.length) {
-        _name.frame = CGRectMake(textX, 11, textWidth, 22);
-        _subtitle.frame = CGRectMake(textX, 34, textWidth, 19);
+        CGFloat top = floor((ROW_HEIGHT - 42) / 2);
+        _name.frame = CGRectMake(textX, top, textWidth, 22);
+        _subtitle.frame = CGRectMake(textX, top + 23, textWidth, 19);
     } else {
         _name.frame = CGRectMake(textX, (ROW_HEIGHT - 22) / 2, textWidth, 22);
         _subtitle.frame = CGRectZero;

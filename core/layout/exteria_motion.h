@@ -19,7 +19,12 @@ typedef enum exteria_motion_curve {
     EXTERIA_MOTION_POPUP_CLASSIC_ENTER,
     EXTERIA_MOTION_POPUP_CLASSIC_EXIT,
     /* the loose spring of the media editors: it overshoots by about a sixth and swings back twice, where SPRING overshoots by a tenth and settles in one swing */
-    EXTERIA_MOTION_WOBBLE
+    EXTERIA_MOTION_WOBBLE,
+    EXTERIA_MOTION_CONTEXT_APPLE_ENTER,
+    EXTERIA_MOTION_POPUP_APPLE_FADE,
+    EXTERIA_MOTION_APPLE_EXTRACT,
+    EXTERIA_MOTION_APPLE_PEEK,
+    EXTERIA_MOTION_APPLE_PEEK_EXIT
 } exteria_motion_curve;
 
 double exteria_motion_duration(exteria_motion_curve curve);

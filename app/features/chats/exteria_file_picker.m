@@ -62,6 +62,16 @@
         self.tableView.separatorColor = ExteriaColorHairline();
     }
     if (!_directory && _rootTitle.length) self.title = _rootTitle;
+    if (ExteriaThemeIsApple()) {
+        UILabel *title = [[[UILabel alloc] init] autorelease];
+        title.backgroundColor = [UIColor clearColor];
+        title.font = ExteriaFontSemibold(17);
+        title.textColor = ExteriaColorTitle();
+        title.text = self.title;
+        title.accessibilityTraits |= UIAccessibilityTraitHeader;
+        [title sizeToFit];
+        self.navigationItem.titleView = title;
+    }
     self.tableView.rowHeight = 64;
     if (self.navigationController.viewControllers.count == 1) {
         self.navigationItem.leftBarButtonItem = [[[UIBarButtonItem alloc] initWithTitle:NSLocalizedString(@"attach.cancel", nil)
@@ -198,6 +208,10 @@
     cell.detailTextLabel.text = !_directory ? [entry objectForKey:@"path"] : (directory ? NSLocalizedString(@"attach.file.folder", nil) : ExteriaFileSizeText([[entry objectForKey:@"size"] longLongValue]));
     cell.imageView.image = ExteriaSymbolImage(directory ? ExteriaSymbolSettingsFolders : _fileSymbol, 28, ExteriaColorAccent());
     cell.accessoryType = directory ? UITableViewCellAccessoryDisclosureIndicator : UITableViewCellAccessoryNone;
+    if (ExteriaThemeIsApple() && directory) {
+        UIImageView *arrow = [[[UIImageView alloc] initWithImage:ExteriaSymbolImage(ExteriaSymbolChevronRight, 12, ExteriaColorSecondary())] autorelease];
+        cell.accessoryView = arrow;
+    } else cell.accessoryView = nil;
     if (ExteriaThemeIsClassic()) ExteriaClassicStyleCell(cell);
     else { cell.backgroundColor = ExteriaColorCard(); cell.textLabel.textColor = ExteriaColorTitle(); cell.detailTextLabel.textColor = ExteriaColorSecondary(); }
     return cell;

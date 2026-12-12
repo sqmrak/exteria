@@ -1,0 +1,23 @@
+the apple theme's composer glyphs come from Telegram iOS 12.8, source revision 6e370e06.
+https://github.com/TelegramMessenger/Telegram-iOS/tree/6e370e06/submodules/TelegramUI/Images.xcassets/Chat/Input/Text
+
+the send pdf is rasterized to png. the other glyphs keep the upstream 2x and 3x pngs
+and have a 1x copy for the older ios screens. the upstream artwork retains its terms.
+
+the profile glyphs are rasterized from the peer info assets of the same revision.
+the wallpapers use the bundled default tgv pattern and the day and night gradient
+colors from TelegramPresentationData. the gradient is baked at two phases from
+SoftwareGradientBackground so the old ios build can display it with UIKit.
+
+the settings glyphs come from Item List/Icons in TelegramUI, with the backgrounds
+from PresentationResourcesSettings. the tab glyphs come from Chat List/Tabs,
+with Tab*.json animations from TelegramUI/Resources/Animations. the animations
+use Exteria's tab tint. the bubble shape follows ChatMessageBubbleImages.swift.
+
+the shared apple glyphs come from Chat/Context Menu, Chat List, Navigation,
+Chat/Input/Text and GlobalMusicPlayer in the same TelegramUI asset catalog.
+
+the extended shared glyphs are rasterized from the same catalog by
+tools/make_apple_glyphs.py. its source table records each imageset. the message
+status marks follow PresentationThemeEssentialGraphics and
+PresentationResourcesChat in TelegramPresentationData.

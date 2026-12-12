@@ -227,7 +227,7 @@ static UILabel *ExteriaUserLabel(UIColor *color, UIFont *font, NSInteger alignme
     [_head addGestureRecognizer:hammerTap];
     _status = [[ExteriaStatusLabel alloc] init];
     _status.backgroundColor = [UIColor clearColor];
-    _status.font = ExteriaFontRegular(15);
+    _status.font = ExteriaFontRegular(ExteriaThemeIsApple() ? 17 : 15);
     _status.textAlignment = ExteriaTextAlignmentCenter;
     [self refreshStatus];
     [_head addSubview:_status];
@@ -728,19 +728,23 @@ static UIColor *ExteriaDarkenedBackdrop(uint32_t rgb) {
     if (width <= 0) return;
     CGFloat contentWidth = MIN(width - 32, 460);
     CGFloat x = (width - contentWidth) / 2;
-    CGFloat y = 16;
+    BOOL apple = ExteriaThemeIsApple();
+    CGFloat avatarSide = apple ? 100 : AVATAR;
+    CGFloat actionHeight = apple ? 58 : ACTION_HEIGHT;
+    CGFloat actionGap = apple ? 8 : 10;
+    CGFloat y = apple ? 12 : 16;
     CGFloat wideHeight = _heroOpen ? _heroHeight : 0;
     /* the photo reaches up under the bar and the status bar: its frame begins above the head by the inset of the list */
     if (_hero) _hero.frame = _heroOpen ? CGRectMake(0, -_grid.topInset, width, _grid.topInset + wideHeight) : _heroCircle;
-    _avatar.frame = CGRectMake((width - AVATAR) / 2, y, AVATAR, AVATAR);
-    _pinnedGifts.frame = CGRectMake(0, 0, width, y + AVATAR);
+    _avatar.frame = CGRectMake((width - avatarSide) / 2, y, avatarSide, avatarSide);
+    _pinnedGifts.frame = CGRectMake(0, 0, width, y + avatarSide);
     _pinnedGifts.focus = CGPointMake(width / 2, CGRectGetMidY(_avatar.frame));
     _pinnedGifts.hidden = _heroOpen;
     CGFloat outset = [ExteriaStoryRing outset];
     _storyRing.frame = CGRectInset(_avatar.frame, -outset, -outset);
-    y += AVATAR + 12;
-    _name.font = ExteriaFontBold(22);
-    CGFloat nameHeight = MAX(28, ceil([_name sizeThatFits:CGSizeMake(contentWidth, 200)].height));
+    y += avatarSide + (apple ? 8 : 12);
+    _name.font = apple ? ExteriaFontMedium(28) : ExteriaFontBold(22);
+    CGFloat nameHeight = MAX(apple ? 34 : 28, ceil([_name sizeThatFits:CGSizeMake(contentWidth, 200)].height));
     _name.frame = CGRectMake(x, y, contentWidth, nameHeight);
     [self placeStatusAnimation];
     CGFloat statusWidth = MIN(contentWidth - (_ratingBadge.hidden ? 0 : 28), ceil([_status sizeThatFits:CGSizeMake(contentWidth, 20)].width) + 8);
@@ -751,13 +755,14 @@ static UIColor *ExteriaDarkenedBackdrop(uint32_t rgb) {
     NSMutableArray *actions = [NSMutableArray array];
     /* message, sound, call and video stand in one row; the gift is in the menu behind the dots */
     ExteriaUserAction *order[4] = {_messageAction, _soundAction, _callAction, _videoAction};
+    if (apple) { order[1] = _callAction; order[2] = _videoAction; order[3] = _soundAction; }
     for (int i = 0; i < 4; ++i) {
         if (!order[i].hidden) [actions addObject:order[i]];
     }
-    CGFloat actionsHeight = ExteriaLayoutActions(actions, x, y, contentWidth, ACTION_HEIGHT, 10);
+    CGFloat actionsHeight = ExteriaLayoutActions(actions, x, y, contentWidth, actionHeight, actionGap);
     if (_heroOpen && actions.count) {
         /* over the lower edge of the photo, and the rest of the head under it */
-        ExteriaLayoutActions(actions, x, wideHeight - actionsHeight - 12, contentWidth, ACTION_HEIGHT, 10);
+        ExteriaLayoutActions(actions, x, wideHeight - actionsHeight - 12, contentWidth, actionHeight, actionGap);
         /* the cards wrap into a second row when there are many of them, and the name and the status stand above whatever height they take, not above one row */
         _hero.bottomRoom = actionsHeight + 18;
         y = wideHeight + GAP;

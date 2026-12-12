@@ -6,6 +6,7 @@
 #import "exteria_platform.h"
 #import "exteria_symbol.h"
 #import "exteria_theme.h"
+#import "exteria_apple_surface.h"
 #import "exteria_wave_background_view.h"
 
 #define EXTERIA_BAR_HEIGHT 44.0
@@ -225,6 +226,7 @@ static BOOL ExteriaCountryMatches(ExteriaCountry *country, NSString *query) {
     _cancel = [[ExteriaBarButton alloc] init];
     _cancel.chevron = NO;
     _cancel.title = NSLocalizedString(@"picker.cancel", nil);
+    if (ExteriaThemeIsApple()) ExteriaAppleSurface(_cancel, 20);
     [_cancel addTarget:self action:@selector(cancelTapped) forControlEvents:UIControlEventTouchUpInside];
     [root addSubview:_cancel];
 
@@ -259,7 +261,7 @@ static BOOL ExteriaCountryMatches(ExteriaCountry *country, NSString *query) {
     UIEdgeInsets insets = ExteriaLayoutInsets(self);
     CGFloat top = insets.top;
     _backdrop.frame = self.view.bounds;
-    _cancel.frame = CGRectMake(insets.left, top, 96, EXTERIA_BAR_HEIGHT);
+    _cancel.frame = ExteriaThemeIsApple() ? CGRectMake(insets.left + 6, top + 2, 88, 40) : CGRectMake(insets.left, top, 96, EXTERIA_BAR_HEIGHT);
     _titleLabel.frame = CGRectMake(insets.left + 96, top, size.width - insets.left - insets.right - 192, EXTERIA_BAR_HEIGHT);
     CGFloat searchTop = top + EXTERIA_BAR_HEIGHT;
     CGFloat margin = 12 + insets.left;

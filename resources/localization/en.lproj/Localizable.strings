@@ -1473,6 +1473,7 @@
 "namecolor.preview" = "download senko, by sqmrak :3";
 "contacts.search" = "Search contacts";
 "contacts.count" = "%lu contacts";
+"contacts.sort" = "Sort by";
 "contacts.sort.name" = "By name";
 "contacts.sort.time" = "By time";
 "contacts.sort.totime" = "Sort by time";
@@ -2561,6 +2562,7 @@
 "font.header" = "Font";
 "font.custom" = "Custom font";
 "font.custom.none" = "Default";
+"theme.apple.opaque" = "Opaque Surfaces";
 "font.change" = "Choose another file";
 "font.remove" = "Remove the font";
 "font.pick.title" = "Choose a font";
@@ -2838,3 +2840,5 @@
 "chat.service.community.bot.removed.someone" = "%@ removed this bot from the community.";
 "chat.service.community.bot.removed.you" = "You removed this bot from the community.";
 "chat.service.community.bot.removed.unknown" = "This bot was removed from the community.";
+
+"chatset.theme.apple" = "Apple";

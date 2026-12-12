@@ -7,6 +7,8 @@
 #import "exteria_accounts.h"
 #import "exteria_popup_menu.h"
 #import "exteria_chat_settings.h"
+#import "exteria_toggle.h"
+#import "exteria_expressive_slider.h"
 
 #import "exteria_calls_controller.h"
 #import "exteria_classic_calls_controller.h"
@@ -52,9 +54,8 @@ enum {
 #define ExteriaTabCount EXTERIA_TAB_SLOTS
 
 /* the four tabs of a layout, in the order of the bar */
-static void ExteriaTabKinds(ExteriaTabLayout layout, NSInteger kinds[ExteriaTabCount]) {
+static void ExteriaTabKinds(NSInteger kinds[ExteriaTabCount]) {
     int order[EXTERIA_TAB_SLOTS];
-    (void)layout;
     ExteriaTabOrderLoad(order);
     for (NSUInteger i = 0; i < EXTERIA_TAB_SLOTS; ++i) kinds[i] = order[i];
 }
@@ -541,7 +542,7 @@ static void ExteriaPlaceClassicBadge(UITabBar *bar, CGFloat width, NSInteger ind
 
 /* tab is the place in the bar to land on, or -1 for the chats */
 - (void)buildContentWithTab:(NSInteger)tab {
-    ExteriaTabKinds(ExteriaTabLayoutStored(), _kinds);
+    ExteriaTabKinds(_kinds);
     if (tab < 0 || tab >= ExteriaTabCount) tab = MAX(0, ExteriaTabIndexOfKind(_kinds, ExteriaTabChats));
     if (ExteriaThemeIsClassic()) {
         [self buildClassicWithTab:tab];
@@ -560,6 +561,7 @@ static void ExteriaPlaceClassicBadge(UITabBar *bar, CGFloat width, NSInteger ind
     }
     _tabBar = [[ExteriaTabBar alloc] initWithTitles:titles symbols:symbols];
     _tabBar.delegate = self;
+    [_tabBar enableTabDrag];
     /* a rebuild lands on the settings tab, and the bar has to say so or the next tap on settings is taken for no change */
     _tabBar.selectedIndex = tab;
     _currentTab = tab;
@@ -724,11 +726,16 @@ static void ExteriaCollectWaves(UIView *view, NSMutableArray *waves) {
 - (void)rebuildForTheme {
     NSArray *pages = [self pagesToRestore];
     BOOL wasClassic = _classicTabs != nil;
+    BOOL wasApple = ExteriaThemeIsApple();
     [self rebuildContent];
     [self restorePages:pages wasClassic:wasClassic];
     /* the right pane rebuilds its own pages after the new style is active */
     [_detailHost styleDidChange:wasClassic || _classicTabs != nil];
-    [self revealBehindVeil];
+    if (wasApple || ExteriaThemeIsApple()) {
+        [self dismissBusy];
+        [self fadeOutVeil];
+    }
+    else [self revealBehindVeil];
 }
 
 /* the pages pushed over the tab the person stands on */
@@ -761,11 +768,11 @@ static void ExteriaCollectWaves(UIView *view, NSMutableArray *waves) {
     NSInteger tab = _classicTabs ? (NSInteger)_classicTabs.selectedIndex : _currentTab;
     /* a new layout may put the tab somewhere else, or have none of that kind: the settings are where the change was made, so they are the fallback */
     NSInteger kind = tab >= 0 && tab < ExteriaTabCount ? _kinds[tab] : ExteriaTabSettings;
+    ExteriaThemeApplyStored();
     NSInteger next[ExteriaTabCount];
-    ExteriaTabKinds(ExteriaTabLayoutStored(), next);
+    ExteriaTabKinds(next);
     tab = ExteriaTabIndexOfKind(next, kind);
     if (tab < 0) tab = ExteriaTabIndexOfKind(next, ExteriaTabSettings);
-    ExteriaThemeApplyStored();
     if (_current) {
         [_current willMoveToParentViewController:nil];
         [_current beginAppearanceTransition:NO animated:NO];
@@ -883,6 +890,11 @@ static void ExteriaCollectWaves(UIView *view, NSMutableArray *waves) {
     [next didMoveToParentViewController:self];
     [self layoutTabBar];
     if (!leaving) return;
+    if (ExteriaThemeIsApple()) {
+        [leaving removeFromSuperview];
+        [leaving release];
+        return;
+    }
     CGFloat width = self.view.bounds.size.width;
     next.view.transform = CGAffineTransformMakeTranslation(direction * width, 0);
     self.view.userInteractionEnabled = NO;
@@ -918,8 +930,16 @@ static void ExteriaCollectWaves(UIView *view, NSMutableArray *waves) {
     CGSize size = self.view.bounds.size;
     UIEdgeInsets insets = ExteriaLayoutInsets(self);
     CGFloat height = [ExteriaTabBar barHeight] + insets.bottom;
-    _tabBar.frame = CGRectMake(0, size.height - height, size.width, height);
-    _tabBar.itemArea = ExteriaContentColumn(size, insets, EXTERIA_COLUMN_LIST);
+    CGRect column = ExteriaContentColumn(size, insets, EXTERIA_COLUMN_LIST);
+    if (ExteriaThemeIsApple()) {
+        height += 8;
+        CGFloat width = MIN(480, column.size.width - 16);
+        _tabBar.frame = CGRectMake(floor(CGRectGetMidX(column) - width / 2), size.height - height, width, [ExteriaTabBar barHeight]);
+        _tabBar.itemArea = _tabBar.bounds;
+    } else {
+        _tabBar.frame = CGRectMake(0, size.height - height, size.width, height);
+        _tabBar.itemArea = column;
+    }
     for (UIViewController *screen in _screens) {
         if (screen != (id)[NSNull null]) [self setBottomInsetOf:screen to:height];
     }
@@ -968,8 +988,10 @@ static BOOL ExteriaSwipeTabKind(NSInteger kind) {
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)gesture shouldReceiveTouch:(UITouch *)touch {
     (void)gesture;
     if (_classicTabs || !_tabBar || _currentTab < 0 || _currentTab >= ExteriaTabCount || !ExteriaSwipeTabKind(_kinds[_currentTab])) return NO;
+    if ([touch.view isDescendantOfView:_tabBar]) return NO;
     for (UIView *view = touch.view; view && view != self.view; view = view.superview) {
-        if ([view isKindOfClass:[UISlider class]] || [view isKindOfClass:[UISwitch class]] ||
+        if ([view isKindOfClass:[ExteriaToggle class]] || [view isKindOfClass:[ExteriaExpressiveSlider class]] ||
+            [view isKindOfClass:[UISlider class]] || [view isKindOfClass:[UISwitch class]] ||
             [view isKindOfClass:[UITextField class]] || [view isKindOfClass:[UITextView class]]) return NO;
         if ([view isKindOfClass:[UIScrollView class]]) {
             UIScrollView *scroll = (UIScrollView *)view;
@@ -988,10 +1010,12 @@ static BOOL ExteriaSwipeTabKind(NSInteger kind) {
     if (swipe.state != UIGestureRecognizerStateRecognized || !_tabBar) return;
     NSInteger step = swipe.direction == UISwipeGestureRecognizerDirectionRight ? -1 : 1;
     NSInteger next = _currentTab + step;
-    while (next >= 0 && next < ExteriaTabCount && !ExteriaSwipeTabKind(_kinds[next])) next += step;
+    if (!ExteriaThemeIsApple()) {
+        while (next >= 0 && next < ExteriaTabCount && !ExteriaSwipeTabKind(_kinds[next])) next += step;
+    }
     if (next < 0 || next >= ExteriaTabCount) return;
     _tabBar.selectedIndex = next;
-    [self showTab:next];
+    [self tabBar:_tabBar didSelectIndex:next];
 }
 
 - (void)tabBar:(ExteriaTabBar *)tabBar didSelectIndex:(NSInteger)index {
@@ -1014,7 +1038,8 @@ static BOOL ExteriaSwipeTabKind(NSInteger kind) {
 /* a finger held on the profile tab offers the accounts of the phone, as the official client does */
 - (void)tabBar:(ExteriaTabBar *)tabBar didLongPressIndex:(NSInteger)index frame:(CGRect)frame {
     if ([self pluginTakesTab:index kind:@"hold"]) return;
-    if (index < 0 || index >= ExteriaTabCount || _kinds[index] != ExteriaTabProfile) return;
+    NSInteger accountTab = ExteriaThemeIsApple() ? ExteriaTabSettings : ExteriaTabProfile;
+    if (index < 0 || index >= ExteriaTabCount || _kinds[index] != accountTab) return;
     [self showAccountsAboveBar:tabBar frame:frame];
 }
 

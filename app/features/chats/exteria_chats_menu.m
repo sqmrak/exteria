@@ -4,6 +4,8 @@
 #import "exteria_alert_view.h"
 #import "exteria_bookmarks_controller.h"
 #import "exteria_chat_controller.h"
+#import "exteria_chat_settings.h"
+#import "exteria_shiro_controller.h"
 #import "exteria_dialog.h"
 #import "exteria_proxy_controller.h"
 #import "exteria_person.h"
@@ -55,9 +57,9 @@
     NSArray *titles = [NSArray arrayWithObjects:NSLocalizedString(dark ? @"menu.day" : @"menu.night", nil), NSLocalizedString(@"menu.group", nil),
         NSLocalizedString(@"menu.channel", nil), NSLocalizedString(@"menu.saved", nil), NSLocalizedString(@"bookmarks.title", nil),
         NSLocalizedString(@"proxy.title", nil), nil];
-    ExteriaSymbol symbols[] = {dark ? ExteriaSymbolSun : ExteriaSymbolMoon, ExteriaSymbolPerson, ExteriaSymbolMegaphone, ExteriaSymbolBookmark, ExteriaSymbolStar, ExteriaSymbolLock};
-    /* the card's handler holds this object, which the screen that made it does not keep */
-    [self retain];
+    if (ExteriaThemeIsApple() && !ExteriaChatFlagGet(ExteriaChatFlagHideVpnButton))
+        titles = [titles arrayByAddingObject:NSLocalizedString(@"shiro.button", nil)];
+    ExteriaSymbol symbols[] = {dark ? ExteriaSymbolSun : ExteriaSymbolMoon, ExteriaSymbolPerson, ExteriaSymbolMegaphone, ExteriaSymbolBookmark, ExteriaSymbolStar, ExteriaSymbolLock, ExteriaSymbolGlobe};
     ExteriaPopupMenu *menu = [[[ExteriaPopupMenu alloc] initWithTitles:titles symbols:symbols handler:^(NSUInteger index) {
         switch (index) {
         case 0: [self toggleDayNight]; break;
@@ -66,9 +68,10 @@
         case 3: [self openSavedMessages]; break;
         case 4: [self openBookmarks]; break;
         case 5: [self openProxyList]; break;
+        case 6: [ExteriaShiroController presentWithShiro:_session.shiro from:_host]; break;
         }
-        [self autorelease];
     }] autorelease];
+    menu.opensFromLeft = ExteriaThemeIsApple();
     [menu showInView:view anchor:anchor];
 }
 

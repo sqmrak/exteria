@@ -47,6 +47,17 @@ static void bottom_follows_user_intent(void) {
 
 static void keyboard_preserves_reading_position(void) {
     double next = 0;
+    /* a growing composer covers more rows without resizing the table */
+    double idle = exteria_scroll_readable_height(480, 58, 6);
+    double reply = exteria_scroll_readable_height(480, 102, 6);
+    CHECK(near(idle, 428));
+    CHECK(near(reply, 384));
+    CHECK(near(exteria_scroll_readable_height(480, 6, 6), 480));
+    CHECK(near(exteria_scroll_readable_height(64, 102, 6), 0));
+    CHECK_EQ_INT(exteria_scroll_resize(1000, idle, reply, -6, 3000, &next), EXTERIA_OK);
+    CHECK(near(next, 1044));
+    CHECK_EQ_INT(exteria_scroll_resize(next, reply, idle, -6, 3000, &next), EXTERIA_OK);
+    CHECK(near(next, 1000));
     CHECK_EQ_INT(exteria_scroll_resize(1000, 480, 264, -6, 3000, &next), EXTERIA_OK);
     CHECK(near(next, 1216));
     CHECK_EQ_INT(exteria_scroll_resize(next, 264, 480, -6, 2784, &next), EXTERIA_OK);

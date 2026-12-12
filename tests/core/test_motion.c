@@ -39,6 +39,20 @@ static void reference_curves(void) {
 static void popup_curves(void) {
     CHECK(near(exteria_motion_duration(EXTERIA_MOTION_POPUP_MODERN_ENTER), 0.34));
     CHECK(near(exteria_motion_duration(EXTERIA_MOTION_POPUP_MODERN_EXIT), 0.2));
+    CHECK(near(exteria_motion_duration(EXTERIA_MOTION_APPLE_EXTRACT), 0.52));
+    CHECK(near(exteria_motion_duration(EXTERIA_MOTION_APPLE_PEEK), 0.4));
+    CHECK(near(exteria_motion_duration(EXTERIA_MOTION_APPLE_PEEK_EXIT), 0.42));
+    for (int curve = EXTERIA_MOTION_APPLE_EXTRACT; curve <= EXTERIA_MOTION_APPLE_PEEK_EXIT; ++curve) {
+        CHECK(near(exteria_motion_progress(curve, 0), 0));
+        CHECK(exteria_motion_progress(curve, 0.5) > 0.9);
+        CHECK(near(exteria_motion_progress(curve, 1), 1));
+    }
+    CHECK(near(exteria_motion_duration(EXTERIA_MOTION_CONTEXT_APPLE_ENTER), 0.42));
+    CHECK(near(exteria_motion_progress(EXTERIA_MOTION_CONTEXT_APPLE_ENTER, 0), 0));
+    CHECK(near(exteria_motion_progress(EXTERIA_MOTION_CONTEXT_APPLE_ENTER, 1), 1));
+    CHECK(exteria_motion_progress(EXTERIA_MOTION_CONTEXT_APPLE_ENTER, 0.5) > 0.9);
+    CHECK(near(exteria_motion_duration(EXTERIA_MOTION_POPUP_APPLE_FADE), 0.2));
+    CHECK(near(exteria_motion_progress(EXTERIA_MOTION_POPUP_APPLE_FADE, 0.5), 0.5));
     CHECK(near(exteria_motion_duration(EXTERIA_MOTION_POPUP_CLASSIC_ENTER), 0.25));
     CHECK(near(exteria_motion_duration(EXTERIA_MOTION_POPUP_CLASSIC_EXIT), 0.2));
     CHECK(near(exteria_motion_progress(EXTERIA_MOTION_POPUP_MODERN_ENTER, 0.18125), 0.7625));

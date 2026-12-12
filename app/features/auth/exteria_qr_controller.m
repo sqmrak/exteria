@@ -9,6 +9,7 @@
 #import "exteria_platform.h"
 #import "exteria_qr_view.h"
 #import "exteria_theme.h"
+#import "exteria_apple_surface.h"
 #import "exteria_wave_background_view.h"
 
 #define STEPS 3
@@ -82,7 +83,7 @@ static UILabel *ExteriaQrLabel(UIColor *color, NSInteger alignment) {
     [root addSubview:_scroll];
     _card = [[UIView alloc] init];
     _card.backgroundColor = [UIColor whiteColor];
-    _card.layer.cornerRadius = 22;
+    _card.layer.cornerRadius = ExteriaThemeIsApple() ? 28 : 22;
     _card.layer.shadowColor = [UIColor blackColor].CGColor;
     _card.layer.shadowOpacity = 0.18;
     _card.layer.shadowRadius = 14;
@@ -127,7 +128,11 @@ static UILabel *ExteriaQrLabel(UIColor *color, NSInteger alignment) {
     [_scroll addSubview:_phone];
     _back = [[ExteriaBarButton alloc] init];
     _back.chevron = YES;
-    _back.title = NSLocalizedString(@"phone.back", nil);
+    _back.title = ExteriaThemeIsApple() ? @"" : NSLocalizedString(@"phone.back", nil);
+    if (ExteriaThemeIsApple()) {
+        _back.accessibilityLabel = NSLocalizedString(@"phone.back", nil);
+        ExteriaAppleSurface(_back, 20);
+    }
     [_back addTarget:self action:@selector(goBack) forControlEvents:UIControlEventTouchUpInside];
     [root addSubview:_back];
     [self showLoading];
@@ -210,17 +215,28 @@ static UILabel *ExteriaQrLabel(UIColor *color, NSInteger alignment) {
     [super viewDidLayoutSubviews];
     CGSize size = self.view.bounds.size;
     UIEdgeInsets insets = ExteriaLayoutInsets(self);
-    BOOL wide = size.width > size.height && size.width > 520;
+    BOOL apple = ExteriaThemeIsApple();
+    BOOL wide = size.width > size.height && size.width > (apple ? 440 : 520);
+    CGFloat gap = apple ? 20 : 44;
+    CGFloat available = size.width - (apple ? 2 * MAX(insets.left, insets.right) : 0);
     _backdrop.frame = self.view.bounds;
-    _back.frame = CGRectMake(insets.left, insets.top, 90, 44);
+    _back.frame = ExteriaThemeIsApple() ? CGRectMake(insets.left + 8, insets.top + 2, 40, 40) : CGRectMake(insets.left, insets.top, 90, 44);
     CGFloat top = insets.top + 44;
     CGFloat usableHeight = size.height - top - insets.bottom;
     _scroll.frame = CGRectMake(0, top, size.width, size.height - top);
     CGFloat card = MIN(CARD_MAX, wide ? usableHeight - 40 : MIN(size.width - 80, usableHeight * 0.55));
+    if (apple && wide) card = MIN(card, floor(available * 0.42));
     card = MAX(card, 170);
     CGFloat textWidth = wide ? MIN(size.width / 2 - 40, 340) : MIN(size.width - 56, 360);
     CGFloat titleSize = ExteriaIsPad() ? 26 : 22, stepSize = ExteriaIsPad() ? 18 : 16;
-    _title.font = ExteriaFontBold(titleSize);
+    if (apple) {
+        textWidth = MIN(textWidth, available - 32 - (wide ? card + gap : 0));
+        if (wide && available < 560) {
+            titleSize = 19;
+            stepSize = 14;
+        }
+    }
+    _title.font = apple ? ExteriaFontSemibold(titleSize) : ExteriaFontBold(titleSize);
     CGSize titleFit = [_title sizeThatFits:CGSizeMake(textWidth, 200)];
     CGFloat stepsHeight = 0;
     CGFloat heights[STEPS];
@@ -234,10 +250,10 @@ static UILabel *ExteriaQrLabel(UIColor *color, NSInteger alignment) {
     /* coordinates below are inside the scroll view */
     CGFloat cardX, cardY, textX, textY, content;
     if (wide) {
-        CGFloat total = card + 44 + textWidth;
+        CGFloat total = card + gap + textWidth;
         cardX = (size.width - total) / 2;
         cardY = MAX(12, (usableHeight - card) / 2);
-        textX = cardX + card + 44;
+        textX = cardX + card + gap;
         textY = MAX(12, (usableHeight - textBlock) / 2);
         content = MAX(cardY + card, textY + textBlock) + 24;
     } else {

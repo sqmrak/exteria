@@ -2,6 +2,7 @@
 
 #import "exteria_platform.h"
 #import "exteria_theme.h"
+#import "exteria_apple_surface.h"
 #import "exteria_emoji_label.h"
 
 #define HEIGHT 44.0
@@ -58,6 +59,10 @@ static ExteriaEmojiLabel *ExteriaContextLabel(UIColor *color, UIFont *font) {
     _line = [[UIView alloc] init];
     _line.backgroundColor = ExteriaColorHairline();
     [self addSubview:_line];
+    if (ExteriaThemeIsApple()) {
+        ExteriaAppleSurface(self, 16);
+        _line.hidden = YES;
+    }
     return self;
 }
 

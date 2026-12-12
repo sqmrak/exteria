@@ -55,6 +55,57 @@ void ExteriaAnimateRoundCameraFlip(CALayer *disc, UIView *icon) {
     [icon.layer addAnimation:spin forKey:@"exteria.camera.spin"];
 }
 
+/* leave the preview geometry intact when capture reconfigures its connection */
+static void ExteriaCameraTurn(CALayer *preview, UIView *icon, BOOL entering, BOOL switched, void (^done)(BOOL)) {
+    CATransform3D edge = CATransform3DIdentity;
+    edge.m34 = -1.0 / MAX(600, preview.bounds.size.width * 2);
+    edge = CATransform3DRotate(edge, (entering && switched ? -1 : 1) * M_PI_2, 0, 1, 0);
+    NSValue *side = [NSValue valueWithCATransform3D:edge];
+    NSValue *face = [NSValue valueWithCATransform3D:preview.transform];
+    CABasicAnimation *turn = [CABasicAnimation animationWithKeyPath:@"transform"];
+    turn.fromValue = entering ? side : face;
+    turn.toValue = entering ? face : side;
+    CABasicAnimation *fade = [CABasicAnimation animationWithKeyPath:@"opacity"];
+    fade.fromValue = [NSNumber numberWithFloat:entering ? 0 : 1];
+    fade.toValue = [NSNumber numberWithFloat:entering ? 1 : 0];
+    CAAnimationGroup *group = [CAAnimationGroup animation];
+    group.duration = turn.duration = fade.duration = entering ? 0.21 : 0.16;
+    group.timingFunction = [CAMediaTimingFunction functionWithName:entering ? kCAMediaTimingFunctionEaseOut : kCAMediaTimingFunctionEaseIn];
+    group.animations = [NSArray arrayWithObjects:turn, fade, nil];
+    group.delegate = (id)[[[ExteriaMotionCompletion alloc] initWithCompletion:done] autorelease];
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    preview.opacity = entering ? 1 : 0;
+    [preview addAnimation:group forKey:@"exteria.camera.turn"];
+    if (icon) {
+        CABasicAnimation *spin = [CABasicAnimation animationWithKeyPath:@"transform.rotation.z"];
+        spin.fromValue = [NSNumber numberWithDouble:entering ? M_PI_2 : 0];
+        spin.toValue = [NSNumber numberWithDouble:entering ? (switched ? M_PI : 0) : M_PI_2];
+        spin.duration = group.duration;
+        spin.timingFunction = group.timingFunction;
+        icon.layer.transform = CATransform3DMakeRotation(entering ? 0 : M_PI_2, 0, 0, 1);
+        [icon.layer addAnimation:spin forKey:@"exteria.camera.spin"];
+    }
+    [CATransaction commit];
+}
+
+void ExteriaAnimateCameraFlip(CALayer *preview, UIView *icon, void (^swap)(void (^resume)(BOOL)), void (^finished)(void)) {
+    if (!preview || ExteriaReduceMotionEnabled()) {
+        swap(^(BOOL switched) { (void)switched; finished(); });
+        return;
+    }
+    ExteriaCameraTurn(preview, icon, NO, NO, ^(BOOL completed) {
+        void (^resume)(BOOL) = ^(BOOL switched) {
+            ExteriaCameraTurn(preview, icon, YES, switched, ^(BOOL ended) {
+                (void)ended;
+                finished();
+            });
+        };
+        if (completed) swap(resume);
+        else resume(NO);
+    });
+}
+
 void ExteriaAnimateView(UIView *view, CGAffineTransform transform, CGFloat alpha,
                         exteria_motion_curve curve, void (^completion)(BOOL finished)) {
     ExteriaAnimateViewAfter(view, transform, alpha, curve, 0, completion);
@@ -95,7 +146,15 @@ void ExteriaAnimateViewAfter(UIView *view, CGAffineTransform transform, CGFloat 
             from.c + (transform.c - from.c) * progress, from.d + (transform.d - from.d) * progress,
             from.tx + (transform.tx - from.tx) * progress, from.ty + (transform.ty - from.ty) * progress);
         [transforms addObject:[NSValue valueWithCATransform3D:CATransform3DMakeAffineTransform(value)]];
-        CGFloat opacity = fromAlpha + (alpha - fromAlpha) * MIN(1, MAX(0, progress));
+        CGFloat fadeProgress = progress;
+        if (curve == EXTERIA_MOTION_CONTEXT_APPLE_ENTER || curve == EXTERIA_MOTION_APPLE_EXTRACT ||
+            curve == EXTERIA_MOTION_APPLE_PEEK || curve == EXTERIA_MOTION_APPLE_PEEK_EXIT) {
+            double fadeDuration = curve == EXTERIA_MOTION_APPLE_PEEK ? 0.15 : (curve == EXTERIA_MOTION_APPLE_PEEK_EXIT ? 0.25 : 0.2);
+            double elapsed = exteria_motion_duration(curve) * (double)i / (MOTION_SAMPLES - 1);
+            fadeProgress = exteria_motion_progress(EXTERIA_MOTION_POPUP_APPLE_FADE,
+                                                   elapsed / fadeDuration);
+        }
+        CGFloat opacity = fromAlpha + (alpha - fromAlpha) * MIN(1, MAX(0, fadeProgress));
         [opacities addObject:[NSNumber numberWithDouble:opacity]];
     }
     /* sampled springs keep the same motion on ios 5, where CASpringAnimation is absent */
@@ -117,7 +176,8 @@ void ExteriaAnimateViewAfter(UIView *view, CGAffineTransform transform, CGFloat 
 }
 
 void ExteriaCacheForMotion(UIView *view) {
-    if (ExteriaReduceMotionEnabled()) return;
+    /* rasterizing the popup freezes its backdrop while it moves */
+    if (ExteriaThemeIsApple() || ExteriaReduceMotionEnabled()) return;
     view.layer.rasterizationScale = ExteriaScreenScale();
     view.layer.shouldRasterize = YES;
 }
@@ -227,15 +287,15 @@ static CGFloat ExteriaBounceShownScale(CALayer *layer) {
     if (![self animates:control]) return;
     CALayer *layer = control.layer;
     CGFloat depth = [objc_getAssociatedObject(control, &ExteriaBounceKey) doubleValue];
-    CABasicAnimation *shrink = [CABasicAnimation animationWithKeyPath:@"transform.scale"];
-    shrink.fromValue = [NSNumber numberWithDouble:ExteriaBounceShownScale(layer)];
-    shrink.toValue = [NSNumber numberWithDouble:1 - depth];
-    shrink.duration = BOUNCE_PRESS_SECONDS;
-    shrink.fillMode = kCAFillModeForwards;
-    shrink.removedOnCompletion = NO;
+    CABasicAnimation *press = [CABasicAnimation animationWithKeyPath:@"transform.scale"];
+    press.fromValue = [NSNumber numberWithDouble:ExteriaBounceShownScale(layer)];
+    press.toValue = [NSNumber numberWithDouble:1 - depth];
+    press.duration = depth < 0 ? 0.16 : BOUNCE_PRESS_SECONDS;
+    press.fillMode = kCAFillModeForwards;
+    press.removedOnCompletion = NO;
     /* CubicBezierInterpolator.DEFAULT */
-    shrink.timingFunction = [CAMediaTimingFunction functionWithControlPoints:0.25f:0.1f:0.25f:1];
-    [layer addAnimation:shrink forKey:ExteriaBounceKey];
+    press.timingFunction = [CAMediaTimingFunction functionWithControlPoints:0.25f:0.1f:0.25f:1];
+    [layer addAnimation:press forKey:ExteriaBounceKey];
 }
 
 - (void)lift:(UIControl *)control {
@@ -246,15 +306,18 @@ static CGFloat ExteriaBounceShownScale(CALayer *layer) {
         [layer removeAnimationForKey:ExteriaBounceKey];
         return;
     }
+    BOOL appleLift = [objc_getAssociatedObject(control, &ExteriaBounceKey) doubleValue] < 0;
     NSMutableArray *values = [NSMutableArray arrayWithCapacity:MOTION_SAMPLES];
     for (NSUInteger i = 0; i < MOTION_SAMPLES; ++i) {
-        double t = (double)i / (MOTION_SAMPLES - 1) - 1;
-        double overshoot = t * t * ((BOUNCE_OVERSHOOT + 1) * t + BOUNCE_OVERSHOOT) + 1;
-        [values addObject:[NSNumber numberWithDouble:from + (1 - from) * overshoot]];
+        double time = (double)i / (MOTION_SAMPLES - 1);
+        double t = time - 1;
+        double progress = appleLift ? exteria_motion_progress(EXTERIA_MOTION_APPLE_PEEK, time)
+                                    : t * t * ((BOUNCE_OVERSHOOT + 1) * t + BOUNCE_OVERSHOOT) + 1;
+        [values addObject:[NSNumber numberWithDouble:from + (1 - from) * progress]];
     }
     CAKeyframeAnimation *spring = [CAKeyframeAnimation animationWithKeyPath:@"transform.scale"];
     spring.values = values;
-    spring.duration = BOUNCE_RELEASE_SECONDS;
+    spring.duration = appleLift ? exteria_motion_duration(EXTERIA_MOTION_APPLE_PEEK) : BOUNCE_RELEASE_SECONDS;
     spring.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionLinear];
     [layer addAnimation:spring forKey:ExteriaBounceKey];
 }
@@ -263,7 +326,9 @@ static CGFloat ExteriaBounceShownScale(CALayer *layer) {
 
 void ExteriaAttachBounce(UIControl *control, CGFloat depth) {
     ExteriaBounceTarget *target = [ExteriaBounceTarget shared];
+    BOOL attached = objc_getAssociatedObject(control, &ExteriaBounceKey) != nil;
     objc_setAssociatedObject(control, &ExteriaBounceKey, [NSNumber numberWithDouble:depth], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (attached) return;
     [control addTarget:target action:@selector(press:) forControlEvents:UIControlEventTouchDown | UIControlEventTouchDragEnter];
     [control addTarget:target action:@selector(lift:)
       forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside | UIControlEventTouchCancel | UIControlEventTouchDragExit];
@@ -280,10 +345,11 @@ void ExteriaSetFrameRate(CADisplayLink *link, NSInteger framesPerSecond) {
 }
 
 exteria_motion_curve ExteriaPopupCurve(BOOL entering) {
+    if (ExteriaThemeIsApple()) return EXTERIA_MOTION_POPUP_APPLE_FADE;
     if (ExteriaThemeIsClassic()) return entering ? EXTERIA_MOTION_POPUP_CLASSIC_ENTER : EXTERIA_MOTION_POPUP_CLASSIC_EXIT;
     return entering ? EXTERIA_MOTION_POPUP_MODERN_ENTER : EXTERIA_MOTION_POPUP_MODERN_EXIT;
 }
 
 CGFloat ExteriaPopupScale(void) {
-    return ExteriaThemeIsClassic() ? 0.95 : 0.9;
+    return ExteriaThemeIsClassic() || ExteriaThemeIsApple() ? 0.95 : 0.9;
 }

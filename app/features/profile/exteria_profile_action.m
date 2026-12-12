@@ -7,6 +7,26 @@
 #import "exteria_classic_chrome.h"
 #import "exteria_theme.h"
 
+static UIImage *ExteriaProfileActionImage(ExteriaSymbol symbol, UIColor *ink) {
+    NSString *asset = nil;
+    if (ExteriaThemeIsApple()) {
+        switch (symbol) {
+            case ExteriaSymbolProfileMessage: asset = @"apple-profile-message"; break;
+            case ExteriaSymbolPhone: asset = @"apple-profile-call"; break;
+            case ExteriaSymbolVideoCamera: asset = @"apple-profile-video"; break;
+            case ExteriaSymbolProfileMute: asset = @"apple-profile-mute"; break;
+            case ExteriaSymbolProfileUnmute: asset = @"apple-profile-unmute"; break;
+            default: break;
+        }
+    }
+    UIImage *image = asset ? ExteriaTintedAssetImage(asset, 24, ink) : nil;
+    return image ?: ExteriaSymbolImage(symbol, 24, ink);
+}
+
+static UIColor *ExteriaProfileActionPlate(void) {
+    return ExteriaThemeIsApple() ? ExteriaMixedColor(ExteriaColorCard(), ExteriaColorAccent(), 0.08) : ExteriaColorCard();
+}
+
 @implementation ExteriaUserAction
 
 - (id)initWithSymbol:(ExteriaSymbol)symbol title:(NSString *)title {
@@ -20,24 +40,24 @@
         _plate.userInteractionEnabled = NO;
         [self addSubview:_plate];
     } else {
-        self.backgroundColor = ExteriaColorCard();
-        self.layer.cornerRadius = 14;
+        self.backgroundColor = ExteriaProfileActionPlate();
+        self.layer.cornerRadius = ExteriaThemeIsApple() ? 16 : 14;
     }
     _symbol = symbol;
-    _icon = [[UIImageView alloc] initWithImage:ExteriaSymbolImage(symbol, 24, classic ? [UIColor whiteColor] : ExteriaColorAccent())];
+    _icon = [[UIImageView alloc] initWithImage:ExteriaProfileActionImage(symbol, classic ? [UIColor whiteColor] : ExteriaColorAccent())];
     _icon.contentMode = UIViewContentModeCenter;
     [self addSubview:_icon];
     _caption = [[UILabel alloc] init];
     _caption.backgroundColor = [UIColor clearColor];
     _caption.textAlignment = ExteriaTextAlignmentCenter;
-    _caption.font = classic ? [UIFont boldSystemFontOfSize:12] : ExteriaFontMedium(13);
-    _caption.textColor = classic ? [UIColor whiteColor] : ExteriaColorTitle();
+    _caption.font = classic ? [UIFont boldSystemFontOfSize:12] : (ExteriaThemeIsApple() ? ExteriaFontRegular(11) : ExteriaFontMedium(13));
+    _caption.textColor = classic ? [UIColor whiteColor] : (ExteriaThemeIsApple() ? ExteriaColorAccent() : ExteriaColorTitle());
     if (classic) {
         _caption.shadowColor = [UIColor colorWithWhite:0 alpha:0.5];
         _caption.shadowOffset = CGSizeMake(0, -1);
     }
     _caption.adjustsFontSizeToFitWidth = YES;
-    _caption.text = title;
+    _caption.text = ExteriaThemeIsApple() ? title.lowercaseString : title;
     [self addSubview:_caption];
     self.accessibilityLabel = title;
     return self;
@@ -48,8 +68,8 @@
 
 - (void)setSymbol:(ExteriaSymbol)symbol title:(NSString *)title {
     _symbol = symbol;
-    _icon.image = ExteriaSymbolImage(symbol, 24, _plate ? [UIColor whiteColor] : (_ink ? _ink : ExteriaColorAccent()));
-    _caption.text = title;
+    _icon.image = ExteriaProfileActionImage(symbol, _plate ? [UIColor whiteColor] : (_ink ? _ink : ExteriaColorAccent()));
+    _caption.text = ExteriaThemeIsApple() ? title.lowercaseString : title;
     self.accessibilityLabel = title;
 }
 
@@ -70,8 +90,8 @@
     [_ink release];
     _ink = [ink retain];
     [self applyPlate];
-    _icon.image = ExteriaSymbolImage(_symbol, 24, ink ? ink : ExteriaColorAccent());
-    _caption.textColor = ink ? ink : ExteriaColorTitle();
+    _icon.image = ExteriaProfileActionImage(_symbol, ink ? ink : ExteriaColorAccent());
+    _caption.textColor = ink ?: (ExteriaThemeIsApple() ? ExteriaColorAccent() : ExteriaColorTitle());
 }
 
 /* the plate under the symbol: the card color, a dark veil on a colored ground, and almost clear over a blur */
@@ -81,7 +101,7 @@
         self.backgroundColor = [UIColor colorWithWhite:0 alpha:_blur ? 0.06f : 0.42f];
         return;
     }
-    self.backgroundColor = _ink ? [UIColor colorWithWhite:0 alpha:0.18f] : ExteriaColorCard();
+    self.backgroundColor = _ink ? [UIColor colorWithWhite:0 alpha:0.18f] : ExteriaProfileActionPlate();
 }
 
 - (void)setBlurred:(BOOL)blurred {
@@ -129,8 +149,9 @@
     [super layoutSubviews];
     CGSize size = self.bounds.size;
     _plate.frame = self.bounds;
-    _icon.frame = CGRectMake(0, 8, size.width, 28);
-    _caption.frame = CGRectMake(6, 38, size.width - 12, 18);
+    BOOL apple = ExteriaThemeIsApple();
+    _icon.frame = CGRectMake(0, apple ? 4 : 8, size.width, 28);
+    _caption.frame = CGRectMake(6, apple ? size.height - 25 : 38, MAX(0, size.width - 12), 18);
 }
 
 - (void)setEnabled:(BOOL)enabled {

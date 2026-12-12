@@ -40,6 +40,7 @@
 #import "exteria_falling_view.h"
 #import "exteria_sheet.h"
 #import "exteria_theme.h"
+#import "exteria_apple_surface.h"
 #import "exteria_imported_theme.h"
 #import "exteria_community_screen.h"
 #import "exteria_topics_screen.h"
@@ -48,7 +49,7 @@
 #include "exteria_clock.h"
 #include "exteria_list_state.h"
 
-#define SEARCH_HEIGHT 38.0
+#define SEARCH_HEIGHT (ExteriaThemeIsApple() ? 36.0 : 38.0)
 #define HEADER_HEIGHT (SEARCH_HEIGHT + 12)
 /* a scan of a custom folder younger than this is not repeated; the kept chats are the folder */
 #define FOLDER_KEPT_FRESH_SECONDS 90.0
@@ -70,6 +71,7 @@ static CGFloat ExteriaChatsHeaderTop(void) {
     /* the channels the feed of unread channels has shown since the person opened one from this list */
     NSMutableSet *_feedSeen;
     BOOL _vpnHidden;
+    UIButton *_menuButton;
     ExteriaChatsMenu *_chatsMenu;
     ExteriaDialogCell *_openCell;
     ExteriaChatListStyle _listStyle;
@@ -272,7 +274,8 @@ static CGFloat ExteriaChatsHeaderTop(void) {
     if (![heading isEqualToString:self.heading]) self.heading = heading;
     [self loadOwnTitle];
     [self syncStoriesWithSettings];
-    if (!_folderId && !self.showsBack && _vpnHidden != ExteriaChatFlagGet(ExteriaChatFlagHideVpnButton)) [self syncVpnButtonWithSettings];
+    if (_menuButton) [self.view setNeedsLayout];
+    if (!_menuButton && !_folderId && !self.showsBack && _vpnHidden != ExteriaChatFlagGet(ExteriaChatFlagHideVpnButton)) [self configureMainBar];
     BOOL archiveChanged = _archiveHidden != ExteriaArchiveHidden();
     _archiveHidden = ExteriaArchiveHidden();
     if (archiveChanged) {
@@ -460,6 +463,7 @@ static CGFloat ExteriaChatsHeaderTop(void) {
     [_folders release];
     [_header release];
     _miniPlayer.changeHandler = nil;
+    [_menuButton release];
     [_chatsMenu release];
     [_miniPlayer release];
     [_search release];
@@ -474,13 +478,73 @@ static CGFloat ExteriaChatsHeaderTop(void) {
     [super dealloc];
 }
 
-/* the menu of the main list, with the VPN button left of it unless the settings hide it; the list gives the pair the width of both */
-- (void)syncVpnButtonWithSettings {
+static void ExteriaChatsBarSurface(UIButton *button) {
+    /* keep the full 44 point tap target around the smaller disc */
+    button.frame = CGRectMake(0, 0, 44, 44);
+    UIView *disc = [[[UIView alloc] initWithFrame:CGRectInset(button.bounds, 4, 4)] autorelease];
+    disc.userInteractionEnabled = NO;
+    disc.layer.zPosition = -1;
+    ExteriaAppleSurface(disc, 18);
+    [button insertSubview:disc atIndex:0];
+    ExteriaAttachBounce(button, -0.05);
+}
+
+static UIImage *ExteriaChatsMenuDots(void) {
+    UIGraphicsBeginImageContextWithOptions(CGSizeMake(24, 24), NO, 0);
+    [ExteriaColorTitle() setFill];
+    for (int i = 0; i < 3; ++i) CGContextFillEllipseInRect(UIGraphicsGetCurrentContext(), CGRectMake(2 + 8 * i, 10, 4, 4));
+    UIImage *image = UIGraphicsGetImageFromCurrentImageContext();
+    UIGraphicsEndImageContext();
+    return image;
+}
+
+static UIImage *ExteriaStoryAddImage(void) {
+    UIGraphicsBeginImageContextWithOptions(CGSizeMake(28, 28), NO, 0);
+    [ExteriaColorTitle() setStroke];
+    UIBezierPath *path = [UIBezierPath bezierPath];
+    path.lineWidth = 2;
+    path.lineCapStyle = kCGLineCapRound;
+    [path addArcWithCenter:CGPointMake(14, 14) radius:11.5 startAngle:M_PI_2 endAngle:1.5 * M_PI clockwise:YES];
+    for (int i = 0; i < 4; ++i) {
+        CGFloat start = -M_PI_2 + i * M_PI_4 + 0.30;
+        [path moveToPoint:CGPointMake(14 + 11.5 * cos(start), 14 + 11.5 * sin(start))];
+        [path addArcWithCenter:CGPointMake(14, 14) radius:11.5 startAngle:start endAngle:start + 0.25 clockwise:YES];
+    }
+    [path moveToPoint:CGPointMake(8, 14)];
+    [path addLineToPoint:CGPointMake(20, 14)];
+    [path moveToPoint:CGPointMake(14, 8)];
+    [path addLineToPoint:CGPointMake(14, 20)];
+    [path stroke];
+    UIImage *image = UIGraphicsGetImageFromCurrentImageContext();
+    UIGraphicsEndImageContext();
+    return image;
+}
+
+- (void)addStory {
+    [self ensureStories];
+    [_stories addTapped];
+}
+
+- (void)configureMainBar {
     _vpnHidden = ExteriaChatFlagGet(ExteriaChatFlagHideVpnButton);
     UIButton *dots = [UIButton buttonWithType:UIButtonTypeCustom];
-    [dots setImage:ExteriaSymbolImage(ExteriaSymbolEllipsis, 24, ExteriaColorTitle()) forState:UIControlStateNormal];
+    UIImage *menuIcon = ExteriaThemeIsApple() ? ExteriaChatsMenuDots() : ExteriaSymbolImage(ExteriaSymbolEllipsis, 24, ExteriaColorTitle());
+    [dots setImage:menuIcon forState:UIControlStateNormal];
     [dots addTarget:self action:@selector(showMenu:) forControlEvents:UIControlEventTouchUpInside];
     dots.accessibilityLabel = NSLocalizedString(@"chats.menu", nil);
+    if (ExteriaThemeIsApple()) {
+        [_menuButton release];
+        _menuButton = [dots retain];
+        ExteriaChatsBarSurface(dots);
+        [self.view addSubview:dots];
+        UIButton *story = [UIButton buttonWithType:UIButtonTypeCustom];
+        [story setImage:ExteriaStoryAddImage() forState:UIControlStateNormal];
+        ExteriaChatsBarSurface(story);
+        story.accessibilityLabel = NSLocalizedString(@"story.add", nil);
+        [story addTarget:self action:@selector(addStory) forControlEvents:UIControlEventTouchUpInside];
+        self.barAccessory = story;
+        return;
+    }
     UIView *pair;
     if (_vpnHidden) {
         pair = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, 52, 44)] autorelease];
@@ -502,18 +566,20 @@ static CGFloat ExteriaChatsHeaderTop(void) {
 - (void)loadView {
     [super loadView];
     if (!_folderId && !self.showsBack) {
-        /* the main list carries the menu; the title steps to the left edge of the field under it */
         self.titleOnLeft = YES;
         self.showsConnection = YES;
-        [self syncVpnButtonWithSettings];
+        [self configureMainBar];
     }
     _header = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 320, HEADER_HEIGHT)];
     _header.backgroundColor = [UIColor clearColor];
 
     _search = [[ExteriaSearchField alloc] init];
     _search.contentVerticalAlignment = UIControlContentVerticalAlignmentCenter;
-    _search.backgroundColor = ExteriaImportedThemeColor("root.searchBar.inputFill") ?: ExteriaColorField();
-    _search.layer.cornerRadius = SEARCH_HEIGHT / 2;
+    if (ExteriaThemeIsApple()) ExteriaAppleSurface(_search, 10);
+    else {
+        _search.backgroundColor = ExteriaImportedThemeColor("root.searchBar.inputFill") ?: ExteriaColorField();
+        _search.layer.cornerRadius = SEARCH_HEIGHT / 2;
+    }
     _search.delegate = self;
     _search.placeholder = NSLocalizedString(@"chats.search", nil);
     _search.font = ExteriaFontRegular(16);
@@ -650,6 +716,12 @@ static CGFloat ExteriaChatsHeaderTop(void) {
 
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
+    if (_menuButton) {
+        UIEdgeInsets insets = ExteriaLayoutInsets(self);
+        CGRect column = ExteriaContentColumn(self.view.bounds.size, insets, EXTERIA_COLUMN_LIST);
+        _menuButton.frame = CGRectMake(column.origin.x + 8, insets.top, 44, 44);
+        self.barAccessory.hidden = !_media || ExteriaChatFlagGet(ExteriaChatFlagHideStories);
+    }
     CGFloat width = self.table.bounds.size.width;
     CGRect frame = _header.frame;
     CGFloat promptHeight = [_prompt heightForWidth:width];
@@ -662,7 +734,8 @@ static CGFloat ExteriaChatsHeaderTop(void) {
         _header.frame = frame;
         self.table.tableHeaderView = _header;
     }
-    _search.frame = CGRectMake(14, 4, width - 28, SEARCH_HEIGHT);
+    CGFloat margin = ExteriaThemeIsApple() ? 10 : 14;
+    _search.frame = CGRectMake(margin, 4, width - 2 * margin, SEARCH_HEIGHT);
     _search.hidden = ExteriaChatFlagGet(ExteriaChatFlagHideSearchBar);
     _miniPlayer.frame = CGRectMake(0, top, width, player);
     _folders.frame = CGRectMake(0, top + player, width, _folders.height);
@@ -943,6 +1016,7 @@ NSInteger ExteriaUnreadTotal(void) { return sUnreadTotal; }
         }];
     }
     CGPoint anchor = [button.superview convertPoint:CGPointMake(CGRectGetMaxX(button.frame) - 6, CGRectGetMaxY(button.frame) - 8) toView:self.view];
+    if (_menuButton) anchor = CGPointMake(CGRectGetMinX(button.frame), CGRectGetMaxY(button.frame) + 4);
     [_chatsMenu showInView:self.view anchor:anchor];
 }
 

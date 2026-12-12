@@ -1,5 +1,6 @@
 #import "exteria_alert_view.h"
 
+#import "exteria_apple_surface.h"
 #import <QuartzCore/QuartzCore.h>
 
 #import "exteria_platform.h"
@@ -142,8 +143,7 @@
     _dim.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     [self addSubview:_dim];
     _card = [[UIView alloc] init];
-    _card.backgroundColor = ExteriaColorCard();
-    _card.layer.cornerRadius = CARD_RADIUS;
+    ExteriaPopupSurface(_card, CARD_RADIUS, ExteriaColorCard());
     _card.layer.masksToBounds = YES;
     [self addSubview:_card];
     BOOL hasTitle = _title.length > 0;

@@ -449,7 +449,7 @@ static void ExteriaDrawCallArrow(CGContextRef context, CGPoint origin, BOOL inco
         if (bubble) ExteriaClassicBubbleGloss(context, self.bounds, outgoing, _tailWidth > 0);
         /* the content is laid out from the bubble's own corner, so a bubble with its tail on the left slides over by the tail */
         if (_tailWidth > 0 && !outgoing) CGContextTranslateCTM(context, _tailWidth, 0);
-    } else if (ExteriaChatBubbleStyleStored() == ExteriaChatBubbleTelegram) {
+    } else if (ExteriaThemeIsApple() || ExteriaChatBubbleStyleStored() == ExteriaChatBubbleTelegram) {
         ExteriaDrawTelegramBubble(context, self.bounds, outgoing, _item.joinsPrevious, _item.joinsNext, _tailWidth);
         if (_tailWidth > 0 && !outgoing) CGContextTranslateCTM(context, _tailWidth, 0);
     } else {
@@ -1851,7 +1851,7 @@ static CGFloat ExteriaPictureSide(ExteriaChatItem *item) {
     CGFloat tail = 0;
     if (item.kind == ExteriaChatItemBubble && !item.bare && !pictureAlone && !item.joinsNext && !ExteriaChatFlagGet(ExteriaChatFlagRemoveTail)) {
         if (ExteriaThemeIsClassic()) tail = EXTERIA_CLASSIC_BUBBLE_TAIL;
-        else if (ExteriaChatBubbleStyleStored() == ExteriaChatBubbleTelegram) tail = EXTERIA_TELEGRAM_BUBBLE_TAIL;
+        else if (ExteriaThemeIsApple() || ExteriaChatBubbleStyleStored() == ExteriaChatBubbleTelegram) tail = EXTERIA_TELEGRAM_BUBBLE_TAIL;
     }
     _body.tailWidth = tail;
     CGRect bodyFrame = bubble;
@@ -2975,12 +2975,23 @@ static void ExteriaSwipeTick(void) {
 }
 
 - (void)setSelecting:(BOOL)selecting selected:(BOOL)selected animated:(BOOL)animated {
+    BOOL entering = !_selecting && selecting;
+    BOOL changed = _selected != selected;
     _selecting = selecting;
     _selected = selected;
     BOOL show = selecting && [self selectable];
     _selectCover.hidden = !show;
     _selectCover.frame = self.bounds;
     _selectMark.hidden = !show;
+    if (ExteriaThemeIsApple()) {
+        [_selectMark.layer removeAnimationForKey:@"exteria.enter"];
+        _selectCover.backgroundColor = show && selected ? [ExteriaColorAccent() colorWithAlphaComponent:0.14] : [UIColor clearColor];
+        if (animated && show && (entering || changed)) {
+            CGAffineTransform start = entering ? CGAffineTransformMakeTranslation(-SELECT_MARK - 8, 0) : CGAffineTransformMakeScale(0.65, 0.65);
+            ExteriaAnimateEnter(_selectMark, start, entering ? 0 : 1, EXTERIA_MOTION_APPLE_PEEK);
+        }
+        if (ExteriaReduceMotionEnabled()) animated = NO;
+    }
     CGRect bubble = _item.bubbleFrame;
     _selectMark.center = CGPointMake(8 + SELECT_MARK / 2, CGRectGetMidY(bubble));
     CALayer *layer = self.contentView.layer;

@@ -9,6 +9,7 @@
 #import "exteria_platform.h"
 #import "exteria_split_controller.h"
 #import "exteria_theme.h"
+#import "exteria_apple_surface.h"
 
 #define BAR_HEIGHT 44.0
 
@@ -137,6 +138,13 @@ void ExteriaGiftAlert(NSString *title, NSString *message) {
 /* the look of the bar for the tint and the shade it is in; set inside an animation block it moves there */
 - (void)refreshBarLook {
     if (!_header) return;
+    if (ExteriaThemeIsApple()) {
+        _header.backgroundColor = [UIColor clearColor];
+        _headerLine.hidden = YES;
+        _titleLabel.alpha = _barOverPhoto || (_barTint && !_barShaded) ? 0 : 1;
+        _back.inkColor = ExteriaColorTitle();
+        return;
+    }
     if (_barOverPhoto) {
         _header.backgroundColor = [UIColor clearColor];
         _headerLine.hidden = YES;
@@ -282,10 +290,11 @@ void ExteriaGiftAlert(NSString *title, NSString *message) {
     if (!_actionIcon) {
         _actionIcon = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
         _actionIcon.contentMode = UIViewContentModeCenter;
+        if (ExteriaThemeIsApple()) ExteriaAppleSurface(_actionIcon, 20);
         [_actionIcon addTarget:self action:@selector(actionTapped) forControlEvents:UIControlEventTouchUpInside];
         [_header addSubview:_actionIcon];
     }
-    [_actionIcon setImage:ExteriaSymbolImage(_actionSymbol, 24, _barOverPhoto || (_barTint && !_barShaded) ? [UIColor whiteColor] : ExteriaColorTitle()) forState:UIControlStateNormal];
+    [_actionIcon setImage:ExteriaSymbolImage(_actionSymbol, 24, !ExteriaThemeIsApple() && (_barOverPhoto || (_barTint && !_barShaded)) ? [UIColor whiteColor] : ExteriaColorTitle()) forState:UIControlStateNormal];
     _actionIcon.accessibilityLabel = _actionLabel;
     [self.view setNeedsLayout];
 }
@@ -343,6 +352,12 @@ void ExteriaGiftAlert(NSString *title, NSString *message) {
     _action.title = _actionTitle ? _actionTitle : @"";
     _action.hidden = _actionTitle == nil;
     [_action addTarget:self action:@selector(actionTapped) forControlEvents:UIControlEventTouchUpInside];
+    if (ExteriaThemeIsApple()) {
+        _back.accessibilityLabel = NSLocalizedString(@"phone.back", nil);
+        ExteriaAppleSurface(_back, 22);
+        ExteriaAppleSurface(_action, 20);
+        _titleLabel.backgroundColor = [UIColor clearColor];
+    }
     [_header addSubview:_action];
     [self refreshActionIcon];
 }
@@ -358,7 +373,7 @@ void ExteriaGiftAlert(NSString *title, NSString *message) {
 - (CGRect)bodyFrame {
     CGSize size = self.view.bounds.size;
     UIEdgeInsets insets = ExteriaLayoutInsets(self);
-    CGFloat top = ExteriaThemeIsClassic() ? insets.top : insets.top + BAR_HEIGHT;
+    CGFloat top = insets.top + (ExteriaThemeIsApple() ? 52 : (ExteriaThemeIsClassic() ? 0 : BAR_HEIGHT));
     /* the body stands in one column; a layoutBody: places what is not inside its own scroll view or grid from the body's origin, not from zero */
     CGRect column = ExteriaContentColumn(size, insets, EXTERIA_COLUMN_PAGE);
     return CGRectMake(column.origin.x, top, column.size.width, size.height - top);
@@ -369,7 +384,7 @@ void ExteriaGiftAlert(NSString *title, NSString *message) {
     CGSize size = self.view.bounds.size;
     UIEdgeInsets insets = ExteriaLayoutInsets(self);
     if (!ExteriaThemeIsClassic()) {
-        CGFloat height = insets.top + BAR_HEIGHT;
+        CGFloat height = insets.top + (ExteriaThemeIsApple() ? 52 : BAR_HEIGHT);
         _header.frame = CGRectMake(0, 0, size.width, height);
         _headerLine.frame = CGRectMake(0, height - 1.0 / ExteriaScreenScale(), size.width, 1.0 / ExteriaScreenScale());
         CGRect column = ExteriaContentColumn(size, insets, EXTERIA_COLUMN_PAGE);
@@ -378,16 +393,26 @@ void ExteriaGiftAlert(NSString *title, NSString *message) {
         _back.hidden = alone;
         _back.frame = CGRectMake(left, insets.top, 52, BAR_HEIGHT);
         CGFloat actionWidth = _action.hidden ? 0 : MIN(column.size.width * 0.42, ceil([_action.title sizeWithFont:ExteriaFontSemibold(17)].width) + 28);
-        CGFloat rightSpace = MAX(_actionIcon ? 56 : 0, actionWidth) + 8;
-        CGFloat leftSpace = alone ? 8 : 56;
-        CGFloat side = MAX(leftSpace, rightSpace);
-        CGFloat centeredWidth = MAX(0, column.size.width - 2 * side);
-        CGFloat titleWidth = ceil([_screenTitle sizeWithFont:ExteriaFontSemibold(17)].width);
-        CGFloat titleLeft = left + (titleWidth <= centeredWidth ? side : leftSpace);
-        CGFloat titleRight = edge - (titleWidth <= centeredWidth ? side : rightSpace);
-        _titleLabel.frame = CGRectMake(titleLeft, insets.top, MAX(0, titleRight - titleLeft), BAR_HEIGHT);
-        _action.frame = CGRectMake(edge - actionWidth, insets.top, actionWidth, BAR_HEIGHT);
-        _actionIcon.frame = CGRectMake(edge - 56, insets.top, 52, BAR_HEIGHT);
+        if (ExteriaThemeIsApple()) {
+            CGFloat y = insets.top + 2;
+            CGFloat trailing = MAX(_actionIcon ? 40 : 0, actionWidth);
+            _back.hidden = self.navigationController == nil;
+            _back.frame = CGRectMake(left + 8, y + 2, 44, 44);
+            _action.frame = CGRectMake(edge - 8 - actionWidth, y, actionWidth, 40);
+            _actionIcon.frame = CGRectMake(edge - 48, y, 40, 40);
+            _titleLabel.frame = ExteriaAppleTitleFrame(column, y, _back.hidden ? 8 : 60, trailing ? trailing + 16 : 8, 260);
+        } else {
+            CGFloat rightSpace = MAX(_actionIcon ? 56 : 0, actionWidth) + 8;
+            CGFloat leftSpace = alone ? 8 : 56;
+            CGFloat side = MAX(leftSpace, rightSpace);
+            CGFloat centeredWidth = MAX(0, column.size.width - 2 * side);
+            CGFloat titleWidth = ceil([_screenTitle sizeWithFont:ExteriaFontSemibold(17)].width);
+            CGFloat titleLeft = left + (titleWidth <= centeredWidth ? side : leftSpace);
+            CGFloat titleRight = edge - (titleWidth <= centeredWidth ? side : rightSpace);
+            _titleLabel.frame = CGRectMake(titleLeft, insets.top, MAX(0, titleRight - titleLeft), BAR_HEIGHT);
+            _action.frame = CGRectMake(edge - actionWidth, insets.top, actionWidth, BAR_HEIGHT);
+            _actionIcon.frame = CGRectMake(edge - 56, insets.top, 52, BAR_HEIGHT);
+        }
     }
     [self layoutBody:[self bodyFrame]];
 }

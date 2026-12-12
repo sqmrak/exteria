@@ -29,6 +29,19 @@ int main(void) {
         assert(strcmp(exteria_tgios_get(theme, "name"), names[i]) == 0);
     }
     assert(strcmp(exteria_tgios_get(theme, "chat.message.incoming.primaryText"), "2d2a26") == 0);
+    const char *apple[] = {"../resources/chat/apple-day.tgios-theme", "../resources/chat/apple-night.tgios-theme"};
+    for (size_t i = 0; i < sizeof(apple) / sizeof(apple[0]); ++i) {
+        FILE *file = fopen(apple[i], "rb");
+        assert(file);
+        size_t length = fread(bytes, 1, sizeof(bytes), file);
+        assert(!ferror(file));
+        assert(fclose(file) == 0);
+        assert(exteria_tgios_parse(bytes, length, theme) == EXTERIA_TGIOS_OK);
+        assert(exteria_tgios_validate_applicable(theme) == EXTERIA_TGIOS_OK);
+        assert(strcmp(exteria_tgios_get(theme, "dark"), i == 0 ? "false" : "true") == 0);
+        assert(exteria_tgios_get(theme, "chat.inputPanel.inputBg"));
+        assert(exteria_tgios_get(theme, "chat.message.outgoing.bubble.withWp.bg"));
+    }
     uint32_t argb = 0;
     assert(exteria_tgios_color("80aAbBcC", &argb) && argb == 0x80aabbccu);
     assert(exteria_tgios_color("ffffff", &argb) && argb == 0xffffffffu);

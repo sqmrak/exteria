@@ -2,6 +2,7 @@
 
 #import <QuartzCore/QuartzCore.h>
 
+#import "exteria_apple_surface.h"
 #import "exteria_classic_chrome.h"
 #import "exteria_emoji_label.h"
 #import "exteria_music_player.h"
@@ -44,6 +45,7 @@
     UIView *_line;
     UIImageView *_backdrop;
     UIView *_card;
+    UIView *_appleSurface;
     UIView *_lead;
     UIImageView *_leadGlyph;
     UIImageView *_leadCover;
@@ -156,7 +158,9 @@ static UIButton *ExteriaStripButton(ExteriaSymbol symbol, id target, SEL action,
     UIColor *key = [self key];
     BOOL toned = _tone != nil;
     UIColor *ground = _surface ? _surface : ExteriaStripContainer(ExteriaColorCard(), key);
-    _card.backgroundColor = _embedded ? [UIColor clearColor] : ground;
+    /* the embedded player shares the pinned message backdrop */
+    _appleSurface.hidden = _embedded;
+    _card.backgroundColor = (_embedded || _appleSurface) ? [UIColor clearColor] : ground;
     _lead.backgroundColor = ExteriaStripTile(key);
     _ringArc.strokeColor = key.CGColor;
     _ringTrack.strokeColor = ExteriaMixedColor(ground, key, 0.35).CGColor;
@@ -199,7 +203,14 @@ static UIButton *ExteriaStripButton(ExteriaSymbol symbol, id target, SEL action,
     }
     if (!classic) {
         _card = [[UIView alloc] init];
-        _card.backgroundColor = ExteriaStripContainer(ExteriaColorCard(), ExteriaColorAccent());
+        if (ExteriaThemeIsApple()) {
+            _appleSurface = [[UIView alloc] init];
+            _appleSurface.userInteractionEnabled = NO;
+            _appleSurface.layer.zPosition = -1;
+            _appleSurface.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+            ExteriaAppleSurfaceFill(_appleSurface, 0.82);
+            [_card addSubview:_appleSurface];
+        }
         [self addSubview:_card];
         _lead = [[UIView alloc] init];
         _lead.backgroundColor = ExteriaStripTile(ExteriaColorAccent());
@@ -258,6 +269,7 @@ static UIButton *ExteriaStripButton(ExteriaSymbol symbol, id target, SEL action,
     [_ringTrack release];
     [_ringSpin release];
     [_ringArc release];
+    [_appleSurface release];
     [_card release];
     [_lead release];
     [_leadGlyph release];

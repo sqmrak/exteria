@@ -397,7 +397,7 @@ static UILabel *ExteriaChannelProfileLabel(UIColor *color, UIFont *font, NSInteg
     _name.textAlignment = ExteriaTextAlignmentCenter;
     _name.text = _dialog.title;
     [_head addSubview:_name];
-    _status = ExteriaChannelProfileLabel(ExteriaColorSecondary(), ExteriaFontRegular(15), ExteriaTextAlignmentCenter);
+    _status = ExteriaChannelProfileLabel(ExteriaColorSecondary(), ExteriaFontRegular(ExteriaThemeIsApple() ? 17 : 15), ExteriaTextAlignmentCenter);
     _status.text = [self kindText];
     [_head addSubview:_status];
 
@@ -644,28 +644,32 @@ static UILabel *ExteriaChannelProfileLabel(UIColor *color, UIFont *font, NSInteg
     if (width <= 0) return;
     CGFloat contentWidth = MIN(width - 32, 460);
     CGFloat x = (width - contentWidth) / 2;
-    CGFloat y = 16;
+    BOOL apple = ExteriaThemeIsApple();
+    CGFloat avatarSide = apple ? 100 : AVATAR;
+    CGFloat actionHeight = apple ? 58 : ACTION_HEIGHT;
+    CGFloat actionGap = apple ? 8 : 10;
+    CGFloat y = apple ? 12 : 16;
     CGFloat wideHeight = _heroOpen ? _heroHeight : 0;
     /* the photo reaches up under the bar and the status bar: its frame begins above the head by the inset of the list */
     if (_hero) _hero.frame = _heroOpen ? CGRectMake(0, -_grid.topInset, width, _grid.topInset + wideHeight) : _heroCircle;
-    _avatar.frame = CGRectMake((width - AVATAR) / 2, y, AVATAR, AVATAR);
+    _avatar.frame = CGRectMake((width - avatarSide) / 2, y, avatarSide, avatarSide);
     _topicIcon.frame = _avatar.frame;
     _storyRing.frame = CGRectInset(_avatar.frame, -[ExteriaStoryRing outset], -[ExteriaStoryRing outset]);
-    y += AVATAR + 12;
-    _name.font = ExteriaFontBold(22);
-    _name.frame = CGRectMake(x, y, contentWidth, 28);
-    _status.frame = CGRectMake(x, y + 30, contentWidth, 20);
-    y += 50 + GAP + 4;
+    y += avatarSide + (apple ? 8 : 12);
+    _name.font = apple ? ExteriaFontMedium(28) : ExteriaFontBold(22);
+    _name.frame = CGRectMake(x, y, contentWidth, apple ? 34 : 28);
+    _status.frame = CGRectMake(x, y + (apple ? 36 : 30), contentWidth, 20);
+    y += (apple ? 56 : 50) + GAP + 4;
     NSMutableArray *actions = [NSMutableArray array];
     ExteriaUserAction *order[5] = {_joinAction, _messageAction, _addAction, _soundAction, _linkAction};
     for (int i = 0; i < 5; ++i) {
         if (!order[i].hidden) [actions addObject:order[i]];
     }
-    CGFloat actionsHeight = actions.count ? ExteriaLayoutActions(actions, x, y, contentWidth, ACTION_HEIGHT, 10) : 0;
+    CGFloat actionsHeight = actions.count ? ExteriaLayoutActions(actions, x, y, contentWidth, actionHeight, actionGap) : 0;
     if (_heroOpen) {
         /* over the lower edge of the photo, and the rest of the head under it */
         if (actions.count) {
-            ExteriaLayoutActions(actions, x, wideHeight - actionsHeight - 12, contentWidth, ACTION_HEIGHT, 10);
+            ExteriaLayoutActions(actions, x, wideHeight - actionsHeight - 12, contentWidth, actionHeight, actionGap);
             /* the cards wrap into a second row when there are many of them, and the name and the status stand above whatever height they take, not above one row */
             _hero.bottomRoom = actionsHeight + 18;
         }

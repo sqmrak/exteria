@@ -14,6 +14,7 @@
 #import "exteria_weak_reference.h"
 #import "exteria_platform.h"
 #import "exteria_theme.h"
+#import "exteria_apple_surface.h"
 #include "exteria_reaction_layout.h"
 
 #define CARD_WIDTH 250.0
@@ -63,7 +64,7 @@
     BOOL _expanded;
     BOOL _closing;
     UIControl *_dim;
-    UIView *_litClip;
+    UIScrollView *_litClip;
     UIImageView *_lit;
     CGRect _litOriginalFrame;
     CGFloat _litShift;
@@ -158,7 +159,8 @@ static void ExteriaMenuSkin(UIView *view, CGFloat radius) {
     view.layer.shadowOpacity = ExteriaThemeIsDark() ? 0.5 : 0.22;
     view.layer.shadowRadius = 14;
     view.layer.shadowOffset = CGSizeMake(0, 5);
-    view.backgroundColor = ExteriaColorCard();
+    if (ExteriaThemeIsApple()) ExteriaAppleSurface(view, radius);
+    else view.backgroundColor = ExteriaColorCard();
     ExteriaSetShadowPath(view, radius);
 }
 
@@ -214,7 +216,7 @@ static void ExteriaMenuSkin(UIView *view, CGFloat radius) {
     [_reactions release];
     _reactions = [reactions copy];
     if (!_card) return;
-    if (!_shown) {
+    if (!_shown || ExteriaThemeIsApple()) {
         [self rebuildAnimated:NO];
         return;
     }
@@ -232,7 +234,7 @@ static void ExteriaMenuSkin(UIView *view, CGFloat radius) {
 
 /* the rows that show now: all of them, or the first few and the entry that opens the rest */
 - (NSArray *)visibleRows {
-    if (_expanded || _rows.count <= ROWS_SHOWN + 1) return _rows;
+    if (ExteriaThemeIsApple() || _expanded || _rows.count <= ROWS_SHOWN + 1) return _rows;
     NSMutableArray *shown = [NSMutableArray arrayWithArray:[_rows subarrayWithRange:NSMakeRange(0, ROWS_SHOWN)]];
     [shown addObject:[ExteriaMenuItem itemWithTitle:NSLocalizedString(@"chat.msg.more", nil) symbol:ExteriaSymbolEllipsis tag:MORE_TAG destructive:NO]];
     return shown;
@@ -246,7 +248,9 @@ static void ExteriaMenuSkin(UIView *view, CGFloat radius) {
 
 - (UIButton *)rowForItem:(ExteriaMenuItem *)item width:(CGFloat)width {
     UIButton *row = [UIButton buttonWithType:UIButtonTypeCustom];
-    row.frame = CGRectMake(0, 0, width, ROW_HEIGHT);
+    BOOL apple = ExteriaThemeIsApple();
+    CGFloat height = apple ? 44 : ROW_HEIGHT;
+    row.frame = CGRectMake(0, 0, width, height);
     row.tag = (NSInteger)item.tag;
     row.accessibilityLabel = item.title;
     [row addTarget:self action:@selector(rowTapped:) forControlEvents:UIControlEventTouchUpInside];
@@ -255,16 +259,16 @@ static void ExteriaMenuSkin(UIView *view, CGFloat radius) {
     UIColor *color = item.destructive ? ExteriaMenuRed() : ExteriaMenuText();
     UIImageView *icon = [[[UIImageView alloc] initWithImage:ExteriaSymbolImage(item.symbol, 24, color)] autorelease];
     icon.contentMode = UIViewContentModeCenter;
-    icon.frame = CGRectMake(14, (ROW_HEIGHT - 28) / 2, 30, 28);
+    icon.frame = CGRectMake(apple ? width - 44 : 14, (height - 28) / 2, 30, 28);
     icon.userInteractionEnabled = NO;
     [row addSubview:icon];
-    UILabel *label = [[[UILabel alloc] initWithFrame:CGRectMake(58, 0, width - 70, ROW_HEIGHT)] autorelease];
+    UILabel *label = [[[UILabel alloc] initWithFrame:CGRectMake(apple ? 16 : 58, 0, width - 70, height)] autorelease];
     label.backgroundColor = [UIColor clearColor];
     label.textColor = color;
     label.text = item.title;
     label.userInteractionEnabled = NO;
     if (ExteriaMenuClassic()) ExteriaClassicStyleMenuLabel(label, 16);
-    else label.font = ExteriaFontMedium(16.5);
+    else label.font = apple ? [UIFont systemFontOfSize:17] : ExteriaFontMedium(16.5);
     [row addSubview:label];
     return row;
 }
@@ -353,20 +357,28 @@ static void ExteriaMenuSkin(UIView *view, CGFloat radius) {
         [content addSubview:band];
         y += BAND_HEIGHT;
     }
+    BOOL apple = ExteriaThemeIsApple();
+    CGFloat rowHeight = apple ? 44 : ROW_HEIGHT;
     NSArray *visible = [self visibleRows];
     for (NSUInteger i = 0; i < visible.count; ++i) {
         UIButton *row = [self rowForItem:[visible objectAtIndex:i] width:width];
-        row.frame = CGRectMake(0, y, width, ROW_HEIGHT);
+        row.frame = CGRectMake(0, y, width, rowHeight);
+        if (apple && i > 0) {
+            UIView *line = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, width, 1.0 / [UIScreen mainScreen].scale)] autorelease];
+            line.backgroundColor = ExteriaColorHairline();
+            line.userInteractionEnabled = NO;
+            [row addSubview:line];
+        }
         [content addSubview:row];
-        y += ROW_HEIGHT;
+        y += rowHeight;
     }
-    if (visible.count && _icons.count) {
+    if (!apple && visible.count && _icons.count) {
         UIView *band = [self bandOfWidth:width];
         band.frame = CGRectMake(0, y, width, BAND_HEIGHT);
         [content addSubview:band];
         y += BAND_HEIGHT;
     }
-    if (_icons.count) {
+    if (!apple && _icons.count) {
         CGFloat each = width / (CGFloat)_icons.count;
         for (NSUInteger i = 0; i < _icons.count; ++i) {
             ExteriaMenuItem *item = [_icons objectAtIndex:i];
@@ -384,7 +396,7 @@ static void ExteriaMenuSkin(UIView *view, CGFloat radius) {
     }
     content.frame = CGRectMake(0, 0, width, y);
     UIView *card = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, width, MIN(y, maxHeight))] autorelease];
-    ExteriaMenuSkin(card, ExteriaMenuClassic() ? 10 : 18);
+    ExteriaMenuSkin(card, ExteriaMenuClassic() ? 10 : (apple ? 14 : 18));
     UIScrollView *clip = [[[UIScrollView alloc] initWithFrame:card.bounds] autorelease];
     clip.contentSize = content.bounds.size;
     clip.layer.cornerRadius = card.layer.cornerRadius;
@@ -491,12 +503,32 @@ static void ExteriaMenuSkin(UIView *view, CGFloat radius) {
     CGFloat cardY = MIN(CGRectGetMaxY(_bubble) + GAP, bottom - cardHeight);
     CGFloat pillY = top;
     double calculatedPill = 0, calculatedCard = 0, shift = 0;
-    if (_pill && exteria_reaction_menu_stack(top, bottom, CGRectGetMinY(_bubble), CGRectGetMaxY(_bubble), pillHeight, cardHeight, GAP,
+    if ((_pill || ExteriaThemeIsApple()) && exteria_reaction_menu_stack(top, bottom, CGRectGetMinY(_bubble), CGRectGetMaxY(_bubble), pillHeight, cardHeight, GAP,
                                              &calculatedPill, &calculatedCard, &shift) == EXTERIA_OK) {
         pillY = (CGFloat)calculatedPill;
         cardY = (CGFloat)calculatedCard;
     }
-    [self moveLitBy:(CGFloat)shift];
+    if (ExteriaThemeIsApple() && _lit) {
+        CGFloat start = pillY + pillHeight + GAP;
+        CGFloat room = MAX(1, cardY - GAP - start);
+        BOOL scroll = _bubble.size.height > room + 1 || _litOriginalFrame.size.height > self.bounds.size.height;
+        CGFloat offset = _litClip.contentOffset.y;
+        _litClip.userInteractionEnabled = scroll;
+        _litClip.scrollEnabled = scroll;
+        _litClip.frame = scroll ? CGRectMake(0, start, size.width, room) : self.bounds;
+        _litClip.contentSize = CGSizeMake(size.width, scroll ? _litOriginalFrame.size.height : size.height);
+        if (scroll) {
+            /* keep the visible passage of a message taller than the screen when it is lifted */
+            CGFloat initial = MAX(0, start - _litOriginalFrame.origin.y);
+            _litClip.contentOffset = CGPointMake(0, MIN(_litOriginalFrame.size.height - room, _shown ? offset : initial));
+            _lit.frame = CGRectOffset(_litOriginalFrame, 0, -_litOriginalFrame.origin.y);
+        } else {
+            _litClip.contentOffset = CGPointZero;
+            [self moveLitBy:(CGFloat)shift];
+        }
+    } else {
+        [self moveLitBy:(CGFloat)shift];
+    }
     CGFloat cardX = _outgoing ? CGRectGetMaxX(_bubble) - _card.frame.size.width : CGRectGetMinX(_bubble);
     cardX = MIN(MAX(EDGE, cardX), size.width - EDGE - _card.frame.size.width);
     _card.frame = CGRectMake(cardX, cardY, _card.frame.size.width, cardHeight);
@@ -523,14 +555,19 @@ static void ExteriaMenuSkin(UIView *view, CGFloat radius) {
 
 - (void)rebuildAnimated:(BOOL)animated {
     CGFloat available = self.bounds.size.height - 2 * EDGE - 24 - (_reactions.count ? PILL_HEIGHT + GAP : 0);
+    BOOL apple = ExteriaThemeIsApple();
+    if (apple) {
+        CGFloat reserve = MAX(100, available * 0.48);
+        available -= MIN(CGRectGetHeight(_bubble), reserve) + 2 * GAP;
+    }
     [_card removeFromSuperview];
     [_card release];
-    _card = [[self buildCardWithMaxHeight:MAX(120, available)] retain];
+    _card = [[self buildCardWithMaxHeight:MAX(apple ? 44 : 120, available)] retain];
     [_pill removeFromSuperview];
     [_pill release];
     _pill = _reactions.count ? [[self buildPill] retain] : nil;
     [self addSubview:_card];
-    ExteriaAddDismissPan(_card, self, @selector(dismiss));
+    if (!apple) ExteriaAddDismissPan(_card, self, @selector(dismiss));
     if (_pill) [self addSubview:_pill];
     [self layoutStack];
     if (animated) {
@@ -605,6 +642,12 @@ static void ExteriaRevealCard(UIView *card, BOOL fromTop) {
     return CGRectGetMidY(_card.frame) >= CGRectGetMidY(_bubble);
 }
 
+- (CGAffineTransform)collapsedAppleCardTransform {
+    return CGAffineTransformMake(0.1, 0, 0, 0.1,
+                                 CGRectGetMidX(_bubble) - _card.center.x,
+                                 CGRectGetMidY(_bubble) - _card.center.y);
+}
+
 - (void)showInView:(UIView *)host bubble:(CGRect)bubble outgoing:(BOOL)outgoing snapshot:(UIImage *)snapshot snapshotFrame:(CGRect)snapshotFrame clip:(CGRect)clip {
     if (self.superview) return;
     self.frame = host.bounds;
@@ -626,7 +669,11 @@ static void ExteriaRevealCard(UIView *card, BOOL fromTop) {
     }
     if (snapshot) {
         /* only the part of the row that shows in the list stays lit, so it never reaches over the bar above or the field below */
-        _litClip = [[UIView alloc] initWithFrame:clip];
+        if (ExteriaThemeIsApple()) clip = self.bounds;
+        _litClip = [[UIScrollView alloc] initWithFrame:clip];
+        ExteriaScrollViewOwnsInsets(_litClip);
+        _litClip.scrollsToTop = NO;
+        _litClip.showsVerticalScrollIndicator = NO;
         _litClip.clipsToBounds = YES;
         _litClip.userInteractionEnabled = NO;
         _lit = [[UIImageView alloc] initWithImage:snapshot];
@@ -637,7 +684,12 @@ static void ExteriaRevealCard(UIView *card, BOOL fromTop) {
     }
     [self rebuildAnimated:NO];
     [host addSubview:self];
-    if (_lit && _litShift != 0 && !ExteriaReduceMotionEnabled()) {
+    if (_lit && ExteriaThemeIsApple()) {
+        CGPoint target = _lit.center;
+        _lit.frame = [_litClip convertRect:_litOriginalFrame fromView:self];
+        ExteriaAnimatePosition(_lit, target, EXTERIA_MOTION_APPLE_EXTRACT);
+        ExteriaAnimateEnter(_lit, CGAffineTransformMakeScale(0.97, 0.97), 1, EXTERIA_MOTION_APPLE_EXTRACT);
+    } else if (_lit && _litShift != 0 && !ExteriaReduceMotionEnabled()) {
         /* it starts where the message is in the list, and rises to the place the layout gave it */
         CGRect target = _lit.frame;
         _lit.frame = _litOriginalFrame;
@@ -646,11 +698,19 @@ static void ExteriaRevealCard(UIView *card, BOOL fromTop) {
     _shown = YES;
     _dim.alpha = 0;
     ExteriaAnimateView(_dim, CGAffineTransformIdentity, 1, ExteriaPopupCurve(YES), nil);
-    if (!ExteriaReduceMotionEnabled()) ExteriaRevealCard(_card, [self cardOpensDownward]);
+    if (ExteriaThemeIsApple()) {
+        _card.transform = [self collapsedAppleCardTransform];
+        _card.alpha = 0;
+        ExteriaAnimateView(_card, CGAffineTransformIdentity, 1, EXTERIA_MOTION_APPLE_EXTRACT, nil);
+    } else if (!ExteriaReduceMotionEnabled()) {
+        ExteriaRevealCard(_card, [self cardOpensDownward]);
+    }
     if (_pill && !ExteriaReduceMotionEnabled()) {
         _pill.alpha = 0;
-        _pill.transform = CGAffineTransformMakeTranslation(0, 8);
-        ExteriaAnimateView(_pill, CGAffineTransformIdentity, 1, ExteriaPopupCurve(YES), nil);
+        BOOL apple = ExteriaThemeIsApple();
+        _pill.transform = apple ? CGAffineTransformMakeScale(0.85, 0.85) : CGAffineTransformMakeTranslation(0, 8);
+        ExteriaAnimateView(_pill, CGAffineTransformIdentity, 1,
+                           apple ? EXTERIA_MOTION_APPLE_EXTRACT : ExteriaPopupCurve(YES), nil);
     }
 }
 
@@ -718,7 +778,11 @@ static void ExteriaConcealCard(UIView *card, BOOL towardTop, void (^done)(void))
     finish = [[finish copy] autorelease];
     BOOL still = ExteriaReduceMotionEnabled() || !self.window || ![UIView areAnimationsEnabled];
     /* the lit copy of the message goes back to the place of the one in the list while the menu leaves */
-    if (_lit && _litShift != 0 && !still) {
+    if (_lit && ExteriaThemeIsApple() && !still) {
+        [_lit.layer removeAnimationForKey:@"exteria.enter"];
+        CGPoint origin = CGPointMake(CGRectGetMidX(_litOriginalFrame), CGRectGetMidY(_litOriginalFrame));
+        ExteriaAnimatePosition(_lit, [_litClip convertPoint:origin fromView:self], EXTERIA_MOTION_POPUP_APPLE_FADE);
+    } else if (_lit && _litShift != 0 && !still) {
         [UIView animateWithDuration:0.2 delay:0 options:UIViewAnimationOptionCurveEaseInOut | UIViewAnimationOptionBeginFromCurrentState animations:^{ _lit.frame = _litOriginalFrame; } completion:nil];
     }
     ExteriaAnimateView(_dim, CGAffineTransformIdentity, 0, ExteriaPopupCurve(NO), nil);
@@ -732,8 +796,9 @@ static void ExteriaConcealCard(UIView *card, BOOL towardTop, void (^done)(void))
         return;
     }
     ExteriaCacheForMotion(_card);
-    /* the popup of exteraless leaves by fading while it slips 5 points toward the message */
-    ExteriaAnimateView(_card, CGAffineTransformMakeTranslation(0, [self cardOpensDownward] ? -5 : 5), 0, ExteriaPopupCurve(NO), ^(BOOL finished) {
+    CGAffineTransform collapse = ExteriaThemeIsApple() ? [self collapsedAppleCardTransform] :
+        CGAffineTransformMakeTranslation(0, [self cardOpensDownward] ? -5 : 5);
+    ExteriaAnimateView(_card, collapse, 0, ExteriaPopupCurve(NO), ^(BOOL finished) {
         (void)finished;
         finish();
     });

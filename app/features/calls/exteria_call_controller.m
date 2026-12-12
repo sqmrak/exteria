@@ -3,6 +3,7 @@
 #import <AudioToolbox/AudioToolbox.h>
 
 #import "exteria_app_sounds.h"
+#import "exteria_animation.h"
 #import <QuartzCore/QuartzCore.h>
 
 #import "exteria_audio_session.h"
@@ -18,6 +19,7 @@
 #import "exteria_platform.h"
 #import "exteria_symbol.h"
 #import "exteria_theme.h"
+#import "exteria_apple_surface.h"
 
 #include "exteria_call_screen.h"
 
@@ -117,6 +119,7 @@ static CGImageRef CreateMeshImage(exteria_call_mood mood) {
     UIImageView *_remoteView;
     CAGradientLayer *_videoShade;
     UIView *_previewHost;
+    BOOL _flipping;
     ExteriaCallVideo *_video;
     UIButton *_camera;
     UIButton *_minimize;
@@ -251,7 +254,7 @@ static CGImageRef CreateMeshImage(exteria_call_mood mood) {
     _avatarView = [[[ExteriaAvatarView alloc] init] autorelease];
     _avatarView.circular = YES;
     [root addSubview:_avatarView];
-    _name = [CallEmojiLabel(28, YES) retain];
+    _name = [CallEmojiLabel(ExteriaThemeIsApple() ? 26 : 28, YES) retain];
     [root addSubview:_name];
     _status = [CallLabel(15, NO, 0.85) retain];
     [root addSubview:_status];
@@ -273,6 +276,10 @@ static CGImageRef CreateMeshImage(exteria_call_mood mood) {
     _card = [[UIView alloc] init];
     _card.backgroundColor = [UIColor colorWithWhite:0 alpha:0.38];
     _card.layer.cornerRadius = 14;
+    if (ExteriaThemeIsApple()) {
+        ExteriaAppleMediaSurface(_emojiPill, 18);
+        ExteriaAppleMediaSurface(_card, 20);
+    }
     _card.alpha = 0;
     _card.hidden = YES;
     UITapGestureRecognizer *cardTap = [[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(toggleCard)] autorelease];
@@ -310,6 +317,7 @@ static CGImageRef CreateMeshImage(exteria_call_mood mood) {
     _acceptCaption.text = NSLocalizedString(@"call.accept", nil);
     /* the call goes on under the chats: the screen folds away to a bar that brings it back */
     _minimize = [CallButton(ExteriaSymbolArrowDown, [UIColor colorWithWhite:1 alpha:0.2], 40, self, @selector(minimizeTapped)) retain];
+    if (ExteriaThemeIsApple()) ExteriaAppleMediaSurface(_minimize, 20);
     _minimize.accessibilityLabel = NSLocalizedString(@"call.minimize", nil);
     _camera = [CallButton(ExteriaSymbolVideoCamera, glass, BUTTON_SIZE, self, @selector(toggleCamera)) retain];
     _camera.accessibilityLabel = NSLocalizedString(@"call.video", nil);
@@ -729,7 +737,24 @@ static CGImageRef CreateMeshImage(exteria_call_mood mood) {
 }
 
 - (void)flipCamera {
-    if (![_video switchCamera]) NSLog(@"exteria: this device has one camera only");
+    if (_flipping || !_video || _previewHost.hidden) return;
+    if (!ExteriaThemeIsApple()) {
+        if (![_video switchCamera]) NSLog(@"exteria: this device has one camera only");
+        return;
+    }
+    _flipping = YES;
+    ExteriaCallVideo *video = _video;
+    ExteriaAnimateCameraFlip(video.previewLayer, nil, ^(void (^resume)(BOOL)) {
+        if (_video != video || !_previewHost.window || _previewHost.hidden) {
+            resume(NO);
+            return;
+        }
+        BOOL switched = [video switchCamera];
+        if (!switched) NSLog(@"exteria: the call camera did not switch");
+        resume(switched);
+    }, ^{
+        _flipping = NO;
+    });
 }
 
 - (void)toggleSpeaker {

@@ -12,6 +12,7 @@
 #import "exteria_search_controller.h"
 #import "exteria_settings_kit.h"
 #import "exteria_theme.h"
+#import "exteria_apple_surface.h"
 #import "exteria_wallpaper.h"
 
 #define MASTER_MIN 320.0
@@ -26,6 +27,7 @@
 @interface ExteriaDetailPlaceholder : UIViewController {
     UIImageView *_wallpaper;
     UILabel *_hint;
+    UIView *_hintSurface;
 }
 @end
 
@@ -54,8 +56,12 @@
     _hint.textAlignment = ExteriaTextAlignmentCenter;
     _hint.backgroundColor = [UIColor colorWithWhite:0 alpha:0.35];
     _hint.layer.cornerRadius = HINT_HEIGHT / 2;
+    if (ExteriaThemeIsApple()) {
+        _hintSurface = ExteriaAppleSurfaceBehindLabel(_hint, HINT_HEIGHT / 2, YES);
+        _hint.font = ExteriaFontSemibold(13);
+    }
     _hint.layer.masksToBounds = YES;
-    [root addSubview:_hint];
+    [root addSubview:_hintSurface ?: _hint];
 }
 
 - (BOOL)shouldAutorotateToInterfaceOrientation:(UIInterfaceOrientation)orientation {
@@ -67,7 +73,7 @@
     CGSize size = self.view.bounds.size;
     CGSize fit = [_hint sizeThatFits:CGSizeMake(size.width - 2 * HINT_PAD_X, HINT_HEIGHT)];
     CGFloat width = MIN(size.width - 2 * HINT_PAD_X, ceil(fit.width) + 2 * HINT_PAD_X);
-    _hint.frame = CGRectMake(floor((size.width - width) / 2), floor((size.height - HINT_HEIGHT) / 2), width, HINT_HEIGHT);
+    (_hintSurface ?: _hint).frame = CGRectMake(floor((size.width - width) / 2), floor((size.height - HINT_HEIGHT) / 2), width, HINT_HEIGHT);
 }
 
 @end

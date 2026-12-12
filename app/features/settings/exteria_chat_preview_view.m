@@ -54,7 +54,7 @@ static const ExteriaPreviewLine ExteriaPreviewQuickReaction[PREVIEW_ITEMS] = {
 
 static CGFloat ExteriaPreviewTail(void) {
     if (ExteriaThemeIsClassic()) return EXTERIA_CLASSIC_BUBBLE_TAIL;
-    return ExteriaChatBubbleStyleStored() == ExteriaChatBubbleTelegram && !ExteriaChatFlagGet(ExteriaChatFlagRemoveTail)
+    return (ExteriaThemeIsApple() || ExteriaChatBubbleStyleStored() == ExteriaChatBubbleTelegram) && !ExteriaChatFlagGet(ExteriaChatFlagRemoveTail)
         ? EXTERIA_TELEGRAM_BUBBLE_TAIL : 0;
 }
 
@@ -280,7 +280,7 @@ static CGFloat ExteriaPreviewTail(void) {
             [self applyQuoteForBubble:bubble bubbleColor:out ? ExteriaColorBubbleOut() : ExteriaColorBubbleIn()];
             continue;
         }
-        bubble->shape.hidden = !ExteriaThemeIsClassic() && ExteriaChatBubbleStyleStored() == ExteriaChatBubbleMaterial;
+        bubble->shape.hidden = !ExteriaThemeIsClassic() && !ExteriaThemeIsApple() && ExteriaChatBubbleStyleStored() == ExteriaChatBubbleMaterial;
         if (!bubble->shape.hidden) {
             [bubble->shape setNeedsDisplay];
             bubble->box.backgroundColor = [UIColor clearColor];

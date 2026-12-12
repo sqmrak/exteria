@@ -1,5 +1,6 @@
 #import "exteria_developers.h"
 
+#import "exteria_apple_surface.h"
 #import <QuartzCore/QuartzCore.h>
 
 #import "exteria_animation.h"
@@ -165,8 +166,7 @@ void ExteriaShowMarkNoticeForUser(NSString *name, NSUInteger mark, long long use
     CGFloat textX = 16 + PLATE_SIDE + 12;
     CGFloat textWidth = MAX(1, width - textX - 16);
     UIView *plate = [[UIView alloc] initWithFrame:CGRectMake(0, 0, width, 84)];
-    plate.backgroundColor = ExteriaColorCard();
-    plate.layer.cornerRadius = 20;
+    ExteriaPopupSurface(plate, 20, ExteriaColorCard());
     plate.layer.shadowColor = [UIColor blackColor].CGColor;
     plate.layer.shadowOpacity = 0.28f;
     plate.layer.shadowRadius = 14;

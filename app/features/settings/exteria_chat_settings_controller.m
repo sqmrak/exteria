@@ -22,6 +22,7 @@
 #import "exteria_tab_editor.h"
 #import "exteria_wallpaper_controller.h"
 #import "exteria_theme.h"
+#import "exteria_apple_surface.h"
 #import "exteria_imported_theme.h"
 #import "exteria_imported_theme_preview_controller.h"
 #import "exteria_file_picker.h"
@@ -121,7 +122,8 @@ static void ExteriaIconBusyHide(ExteriaThemeBusyView *busy) {
     [_more release];
     _more = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
     _more.frame = CGRectMake(0, 0, 44, 44);
-    [_more setImage:ExteriaSymbolImage(ExteriaSymbolEllipsisVertical, 24, ExteriaColorTitle()) forState:UIControlStateNormal];
+    if (ExteriaThemeIsApple()) ExteriaAppleSurface(_more, 22);
+    [_more setImage:ExteriaSymbolImage(ExteriaThemeIsApple() ? ExteriaSymbolEllipsis : ExteriaSymbolEllipsisVertical, 24, ExteriaColorTitle()) forState:UIControlStateNormal];
     _more.accessibilityLabel = NSLocalizedString(@"settings.more", nil);
     [_more addTarget:self action:@selector(showMenu) forControlEvents:UIControlEventTouchUpInside];
     [self refreshMenu];
@@ -248,7 +250,7 @@ static NSString *ExteriaNightStateText(void) {
         wallpapers.session = me->_session;
         [me.navigationController pushViewController:wallpapers animated:YES];
     }]];
-    [looks addObject:[ExteriaSettingsRow rowWithSymbol:ExteriaSymbolApps tone:ExteriaSettingsTonePurple title:NSLocalizedString(@"tabedit.title", nil) subtitle:nil value:nil tap:^{
+    if (!ExteriaThemeIsApple()) [looks addObject:[ExteriaSettingsRow rowWithSymbol:ExteriaSymbolApps tone:ExteriaSettingsTonePurple title:NSLocalizedString(@"tabedit.title", nil) subtitle:nil value:nil tap:^{
         ExteriaChatSettingsController *me = weak.target;
         if (me) [me.navigationController pushViewController:[[[ExteriaTabEditor alloc] init] autorelease] animated:YES];
     }]];
@@ -264,19 +266,26 @@ static NSString *ExteriaNightStateText(void) {
     {
         ExteriaThemeListView *themes = [[[ExteriaThemeListView alloc] init] autorelease];
         ExteriaWeakReference *shownThemes = [ExteriaWeakReference referenceTo:themes];
-        themes.chooseHandler = ^(BOOL toClassic, BOOL toDark, BOOL toOLED) {
-            [(ExteriaChatSettingsController *)weak.target applyThemeClassic:toClassic dark:toDark oled:toOLED from:((ExteriaThemeListView *)shownThemes.target).tapPoint];
+        themes.chooseHandler = ^(BOOL toClassic, BOOL toDark, BOOL toOLED, BOOL toApple) {
+            [(ExteriaChatSettingsController *)weak.target applyThemeClassic:toClassic dark:toDark oled:toOLED apple:toApple from:((ExteriaThemeListView *)shownThemes.target).tapPoint];
         };
         [themeRows addObject:[ExteriaSettingsRow viewRowWithView:themes height:^CGFloat(CGFloat width) { (void)width; return [ExteriaThemeListView height]; }]];
     }
-    [themeRows addObject:[ExteriaSettingsRow rowWithSymbol:ExteriaSymbolGallery tone:ExteriaSettingsToneBlue title:NSLocalizedString(@"theme.import.title", nil) subtitle:nil value:nil tap:^{
+    [themeRows addObject:[ExteriaSettingsRow rowWithSymbol:ExteriaSymbolBackground tone:ExteriaSettingsTonePurple title:NSLocalizedString(@"theme.import.title", nil) subtitle:nil value:nil tap:^{
         [(ExteriaChatSettingsController *)weak.target chooseThemeFile];
     }]];
-    NSString *themeFooter = ExteriaImportedThemeSelected(ExteriaThemeIsDark()) && !ExteriaThemeIsClassic() ? NSLocalizedString(@"theme.import.active", nil) : nil;
+    if (ExteriaThemeIsApple()) {
+        [themeRows addObject:[ExteriaSettingsRow switchRowWithTitle:NSLocalizedString(@"theme.apple.opaque", nil) subtitle:nil
+                                                               on:ExteriaThemeAppleOpaque() toggle:^(BOOL on) {
+            ExteriaThemeSetAppleOpaque(on);
+            [[NSNotificationCenter defaultCenter] postNotificationName:ExteriaThemeDidChangeNotification object:nil];
+        }]];
+    }
+    NSString *themeFooter = ExteriaImportedThemeSelected(ExteriaThemeIsDark()) && !ExteriaThemeIsClassic() && !ExteriaThemeIsApple() ? NSLocalizedString(@"theme.import.active", nil) : nil;
     [sections addObject:[ExteriaSettingsSection sectionWithHeader:NSLocalizedString(@"chatset.colortheme.header", nil) footer:themeFooter rows:themeRows]];
     [sections addObject:[self fontSection]];
 
-    if (!classic) {
+    if (!classic && !ExteriaThemeIsApple()) {
         ExteriaChatBubbleStyle style = ExteriaChatBubbleStyleStored();
         ExteriaSettingsRow *material = [ExteriaSettingsRow checkRowWithTitle:NSLocalizedString(@"chatset.bubbles.material", nil)
                                                                     subtitle:nil checked:style == ExteriaChatBubbleMaterial tap:^{
@@ -290,7 +299,7 @@ static NSString *ExteriaNightStateText(void) {
                                                                  rows:[NSArray arrayWithObjects:material, telegram, nil]]];
     }
 
-    {
+    if (!ExteriaThemeIsApple()) {
         ExteriaSettingsRow *radius = [ExteriaSettingsRow sliderRowWithTitle:NSLocalizedString(@"chatset.corners.row", nil) format:@"%.0f" value:(float)ExteriaChatBubbleRadius()
                                                                     minimum:EXTERIA_CHAT_BUBBLE_RADIUS_MIN maximum:EXTERIA_CHAT_BUBBLE_RADIUS_MAX change:^(float value) {
             [(ExteriaChatSettingsController *)weak.target radiusMoved:value];
@@ -367,7 +376,7 @@ static NSString *ExteriaNightStateText(void) {
                                                          subtitle:ExteriaNightStateText() value:nil tap:^{
         [[(ExteriaChatSettingsController *)weak.target navigationController] pushViewController:[[[ExteriaNightModeController alloc] init] autorelease] animated:YES];
     }];
-    ExteriaSettingsRow *animations = [ExteriaSettingsRow rowWithSymbol:ExteriaSymbolSettingsPower tone:ExteriaSettingsToneOrangeDeep title:NSLocalizedString(@"chatset.animations", nil)
+    ExteriaSettingsRow *animations = [ExteriaSettingsRow rowWithSymbol:ExteriaSymbolPlay tone:ExteriaSettingsToneCyan title:NSLocalizedString(@"chatset.animations", nil)
                                                               subtitle:NSLocalizedString(@"chatset.animations.info", nil) value:nil tap:^{
         [[(ExteriaChatSettingsController *)weak.target navigationController] pushViewController:[[[ExteriaLiteModeSettingsController alloc] init] autorelease] animated:YES];
     }];
@@ -586,9 +595,10 @@ static NSString *ExteriaNightStateText(void) {
 
 
 /* the colors spread from the point that was touched */
-- (void)applyThemeClassic:(BOOL)classic dark:(BOOL)dark oled:(BOOL)oled from:(CGPoint)origin {
-    ExteriaImportedThemeUseBuiltin(dark);
+- (void)applyThemeClassic:(BOOL)classic dark:(BOOL)dark oled:(BOOL)oled apple:(BOOL)apple from:(CGPoint)origin {
+    if (!apple) ExteriaImportedThemeUseBuiltin(dark);
     ExteriaThemeStoreClassic(classic);
+    ExteriaThemeStoreApple(apple);
     ExteriaThemeStoreDark(dark);
     ExteriaThemeStoreOLED(oled);
     [[NSNotificationCenter defaultCenter] postNotificationName:ExteriaThemeDidChangeNotification object:nil

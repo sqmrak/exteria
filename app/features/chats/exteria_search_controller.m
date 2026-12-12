@@ -4,6 +4,7 @@
 #import "exteria_string_drawing.h"
 #import "exteria_lite_mode.h"
 #import "exteria_animation.h"
+#import "exteria_apple_surface.h"
 
 #import <QuartzCore/QuartzCore.h>
 
@@ -26,7 +27,7 @@
 #define BAR_HEIGHT 44.0
 #define FIELD_HEIGHT 38.0
 #define CHIPS_HEIGHT 44.0
-#define ROW_HEIGHT 64.0
+#define ROW_HEIGHT (ExteriaThemeIsApple() ? 56.0 : 64.0)
 #define PEERS_HEIGHT 104.0
 #define SECTION_HEIGHT 34.0
 #define SERVER_DELAY 0.4
@@ -92,7 +93,7 @@ static exteria_search_kind ExteriaServerKindOfTab(NSInteger tab) {
     _avatar = [[ExteriaAvatarView alloc] init];
     [self.contentView addSubview:_avatar];
     _title = [[ExteriaEmojiLabel alloc] init];
-    _title.font = ExteriaFontSemibold(16);
+    _title.font = ExteriaFontSemibold(ExteriaThemeIsApple() ? 17 : 16);
     _title.textColor = ExteriaColorTitle();
     [self.contentView addSubview:_title];
     _subtitle = [[ExteriaEmojiLabel alloc] init];
@@ -157,12 +158,15 @@ static NSArray *ExteriaSearchMarks(NSString *text, NSString *words) {
     [super layoutSubviews];
     CGFloat width = self.contentView.bounds.size.width;
     CGFloat hairline = 1.0 / ExteriaScreenScale();
-    _avatar.frame = CGRectMake(14, (ROW_HEIGHT - 48) / 2, 48, 48);
-    CGFloat textX = 76;
+    BOOL apple = ExteriaThemeIsApple();
+    CGFloat side = apple ? 40 : 48;
+    CGFloat top = (ROW_HEIGHT - 42) / 2;
+    _avatar.frame = CGRectMake(apple ? 12 : 14, (ROW_HEIGHT - side) / 2, side, side);
+    CGFloat textX = apple ? 62 : 76;
     CGFloat dateWidth = _date.text.length ? 64 : 0;
-    _date.frame = CGRectMake(width - 14 - dateWidth, 13, dateWidth, 18);
-    _title.frame = CGRectMake(textX, 11, MAX(0, width - textX - 14 - (dateWidth ? dateWidth + 6 : 0)), 21);
-    _subtitle.frame = CGRectMake(textX, 34, MAX(0, width - textX - 14), 19);
+    _date.frame = CGRectMake(width - 14 - dateWidth, top + 2, dateWidth, 18);
+    _title.frame = CGRectMake(textX, top, MAX(0, width - textX - 14 - (dateWidth ? dateWidth + 6 : 0)), 21);
+    _subtitle.frame = CGRectMake(textX, top + 23, MAX(0, width - textX - 14), 19);
     _line.frame = CGRectMake(textX, ROW_HEIGHT - hairline, width - textX, hairline);
 }
 
@@ -335,8 +339,11 @@ static NSArray *ExteriaSearchMarks(NSString *text, NSString *words) {
     self.view = root;
 
     _field = [[UITextField alloc] init];
-    _field.backgroundColor = ExteriaColorField();
-    _field.layer.cornerRadius = FIELD_HEIGHT / 2;
+    if (ExteriaThemeIsApple()) ExteriaAppleSurface(_field, 10);
+    else {
+        _field.backgroundColor = ExteriaColorField();
+        _field.layer.cornerRadius = FIELD_HEIGHT / 2;
+    }
     _field.delegate = self;
     _field.placeholder = NSLocalizedString(@"chats.search", nil);
     _field.font = ExteriaFontRegular(16);
@@ -446,7 +453,8 @@ static NSArray *ExteriaSearchMarks(NSString *text, NSString *words) {
     CGRect column = ExteriaContentColumn(size, insets, EXTERIA_COLUMN_LIST);
     CGFloat left = column.origin.x, width = column.size.width, edge = CGRectGetMaxX(column);
     CGFloat top = insets.top + 6;
-    _field.frame = CGRectMake(left + 14, top, width - 28 - 76, FIELD_HEIGHT);
+    CGFloat margin = ExteriaThemeIsApple() ? 10 : 14;
+    _field.frame = CGRectMake(left + margin, top, MAX(0, width - margin - 90), FIELD_HEIGHT);
     /* the cancel stands on the line of the field; the button keeps 14 points of padding at its right end, the margin the field has on the left */
     _cancel.frame = CGRectMake(CGRectGetMaxX(_field.frame), top, edge - CGRectGetMaxX(_field.frame), FIELD_HEIGHT);
     CGFloat tabsY = insets.top + BAR_HEIGHT + 4;

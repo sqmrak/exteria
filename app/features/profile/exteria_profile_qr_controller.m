@@ -111,6 +111,7 @@ static UIView *ExteriaQrPatternView(CGRect frame) {
     NSUInteger _theme;
     BOOL _night;
     BOOL _classic;
+    BOOL _apple;
     BOOL _statusWasHidden;
     CGFloat _tile;
 }
@@ -131,7 +132,8 @@ static UIView *ExteriaQrPatternView(CGRect frame) {
     _photoRef = [photo retain];
     _night = ExteriaThemeIsDark();
     _classic = ExteriaThemeIsClassic();
-    _tile = _classic ? TILE_CLASSIC : TILE_MODERN;
+    _apple = ExteriaThemeIsApple();
+    _tile = _classic ? TILE_CLASSIC : (_apple ? 52 : TILE_MODERN);
     /* with no choice stored the screen opens on the wallpaper of the style the app wears */
     NSNumber *saved = [[NSUserDefaults standardUserDefaults] objectForKey:THEME_KEY];
     _theme = saved && saved.integerValue >= 0 && (NSUInteger)saved.integerValue < THEME_COUNT ? (NSUInteger)saved.integerValue : (_classic ? 1 : 0);
@@ -255,6 +257,12 @@ static UILabel *ExteriaCodeLabel(UIColor *color, UIFont *font, NSInteger alignme
         _modeSwitch.frame = CGRectMake(0, 0, 160, SWITCH_HEIGHT);
         [_modeSwitch addTarget:self action:@selector(modeChanged:) forControlEvents:UIControlEventValueChanged];
         self.navigationItem.titleView = _modeSwitch;
+    } else if (_apple) {
+        _sheet.layer.cornerRadius = 22;
+        _sheet.clipsToBounds = YES;
+        _tiles.showsVerticalScrollIndicator = NO;
+        _link.font = ExteriaFontSemibold(17);
+        _link.adjustsFontSizeToFitWidth = YES;
     } else {
         _sheetMask = [[CAShapeLayer layer] retain];
         _sheet.layer.mask = _sheetMask;
@@ -272,7 +280,7 @@ static UILabel *ExteriaCodeLabel(UIColor *color, UIFont *font, NSInteger alignme
     _card.hidden = _photo.hidden = _url == nil;
     _sheet.hidden = _url == nil;
     [self applyTheme];
-    [self drawCode];
+    if (_url) [self drawCode];
 }
 
 /* the first tile shows the chat wallpaper, the second the patterned background */
@@ -365,6 +373,13 @@ static NSArray *ExteriaQrPatternColors(BOOL night) {
         _modeSwitch.selectedSegmentIndex = _night ? 1 : 0;
     } else {
         _sheet.backgroundColor = ExteriaQrSheetColor(_night);
+        if (_apple && _url) {
+            _sheet.backgroundColor = [_sheet.backgroundColor colorWithAlphaComponent:0.82];
+            __block ExteriaProfileQrController *owner = self;
+            [self setActionSymbol:_night ? ExteriaSymbolSun : ExteriaSymbolMoon
+                            label:NSLocalizedString(_night ? @"profile.qr.day" : @"profile.qr.night", nil)
+                          handler:^{ [owner toggleNight]; }];
+        }
         _sheetTitle.textColor = ExteriaQrTextColor(_night);
         [_mode setImage:ExteriaSymbolImage(_night ? ExteriaSymbolSun : ExteriaSymbolMoon, 24, ExteriaColorAccent()) forState:UIControlStateNormal];
     }
@@ -418,6 +433,30 @@ static NSArray *ExteriaQrPatternColors(BOOL night) {
     [_code setModules:[NSData dataWithBytes:modules length:(NSUInteger)(side * side)] side:side animated:YES];
 }
 
+- (CGRect)layoutAppleTray:(CGRect)body {
+    BOOL vertical = body.size.width > body.size.height && body.size.height < 400;
+    CGFloat cross = _tile + 20;
+    CGFloat span = MIN(440, (vertical ? body.size.height : body.size.width) - 20);
+    if (vertical) {
+        _sheet.frame = CGRectMake(CGRectGetMaxX(body) - cross - 10, CGRectGetMidY(body) - span / 2, cross, span);
+        body.size.width -= cross + 20;
+    } else {
+        _sheet.frame = CGRectMake(CGRectGetMidX(body) - span / 2, CGRectGetMaxY(body) - cross - 10, span, cross);
+        body.size.height -= cross + 10;
+    }
+    _tiles.frame = _sheet.bounds;
+    CGFloat length = 20 + (_tile + TILE_GAP) * _tileViews.count - TILE_GAP;
+    _tiles.contentSize = vertical ? CGSizeMake(cross, length) : CGSizeMake(length, cross);
+    CGFloat pos = MAX(10, floor((span - length) / 2) + 10);
+    for (UIView *tile in _tileViews) {
+        tile.frame = CGRectMake(vertical ? 10 : pos, vertical ? pos : 10, _tile, _tile);
+        pos += _tile + TILE_GAP;
+    }
+    UIView *selected = [_tileViews objectAtIndex:_theme];
+    [_tiles scrollRectToVisible:CGRectInset(selected.frame, -8, -8) animated:NO];
+    return body;
+}
+
 - (void)layoutBody:(CGRect)body {
     UIEdgeInsets insets = ExteriaLayoutInsets(self);
     CGFloat width = body.size.width, height = body.size.height;
@@ -439,41 +478,50 @@ static NSArray *ExteriaQrPatternColors(BOOL night) {
         return;
     }
 
-    /* the sheet: a row of tiles; the modern one has a title and the day or night switch over them, the classic one has the switch in
-       the navigation bar */
-    CGFloat tilesTop = _classic ? 6 : 40;
-    CGFloat sheetHeight = tilesTop + _tile + (_classic ? 6 : 10) + MAX(insets.bottom, 4);
-    CGFloat sheetTop = CGRectGetMaxY(body) - sheetHeight;
-    _sheet.frame = CGRectMake(body.origin.x, sheetTop, width, sheetHeight);
-    if (_classic) {
-        _sheetBar.frame = _sheet.bounds;
+    CGFloat sheetHeight = 0;
+    if (_apple) {
+        body = [self layoutAppleTray:body];
+        _scroll.frame = body;
+        width = body.size.width;
+        height = body.size.height;
     } else {
-        [CATransaction begin];
-        [CATransaction setDisableActions:YES];
-        _sheetMask.frame = _sheet.bounds;
-        _sheetMask.path = [UIBezierPath bezierPathWithRoundedRect:_sheet.bounds byRoundingCorners:UIRectCornerTopLeft | UIRectCornerTopRight
-                                                      cornerRadii:CGSizeMake(SHEET_RADIUS, SHEET_RADIUS)].CGPath;
-        [CATransaction commit];
-        _sheetTitle.frame = CGRectMake(SHEET_MARGIN + 2, 6, width - 2 * SHEET_MARGIN - 56, 30);
-        _mode.frame = CGRectMake(width - SHEET_MARGIN - 48, 3, 48, 36);
+        /* the sheet: a row of tiles; the modern one has a title and the day or night switch over them, the classic one has the switch in
+           the navigation bar */
+        CGFloat tilesTop = _classic ? 6 : 40;
+        sheetHeight = tilesTop + _tile + (_classic ? 6 : 10) + MAX(insets.bottom, 4);
+        CGFloat sheetTop = CGRectGetMaxY(body) - sheetHeight;
+        _sheet.frame = CGRectMake(body.origin.x, sheetTop, width, sheetHeight);
+        if (_classic) {
+            _sheetBar.frame = _sheet.bounds;
+        } else {
+            [CATransaction begin];
+            [CATransaction setDisableActions:YES];
+            _sheetMask.frame = _sheet.bounds;
+            _sheetMask.path = [UIBezierPath bezierPathWithRoundedRect:_sheet.bounds byRoundingCorners:UIRectCornerTopLeft | UIRectCornerTopRight
+                                                          cornerRadii:CGSizeMake(SHEET_RADIUS, SHEET_RADIUS)].CGPath;
+            [CATransaction commit];
+            _sheetTitle.frame = CGRectMake(SHEET_MARGIN + 2, 6, width - 2 * SHEET_MARGIN - 56, 30);
+            _mode.frame = CGRectMake(width - SHEET_MARGIN - 48, 3, 48, 36);
+        }
+        _tiles.frame = CGRectMake(0, tilesTop, width, _tile);
+        for (NSUInteger i = 0; i < _tileViews.count; ++i) {
+            UIView *tile = [_tileViews objectAtIndex:i];
+            tile.frame = CGRectMake(SHEET_MARGIN + (_tile + TILE_GAP) * (CGFloat)i, 0, _tile, _tile);
+        }
+        _tiles.contentSize = CGSizeMake(2 * SHEET_MARGIN + (_tile + TILE_GAP) * (CGFloat)_tileViews.count - TILE_GAP, _tile);
     }
-    _tiles.frame = CGRectMake(0, tilesTop, width, _tile);
-    for (NSUInteger i = 0; i < _tileViews.count; ++i) {
-        UIView *tile = [_tileViews objectAtIndex:i];
-        tile.frame = CGRectMake(SHEET_MARGIN + (_tile + TILE_GAP) * (CGFloat)i, 0, _tile, _tile);
-    }
-    _tiles.contentSize = CGSizeMake(2 * SHEET_MARGIN + (_tile + TILE_GAP) * (CGFloat)_tileViews.count - TILE_GAP, _tile);
 
     /* the whole card with the photo over its top edge has to show above the sheet, so the code takes the side the
        room allows */
-    CGFloat cut = AVATAR / 2 + PHOTO_GAP;
+    CGFloat avatar = _apple ? (height < 300 ? 48 : 68) : AVATAR;
+    CGFloat cut = avatar / 2 + PHOTO_GAP;
     CGFloat around = cut + 6 + 4 + LABEL_HEIGHT + 12;
     CGFloat room = height - sheetHeight;
-    CGFloat code = MIN(MIN(CARD_SIDE_MAX, width - 64) - 2 * CODE_INSET, room - AVATAR / 2 - 6 - 10 - around);
+    CGFloat code = MIN(MIN(CARD_SIDE_MAX, width - 64) - 2 * CODE_INSET, room - avatar / 2 - 6 - 10 - around);
     code = floor(MAX(code, CODE_MIN));
     CGFloat cardWidth = code + 2 * CODE_INSET;
     CGFloat cardHeight = around + code;
-    CGFloat top = AVATAR / 2 + MAX(6, (room - AVATAR / 2 - cardHeight) / 2);
+    CGFloat top = avatar / 2 + MAX(6, (room - avatar / 2 - cardHeight) / 2);
     _card.frame = CGRectMake((width - cardWidth) / 2, top, cardWidth, cardHeight);
     UIBezierPath *shape = [UIBezierPath bezierPathWithRoundedRect:_card.bounds cornerRadius:_classic ? CLASSIC_CARD_RADIUS : CARD_RADIUS];
     [shape appendPath:[UIBezierPath bezierPathWithOvalInRect:CGRectMake(cardWidth / 2 - cut, -cut, 2 * cut, 2 * cut)]];
@@ -485,7 +533,7 @@ static NSArray *ExteriaQrPatternColors(BOOL night) {
     [CATransaction commit];
     _code.frame = CGRectMake(CODE_INSET, cut + 6, code, code);
     _link.frame = CGRectMake(CODE_INSET, cut + 6 + code + 4, code, LABEL_HEIGHT);
-    _photo.frame = CGRectMake((width - AVATAR) / 2, top - AVATAR / 2, AVATAR, AVATAR);
+    _photo.frame = CGRectMake((width - avatar) / 2, top - avatar / 2, avatar, avatar);
     _scroll.contentSize = CGSizeMake(width, MAX(height, top + cardHeight + 10 + sheetHeight));
 }
 
@@ -493,7 +541,12 @@ static NSArray *ExteriaQrPatternColors(BOOL night) {
 - (CGRect)bodyFrame {
     if (_classic) return [super bodyFrame];
     CGSize size = self.view.bounds.size;
-    CGFloat top = ExteriaLayoutInsets(self).top;
+    UIEdgeInsets insets = ExteriaLayoutInsets(self);
+    if (_apple) {
+        insets.top += 52;
+        return UIEdgeInsetsInsetRect(self.view.bounds, insets);
+    }
+    CGFloat top = insets.top;
     return CGRectMake(0, top, size.width, size.height - top);
 }
 
@@ -501,16 +554,16 @@ static NSArray *ExteriaQrPatternColors(BOOL night) {
    the modern screen hides the bar like the story viewer does */
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
-    if (_classic) return;
+    if (_classic || _apple) return;
     ExteriaStatusBarHide(self, UIStatusBarAnimationFade);
 }
 
 - (void)viewWillDisappear:(BOOL)animated {
     [super viewWillDisappear:animated];
-    if (_classic) return;
+    if (_classic || _apple) return;
     ExteriaStatusBarShow(self, UIStatusBarAnimationFade);
 }
 
-- (BOOL)prefersStatusBarHidden { return !_classic; }
+- (BOOL)prefersStatusBarHidden { return !_classic && !_apple; }
 
 @end

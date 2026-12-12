@@ -27,6 +27,7 @@
 #import "exteria_video_stage.h"
 #import "exteria_symbol.h"
 #import "exteria_theme.h"
+#import "exteria_apple_surface.h"
 #import "exteria_time.h"
 #import "exteria_weak_reference.h"
 
@@ -466,6 +467,14 @@ static UIColor *ExteriaStoryClassicPattern(BOOL fill) {
     }
     [_share setImage:ExteriaSymbolImage(ExteriaSymbolForward, _classic ? 18 : STORY_SHARE_SIDE, [UIColor whiteColor]) forState:UIControlStateNormal];
     [_bottom addSubview:_share];
+    if (ExteriaThemeIsApple()) {
+        ExteriaAppleMediaSurface(_menu, 20);
+        ExteriaAppleMediaSurface(_sound, 20);
+        ExteriaAppleMediaSurface(_share, 20);
+        ExteriaAppleMediaSurface(_heart, 20);
+        ExteriaAppleMediaSurface(_replyPill, 20);
+        ExteriaAppleMediaSurface(_locked, 20);
+    }
     _views = [ExteriaStoryLabel(14, NO) retain];
     /* the count of views opens the list of the people who looked */
     _views.userInteractionEnabled = YES;
@@ -570,6 +579,10 @@ static UIColor *ExteriaStoryClassicPattern(BOOL fill) {
         _avatar.frame = CGRectMake(12, 16, 36, 36);
         _menu.frame = CGRectMake(width - 8 - SIDE_BUTTON, 10, SIDE_BUTTON, SIDE_BUTTON);
         _sound.frame = CGRectMake(width - 8 - 2 * SIDE_BUTTON, 10, SIDE_BUTTON, SIDE_BUTTON);
+        if (ExteriaThemeIsApple()) {
+            _menu.frame = CGRectMake(width - 50, 12, 40, 40);
+            _sound.frame = CGRectMake(width - 96, 12, 40, 40);
+        }
         CGFloat headerRight = _sound.hidden ? 56 : 100;
         _name.frame = CGRectMake(58, 14, width - 58 - headerRight, 20);
         _time.frame = CGRectMake(58, 33, width - 58 - headerRight, 16);
@@ -595,6 +608,13 @@ static UIColor *ExteriaStoryClassicPattern(BOOL fill) {
         _heart.frame = CGRectMake(heartX, 7, 44, CLASSIC_BUTTON_HEIGHT);
         _share.frame = CGRectMake(shareX, 7, 44, CLASSIC_BUTTON_HEIGHT);
         _views.frame = CGRectMake(16, 11, shareX - 16 - 8, 22);
+    } else if (ExteriaThemeIsApple()) {
+        CGFloat shareX = width - (own ? 50 : 96);
+        _replyPill.frame = CGRectMake(10, 7, MAX(0, shareX - 16), 40);
+        _locked.frame = _replyPill.frame;
+        _share.frame = CGRectMake(shareX, 7, 40, 40);
+        _heart.frame = CGRectMake(width - 50, 7, 40, 40);
+        _views.frame = CGRectMake(16, 16, MAX(0, shareX - 24), 22);
     } else {
         CGFloat heartX = width - 8 - SIDE_BUTTON;
         CGFloat shareX = own ? heartX : heartX - SIDE_BUTTON;

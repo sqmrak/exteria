@@ -16,6 +16,7 @@ static NSUInteger ExteriaRevision = 1;
 
 NSUInteger ExteriaThemeRevision(void) { return ExteriaRevision; }
 static BOOL ExteriaClassic = NO;
+static BOOL ExteriaApple = NO;
 /* how many times the saturation of the palette is multiplied; a color of your own sets it */
 static CGFloat ExteriaTintScale = 1;
 /* a color of your own is stored: palettes with a seed of their own follow it even when it lands on the hue of the app */
@@ -177,6 +178,30 @@ void ExteriaThemeStoreClassic(BOOL classic) {
 }
 
 BOOL ExteriaThemeIsClassic(void) { return ExteriaClassic; }
+BOOL ExteriaThemeIsApple(void) { return ExteriaApple; }
+
+static NSString *const ExteriaAppleOpaqueKey = @"exteria.theme.apple.opaque";
+
+BOOL ExteriaThemeAppleOpaque(void) {
+    return [[NSUserDefaults standardUserDefaults] boolForKey:ExteriaAppleOpaqueKey];
+}
+
+void ExteriaThemeSetAppleOpaque(BOOL opaque) {
+    NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+    [defaults setBool:opaque forKey:ExteriaAppleOpaqueKey];
+    if (![defaults synchronize]) NSLog(@"exteria: apple surface choice was not saved");
+}
+
+static NSString *const ExteriaAppleThemeKey = @"exteria.theme.apple";
+
+BOOL ExteriaThemeStoredApple(void) {
+    return [[NSUserDefaults standardUserDefaults] boolForKey:ExteriaAppleThemeKey];
+}
+
+void ExteriaThemeStoreApple(BOOL apple) {
+    [[NSUserDefaults standardUserDefaults] setBool:apple forKey:ExteriaAppleThemeKey];
+    if (![[NSUserDefaults standardUserDefaults] synchronize]) NSLog(@"exteria: theme style was not saved");
+}
 
 BOOL ExteriaThemeStoredDark(void) {
     return [[NSUserDefaults standardUserDefaults] boolForKey:ExteriaDarkThemeKey];
@@ -190,7 +215,7 @@ void ExteriaThemeStoreDark(BOOL dark) {
 BOOL ExteriaThemeIsDark(void) { return ExteriaDark; }
 
 BOOL ExteriaThemeIsOLED(void) {
-    return ExteriaOLED && ExteriaDark && !ExteriaClassic && !ExteriaImportedThemeSelected(YES);
+    return ExteriaOLED && ExteriaDark && !ExteriaClassic && !ExteriaApple && !ExteriaImportedThemeSelected(YES);
 }
 
 void ExteriaThemeStoreOLED(BOOL enabled) {
@@ -241,6 +266,7 @@ void ExteriaThemeApply(BOOL dark) {
     ExteriaTintBrightness = 1;
     /* the login keeps its light waves, the signed in root restores the stored style */
     ExteriaClassic = NO;
+    ExteriaApple = NO;
     UIApplication *application = [UIApplication sharedApplication];
     if ([application respondsToSelector:@selector(setStatusBarStyle:animated:)]) {
         [application setStatusBarStyle:ExteriaStatusBarStyle(dark) animated:NO];
@@ -250,18 +276,19 @@ void ExteriaThemeApply(BOOL dark) {
 void ExteriaThemeApplyStored(void) {
     ++ExteriaRevision;
     ExteriaThemeApply(ExteriaThemeStoredDark());
-    ExteriaImportedThemeReload(ExteriaThemeStoredDark());
     ExteriaClassic = ExteriaThemeStoredClassic();
+    ExteriaApple = !ExteriaClassic && ExteriaThemeStoredApple();
+    ExteriaImportedThemeReload(ExteriaThemeStoredDark());
     ExteriaOLED = [[NSUserDefaults standardUserDefaults] boolForKey:@"exteria.theme.oled"];
     ExteriaTintScale = 1;
     float customHue = 0, customSaturation = 0, customBrightness = 1;
-    ExteriaCustomTint = ExteriaThemeStoredCustomTint(&customHue, &customSaturation, &customBrightness);
+    ExteriaCustomTint = !ExteriaApple && ExteriaThemeStoredCustomTint(&customHue, &customSaturation, &customBrightness);
     if (ExteriaCustomTint) {
         ExteriaTintBrightness = customBrightness;
         ExteriaTintShift = (CGFloat)customHue - EXTERIA_PALETTE_HUE;
         ExteriaTintScale = (CGFloat)customSaturation / EXTERIA_PALETTE_SATURATION;
     }
-    if (!ExteriaClassic && ExteriaImportedThemeSelected(ExteriaDark)) {
+    if (ExteriaApple || (!ExteriaClassic && ExteriaImportedThemeSelected(ExteriaDark))) {
         ExteriaTintShift = 0;
         ExteriaTintScale = 1;
         ExteriaTintBrightness = 1;
@@ -426,12 +453,12 @@ static UIFont *ExteriaFont(ExteriaWeight weight, CGFloat size) {
     static NSString *const names[] = {@"Inter-Regular", @"Inter-Medium", @"Inter-SemiBold", @"Inter-Bold"};
     size *= ExteriaInterfaceScale();
     NSCache *cache = ExteriaFontCache();
-    NSNumber *key = [NSNumber numberWithUnsignedLongLong:(unsigned long long)(size * 100 + 0.5) * 4 + (unsigned long long)weight];
+    NSNumber *key = [NSNumber numberWithUnsignedLongLong:(unsigned long long)(size * 100 + 0.5) * 8 + (unsigned long long)weight + (ExteriaApple ? 4 : 0)];
     UIFont *cached = [[[cache objectForKey:key] retain] autorelease];
     if (cached) return cached;
     UIFont *font = ExteriaFontChoiceFont((int)weight, size);
     if (!font) font = ExteriaSystemFont(weight, size);
-    if (!font) font = [UIFont fontWithName:names[weight] size:size];
+    if (!font && !ExteriaApple) font = [UIFont fontWithName:names[weight] size:size];
     if (!font) font = weight == ExteriaWeightRegular ? [UIFont systemFontOfSize:size] : [UIFont boldSystemFontOfSize:size];
     if (font) [cache setObject:font forKey:key];
     return font;

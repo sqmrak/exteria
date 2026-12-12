@@ -14,6 +14,7 @@
 #import "exteria_platform.h"
 #import "exteria_symbol.h"
 #import "exteria_theme.h"
+#import "exteria_apple_surface.h"
 
 #define FRAME_SIDE 240.0
 #define TIMEOUT_SECONDS 8.0
@@ -30,7 +31,10 @@
     size_t _capacity;
     UIButton *_back;
     UILabel *_hint;
+    UIView *_hintSurface;
     UIView *_frame;
+    CAShapeLayer *_shade;
+    CAShapeLayer *_corners;
     BOOL _delivered;
     BOOL _closed;
     BOOL _started;
@@ -68,6 +72,8 @@
     dispatch_release(_queue);
     [_back release];
     [_hint release];
+    [_shade release];
+    [_corners release];
     [_frame release];
     [_scanHandler release];
     [_closeHandler release];
@@ -92,11 +98,27 @@
     _hint.numberOfLines = 0;
     _hint.font = ExteriaFontRegular(16);
     _hint.text = NSLocalizedString(@"devices.scan.hint", nil);
-    [root addSubview:_hint];
     _back = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
     [_back setImage:ExteriaSymbolImage(ExteriaSymbolBack, 24, [UIColor whiteColor]) forState:UIControlStateNormal];
+    if (ExteriaThemeIsApple()) {
+        ExteriaAppleMediaSurface(_back, 22);
+        _hintSurface = ExteriaAppleSurfaceBehindLabel(_hint, 16, YES);
+        _hint.font = ExteriaFontRegular(14);
+        _frame.layer.borderWidth = 0;
+        _shade = [[CAShapeLayer alloc] init];
+        _shade.fillRule = kCAFillRuleEvenOdd;
+        _shade.fillColor = [UIColor colorWithWhite:0 alpha:0.42].CGColor;
+        [root.layer insertSublayer:_shade below:_frame.layer];
+        _corners = [[CAShapeLayer alloc] init];
+        _corners.strokeColor = [UIColor whiteColor].CGColor;
+        _corners.fillColor = nil;
+        _corners.lineWidth = 4;
+        _corners.lineCap = kCALineCapRound;
+        [_frame.layer addSublayer:_corners];
+    }
     _back.accessibilityLabel = NSLocalizedString(@"story.close", nil);
     [_back addTarget:self action:@selector(backTapped) forControlEvents:UIControlEventTouchUpInside];
+    [root addSubview:_hintSurface ?: _hint];
     [root addSubview:_back];
 }
 
@@ -105,8 +127,43 @@
     CGRect bounds = self.view.bounds;
     UIEdgeInsets insets = ExteriaLayoutInsets(self);
     _preview.frame = bounds;
-    _back.frame = CGRectMake(8, insets.top + 8, 44, 44);
-    if (bounds.size.width > bounds.size.height) {
+    _back.frame = CGRectMake(8 + (ExteriaThemeIsApple() ? insets.left : 0), insets.top + 8, 44, 44);
+    if (_shade) {
+        CGRect room = UIEdgeInsetsInsetRect(bounds, insets);
+        BOOL wide = room.size.width > room.size.height;
+        CGFloat side = MIN(FRAME_SIDE, MIN(room.size.width - (wide ? 232 : 48), room.size.height - (wide ? 32 : 172)));
+        side = MAX(80, side);
+        CGFloat hintWidth = MIN(288, room.size.width - (wide ? side + 96 : 40));
+        CGFloat hintHeight = ceil([_hint sizeThatFits:CGSizeMake(hintWidth - 16, room.size.height)].height) + 20;
+        CGFloat x = CGRectGetMidX(room) - side / 2;
+        CGFloat y = CGRectGetMidY(room) - side / 2;
+        if (wide) x = MAX(CGRectGetMaxX(_back.frame) + 12, x - hintWidth / 2 - 10);
+        else y -= (hintHeight + 20) / 2;
+        _frame.frame = CGRectMake(x, y, side, side);
+        _hintSurface.frame = CGRectMake(wide ? x + side + 16 : CGRectGetMidX(room) - hintWidth / 2,
+                                 wide ? CGRectGetMidY(room) - hintHeight / 2 : y + side + 20, hintWidth, hintHeight);
+        UIBezierPath *shade = [UIBezierPath bezierPathWithRect:bounds];
+        [shade appendPath:[UIBezierPath bezierPathWithRoundedRect:_frame.frame cornerRadius:22]];
+        UIBezierPath *corners = [UIBezierPath bezierPath];
+        for (int i = 0; i < 4; ++i) {
+            UIBezierPath *corner = [UIBezierPath bezierPath];
+            [corner moveToPoint:CGPointMake(0, 40)];
+            [corner addLineToPoint:CGPointMake(0, 22)];
+            [corner addArcWithCenter:CGPointMake(22, 22) radius:22 startAngle:M_PI endAngle:1.5 * M_PI clockwise:YES];
+            [corner addLineToPoint:CGPointMake(40, 0)];
+            CGAffineTransform rotation = CGAffineTransformMakeTranslation(side / 2, side / 2);
+            rotation = CGAffineTransformRotate(rotation, i * M_PI_2);
+            [corner applyTransform:CGAffineTransformTranslate(rotation, -side / 2, -side / 2)];
+            [corners appendPath:corner];
+        }
+        [CATransaction begin];
+        [CATransaction setDisableActions:YES];
+        _shade.frame = bounds;
+        _shade.path = shade.CGPath;
+        _corners.frame = _frame.bounds;
+        _corners.path = corners.CGPath;
+        [CATransaction commit];
+    } else if (bounds.size.width > bounds.size.height) {
         /* the height of a phone on its side leaves no room under the frame, so the hint stands beside it */
         CGFloat side = MIN(FRAME_SIDE, bounds.size.height - 32);
         CGFloat gap = 24, hintWidth = MIN(260, bounds.size.width - side - 3 * gap - 52);

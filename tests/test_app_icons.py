@@ -1,4 +1,5 @@
 import plistlib
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -13,6 +14,37 @@ ROUNDED_LEGACY_SIDES = set(make_assets.LEGACY_ICON_SIDES) - set(make_assets.OPAQ
 
 
 class AppIconTests(unittest.TestCase):
+    def test_apple_symbols_have_visible_masks_at_every_scale(self):
+        root = Path(make_assets.ROOT)
+        shared = root / "app/ui/shared"
+        header = (shared / "exteria_symbol.h").read_text().split("} ExteriaSymbol")[0]
+        implementation = (shared / "exteria_symbol.m").read_text()
+        mapping = implementation.split("static NSString *ExteriaAppleSymbolMaskName", 1)[1].split("\n}", 1)[0]
+        declared = set(re.findall(r"(ExteriaSymbol\w+)[,\n]", header))
+        mapped = set(re.findall(r"case (ExteriaSymbol\w+):", mapping))
+        self.assertEqual(mapped, declared)
+        names = set(re.findall(r'@"(apple-[\w-]+)"', mapping))
+        names.add("apple-glyph-trashbody")
+        folders = (shared / "exteria_folder_icon.m").read_text().split("UIImage *ExteriaFolderIconImage", 1)[0]
+        names.update("apple-glyph-folder-" + name for name in re.findall(r'@"([a-z]+)"', folders))
+        for name in sorted(names):
+            for suffix in ("", "@2x", "@3x"):
+                path = root / "resources/icons" / (name + suffix + ".png")
+                with self.subTest(path=path.name), Image.open(path) as icon:
+                    self.assertIsNotNone(icon.convert("RGBA").getchannel("A").getbbox())
+
+    def test_apple_profile_actions_share_an_ink_size(self):
+        icons = Path(make_assets.ROOT) / "resources/icons"
+        for action in ("message", "call", "video", "mute", "unmute"):
+            for scale, suffix in ((1, ""), (2, "@2x"), (3, "@3x")):
+                path = icons / f"apple-profile-{action}{suffix}.png"
+                with self.subTest(path=path.name), Image.open(path) as icon:
+                    self.assertEqual(icon.size, (24 * scale, 24 * scale))
+                    left, top, right, bottom = icon.getchannel("A").getbbox()
+                    self.assertLessEqual(abs(max(right - left, bottom - top) - 18 * scale), 1)
+                    self.assertLessEqual(abs(left + right - icon.width), 1)
+                    self.assertLessEqual(abs(top + bottom - icon.height), 1)
+
     def test_deb_icons_round_every_primary_size(self):
         root = Path(make_assets.ROOT)
         with tempfile.TemporaryDirectory() as directory:

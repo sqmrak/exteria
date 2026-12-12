@@ -133,7 +133,7 @@
 - (void)drawRect:(CGRect)rect {
     (void)rect;
     /* the classic style is flat, and so is the oled one: the purple gradient of the dark palette behind the waves lit the whole screen on black bars */
-    if (ExteriaThemeIsClassic() || ExteriaThemeIsOLED()) {
+    if (ExteriaThemeIsClassic() || ExteriaThemeIsApple() || ExteriaThemeIsOLED()) {
         [ExteriaColorScreen() setFill];
         UIRectFill(self.bounds);
         return;
@@ -335,7 +335,7 @@ static void ExteriaRipple(ExteriaWaveLayer *layer, CGPathRef opposite, CFTimeInt
 
 /* the classic style is flat and the setting of the person can take the waves away; the plain look keeps only the top one */
 - (void)syncWaveVisibility {
-    BOOL none = ExteriaThemeIsClassic() || ExteriaChatFlagGet(ExteriaChatFlagHideWaves);
+    BOOL none = ExteriaThemeIsClassic() || ExteriaThemeIsApple() || ExteriaChatFlagGet(ExteriaChatFlagHideWaves);
     _top.hidden = none;
     _bottom.hidden = none || _plain;
     [self syncGlow];
@@ -343,7 +343,7 @@ static void ExteriaRipple(ExteriaWaveLayer *layer, CGPathRef opposite, CFTimeInt
 
 /* the setting of the person gives the corners of the screen to boykissers that fall in place of the waves */
 - (void)syncBoykisser {
-    BOOL on = ExteriaChatFlagGet(ExteriaChatFlagBoykisser) && self.window &&
+    BOOL on = !ExteriaThemeIsApple() && ExteriaChatFlagGet(ExteriaChatFlagBoykisser) && self.window &&
         [UIApplication sharedApplication].applicationState == UIApplicationStateActive &&
         !ExteriaReduceMotionEnabled() && ExteriaLiteEnabled(EXTERIA_LITE_PARTICLES);
     if (on) {
@@ -369,6 +369,7 @@ static void ExteriaRipple(ExteriaWaveLayer *layer, CGPathRef opposite, CFTimeInt
 
 /* backgrounding drops running core animations, so they start again when the app becomes active */
 - (void)refreshMotion {
+    [self syncWaveVisibility];
     [self syncBoykisser];
     /* new animations start on a layer that runs, and are held again below when a list is still moving */
     _scrolling = NO;
@@ -382,7 +383,7 @@ static void ExteriaRipple(ExteriaWaveLayer *layer, CGPathRef opposite, CFTimeInt
     [self syncGlow];
     [_top.shape removeAnimationForKey:@"ripple"];
     [_bottom.shape removeAnimationForKey:@"ripple"];
-    if (ExteriaThemeIsClassic() || !_animated || !self.window || ExteriaReduceMotionEnabled() || !ExteriaLiteEnabled(EXTERIA_LITE_CHAT_BACKGROUND) ||
+    if (ExteriaThemeIsClassic() || ExteriaThemeIsApple() || !_animated || !self.window || ExteriaReduceMotionEnabled() || !ExteriaLiteEnabled(EXTERIA_LITE_CHAT_BACKGROUND) ||
         _builtSize.width <= 0) return;
     CGFloat reach = 0.8 * WAVE_BLEED * _builtSize.width;
     ExteriaDrift(_top, reach, reach, TOP_DRIFT_SECONDS);

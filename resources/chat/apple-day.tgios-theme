@@ -1,0 +1,69 @@
+name: Apple Day
+basedOn: day
+dark: false
+root:
+  statusBar: black
+  navBar:
+    background: f7f8fa
+    primaryText: 101114
+    button: 007aff
+  tabBar:
+    background: f7f8fa
+    separator: dcdfe5
+    icon: 737883
+    selectedIcon: 007aff
+    text: 737883
+    selectedText: 007aff
+    badgeBackground: 007aff
+    badgeText: ffffff
+  searchBar:
+    inputFill: eef1f5
+    inputIcon: 737883
+    inputPlaceholderText: 737883
+    inputText: 101114
+list:
+  accent: 007aff
+  blocksBg: eef1f5
+  plainBg: ffffff
+  plainSeparator: dcdfe5
+  primaryText: 101114
+  secondaryText: 737883
+  placeholderText: 737883
+  itemBlocksBg: ffffff
+  itemInputField:
+    bg: ffffff
+  destructive: ff3b30
+chatList:
+  title: 101114
+  messageText: 737883
+  dateText: 737883
+  muteIcon: 737883
+  itemHighlightedBg: eef1f5
+  itemSeparator: dcdfe5
+  checkmark: 007aff
+  messageDraftText: ff3b30
+chat:
+  defaultWallpaper: c7e4dc
+  inputPanel:
+    panelBg: f7f8fa
+    panelSeparator: dcdfe5
+    inputBg: ffffff
+    inputText_v2: 101114
+    inputPlaceholder_v2: 737883
+    mediaRecordDot: ff3b30
+  message:
+    incoming:
+      primaryText: 101114
+      secondaryText: 737883
+      linkText: 007aff
+      bubble:
+        withWp:
+          bg: ffffff
+    outgoing:
+      primaryText: 111a0e
+      secondaryText: 4d7041
+      linkText: 105299
+      accentControl: 007aff
+      bubble:
+        withWp:
+          bg: e1ffc7

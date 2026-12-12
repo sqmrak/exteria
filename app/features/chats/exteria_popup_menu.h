@@ -7,6 +7,7 @@
 
 /* height covered by the keyboard in the host view */
 @property (nonatomic, assign) CGFloat bottomInset;
+@property (nonatomic, assign) BOOL opensFromLeft;
 
 /* each row has a glyph and a title; the handler runs after the card has left, with the row's index */
 - (id)initWithTitles:(NSArray *)titles symbols:(const ExteriaSymbol *)symbols handler:(void (^)(NSUInteger index))handler;

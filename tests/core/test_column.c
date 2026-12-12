@@ -46,6 +46,28 @@ static void uneven_insets_push_the_column(void) {
     CHECK(near(c.x, 300) && near(c.width, 400));
 }
 
+static void titles_clear_bar_controls(void) {
+    static const struct {
+        double width, leading, trailing, limit, x, span;
+    } cases[] = {
+        {320, 8, 8, 240, 40, 240},
+        {320, 60, 60, 240, 60, 200},
+        {375, 60, 60, 240, 67.5, 240},
+        {320, 56, 56, 300, 56, 208},
+        {320, 92, 56, 300, 92, 172},
+        {320, 104, 56, 240, 104, 160},
+        {320, 8, 144, 240, 8, 168},
+        {480, 56, 144, 240, 96, 240},
+        {680, 56, 56, 300, 190, 300}
+    };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        exteria_column title;
+        CHECK_EQ_INT(exteria_column_place(cases[i].width, cases[i].leading, cases[i].trailing, cases[i].limit, &title), EXTERIA_OK);
+        CHECK(near(title.x, cases[i].x));
+        CHECK(near(title.width, cases[i].span));
+    }
+}
+
 static void rejects_bad_input(void) {
     exteria_column c;
     c.x = 5;
@@ -68,6 +90,7 @@ int main(void) {
     phones_fill_the_safe_area();
     tablets_center_a_column();
     uneven_insets_push_the_column();
+    titles_clear_bar_controls();
     rejects_bad_input();
     return test_finish("test_column");
 }

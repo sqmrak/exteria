@@ -1,9 +1,16 @@
 #import "exteria_toggle.h"
+#import "exteria_platform.h"
 
 #import <QuartzCore/QuartzCore.h>
 
 #import "exteria_animation.h"
 #import "exteria_theme.h"
+#include "exteria_control_track.h"
+
+#define APPLE_WIDTH 51.0
+#define APPLE_HEIGHT 31.0
+#define APPLE_THUMB 27.0
+#define APPLE_TRAVEL (APPLE_WIDTH - APPLE_HEIGHT)
 
 #define TOGGLE_WIDTH 52.0
 #define TOGGLE_HEIGHT 32.0
@@ -16,12 +23,15 @@
     /* the classic theme shows the switch of the system and the two views above stay hidden */
     UISwitch *_system;
     BOOL _on;
+    BOOL _pressed;
+    CGFloat _startX;
 }
 @end
 
 @implementation ExteriaToggle
 
 + (CGSize)controlSize {
+    if (ExteriaThemeIsApple()) return CGSizeMake(APPLE_WIDTH, APPLE_HEIGHT);
     if (!ExteriaThemeIsClassic()) return CGSizeMake(TOGGLE_WIDTH, TOGGLE_HEIGHT);
     /* 94 points wide before ios 7 and 51 from it, so the size is asked of the system */
     UISwitch *probe = [[UISwitch alloc] init];
@@ -43,9 +53,6 @@
     _thumb.layer.cornerRadius = TOGGLE_THUMB / 2;
     _thumb.center = CGPointMake(TOGGLE_INSET + TOGGLE_THUMB / 2, TOGGLE_HEIGHT / 2);
     [self addSubview:_thumb];
-    _system = [[UISwitch alloc] init];
-    [_system addTarget:self action:@selector(systemChanged) forControlEvents:UIControlEventValueChanged];
-    [self addSubview:_system];
     self.isAccessibilityElement = YES;
     self.accessibilityTraits = UIAccessibilityTraitButton;
     [self addTarget:self action:@selector(tapped) forControlEvents:UIControlEventTouchUpInside];
@@ -83,9 +90,22 @@
     _thumb.hidden = classic;
     _system.hidden = !classic;
     if (classic) {
+        if (!_system) {
+            _system = [[UISwitch alloc] init];
+            _system.enabled = self.enabled;
+            [_system addTarget:self action:@selector(systemChanged) forControlEvents:UIControlEventValueChanged];
+            [self addSubview:_system];
+        }
         /* ios 5 and 6 tint the lit track, ios 7 does it through onTintColor */
         if ([_system respondsToSelector:@selector(setOnTintColor:)]) _system.onTintColor = ExteriaColorAccent();
         _system.on = _on;
+        return;
+    }
+    if (ExteriaThemeIsApple()) {
+        UIColor *off = [UIColor colorWithWhite:ExteriaThemeIsDark() ? 0.24 : 0.89 alpha:1];
+        _track.backgroundColor = _on ? [UIColor colorWithRed:0.204 green:0.78 blue:0.349 alpha:1] : off;
+        _track.layer.borderWidth = 0;
+        _thumb.backgroundColor = [UIColor whiteColor];
         return;
     }
     _track.backgroundColor = _on ? ExteriaColorAccent() : ExteriaColorField();
@@ -94,18 +114,54 @@
     _thumb.backgroundColor = _on ? [UIColor whiteColor] : ExteriaColorSecondary();
 }
 
+- (void)placeAppleThumb:(CGFloat)progress {
+    CGFloat width = APPLE_THUMB + (_pressed ? 5 : 0);
+    _thumb.bounds = CGRectMake(0, 0, width, APPLE_THUMB);
+    _thumb.center = CGPointMake(2 + width / 2 + progress * (APPLE_WIDTH - width - 4), APPLE_HEIGHT / 2);
+}
+
+- (void)settleAppleThumb:(BOOL)animated {
+    NSTimeInterval duration = animated && self.window && !ExteriaReduceMotionEnabled() ? 0.22 : 0;
+    if (!duration) {
+        [self placeAppleThumb:_on ? 1 : 0];
+        [self paintParts];
+        return;
+    }
+    [UIView animateWithDuration:duration delay:0 options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionCurveEaseOut animations:^{
+        [self placeAppleThumb:_on ? 1 : 0];
+        [self paintParts];
+    } completion:nil];
+}
+
 - (void)applyTheme {
     CGSize size = [ExteriaToggle controlSize];
     if (!CGSizeEqualToSize(self.bounds.size, size)) self.bounds = CGRectMake(0, 0, size.width, size.height);
+    BOOL apple = ExteriaThemeIsApple();
+    _track.frame = self.bounds;
+    _track.layer.cornerRadius = size.height / 2;
+    _thumb.layer.cornerRadius = apple ? APPLE_THUMB / 2 : TOGGLE_THUMB / 2;
+    _thumb.layer.shadowOpacity = apple ? 0.22 : 0;
+    _thumb.layer.shadowOffset = CGSizeMake(0, 2);
+    _thumb.layer.shadowRadius = 2;
+    if (apple) {
+        _thumb.transform = CGAffineTransformIdentity;
+        [self placeAppleThumb:_on ? 1 : 0];
+    } else {
+        _thumb.bounds = CGRectMake(0, 0, TOGGLE_THUMB, TOGGLE_THUMB);
+        _thumb.center = CGPointMake(TOGGLE_INSET + TOGGLE_THUMB / 2, TOGGLE_HEIGHT / 2);
+    }
     [self paintParts];
     self.accessibilityValue = _on ? @"1" : @"0";
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
-    if (!_thumb.layer.animationKeys.count) _thumb.transform = [self thumbTransform];
+    if (!apple && !_thumb.layer.animationKeys.count) _thumb.transform = [self thumbTransform];
     [CATransaction commit];
 }
 
 - (void)themeChanged {
+    _pressed = NO;
+    [_thumb.layer removeAllAnimations];
+    [_track.layer removeAllAnimations];
     [self applyTheme];
 }
 
@@ -118,6 +174,7 @@
 - (void)setEnabled:(BOOL)enabled {
     [super setEnabled:enabled];
     _system.enabled = enabled;
+    if (ExteriaThemeIsApple()) _track.alpha = _thumb.alpha = enabled ? 1 : 0.45;
 }
 
 - (BOOL)isOn {
@@ -129,6 +186,17 @@
 }
 
 - (void)setOn:(BOOL)on animated:(BOOL)animated {
+    if (ExteriaThemeIsApple()) {
+        _on = on;
+        _pressed = NO;
+        self.accessibilityValue = on ? @"1" : @"0";
+        if (!animated) {
+            [_thumb.layer removeAllAnimations];
+            [_track.layer removeAllAnimations];
+        }
+        [self settleAppleThumb:animated];
+        return;
+    }
     if (on == _on && !animated) {
         [self applyTheme];
         return;
@@ -147,9 +215,59 @@
     }
 }
 
+- (BOOL)pointInside:(CGPoint)point withEvent:(UIEvent *)event {
+    if (!ExteriaThemeIsApple()) return [super pointInside:point withEvent:event];
+    return CGRectContainsPoint(CGRectInset(self.bounds, 0, (APPLE_HEIGHT - 44) / 2), point);
+}
+
+- (BOOL)beginTrackingWithTouch:(UITouch *)touch withEvent:(UIEvent *)event {
+    if (!ExteriaThemeIsApple()) return [super beginTrackingWithTouch:touch withEvent:event];
+    _startX = [touch locationInView:self].x;
+    _pressed = YES;
+    [self settleAppleThumb:YES];
+    return YES;
+}
+
+- (BOOL)continueTrackingWithTouch:(UITouch *)touch withEvent:(UIEvent *)event {
+    if (!ExteriaThemeIsApple()) return [super continueTrackingWithTouch:touch withEvent:event];
+    if (!_pressed) return NO;
+    CGFloat delta = [touch locationInView:self].x - _startX;
+    if (fabs(delta) >= 4) [_thumb.layer removeAllAnimations];
+    [self placeAppleThumb:MAX(0, MIN(1, (_on ? 1 : 0) + delta / APPLE_TRAVEL))];
+    return YES;
+}
+
+- (void)endTrackingWithTouch:(UITouch *)touch withEvent:(UIEvent *)event {
+    if (!ExteriaThemeIsApple()) {
+        [super endTrackingWithTouch:touch withEvent:event];
+        return;
+    }
+    if (!_pressed) return;
+    CGPoint point = [touch locationInView:self];
+    BOOL next = _on;
+    if (touch && fabs(point.y - APPLE_HEIGHT / 2) <= 32) next = exteria_switch_target(_on, point.x - _startX, APPLE_TRAVEL);
+    BOOL changed = next != _on;
+    [self setOn:next animated:YES];
+    if (changed) [self sendActionsForControlEvents:UIControlEventValueChanged];
+}
+
+- (void)cancelTrackingWithEvent:(UIEvent *)event {
+    [super cancelTrackingWithEvent:event];
+    if (!_pressed) return;
+    _pressed = NO;
+    [self settleAppleThumb:YES];
+}
+
+- (BOOL)accessibilityActivate {
+    if (!self.enabled || !self.userInteractionEnabled) return NO;
+    [self setOn:!_on animated:YES];
+    [self sendActionsForControlEvents:UIControlEventValueChanged];
+    return YES;
+}
+
 - (void)tapped {
     /* a tap on the system switch is its own event, this control sees it as well and must not turn it back */
-    if ([self classic]) return;
+    if ([self classic] || ExteriaThemeIsApple()) return;
     [self setOn:!_on animated:YES];
     [self sendActionsForControlEvents:UIControlEventValueChanged];
 }

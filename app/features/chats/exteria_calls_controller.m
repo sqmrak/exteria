@@ -25,6 +25,7 @@
 - (id)initWithSession:(ExteriaSession *)session {
     self = [super initWithSession:session];
     if (!self) return nil;
+    self.contentUnderBar = ExteriaThemeIsApple();
     self.heading = NSLocalizedString(@"tab.calls", nil);
     return self;
 }

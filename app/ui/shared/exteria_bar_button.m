@@ -17,6 +17,7 @@
     BOOL _dimmed;
     CGFloat _titleSize;
     UILabel *_label;
+    UIImageView *_arrow;
     UIColor *_inkColor;
 }
 @end
@@ -33,7 +34,6 @@
     if (!self) return nil;
     ExteriaAttachBounce(self, 0.08);
     self.backgroundColor = [UIColor clearColor];
-    self.contentMode = UIViewContentModeRedraw;
     self.isAccessibilityElement = YES;
     self.accessibilityTraits = UIAccessibilityTraitButton;
     _titleSize = 17;
@@ -43,6 +43,9 @@
     _label.adjustsFontSizeToFitWidth = YES;
     _label.minimumFontSize = 10;
     [self addSubview:_label];
+    _arrow = [[UIImageView alloc] init];
+    _arrow.userInteractionEnabled = NO;
+    [self addSubview:_arrow];
     [self refreshLabel];
     return self;
 }
@@ -50,6 +53,7 @@
 - (void)dealloc {
     [_title release];
     [_label release];
+    [_arrow release];
     [_inkColor release];
     [super dealloc];
 }
@@ -63,8 +67,11 @@
     _label.font = _bold ? ExteriaFontSemibold(_titleSize) : ExteriaFontRegular(_titleSize);
     _label.textColor = _inkColor ? _inkColor : ExteriaColorAccent();
     _label.alpha = _dimmed ? 0.4 : (self.highlighted ? 0.5 : 1.0);
+    _arrow.hidden = !_chevron;
+    _arrow.alpha = _label.alpha;
+    BOOL appleIcon = ExteriaThemeIsApple() && !_label.text.length;
+    _arrow.image = _chevron ? ExteriaSymbolImage(ExteriaSymbolBack, appleIcon ? 26 : EXTERIA_CHEVRON_SIDE, _label.textColor) : nil;
     [self setNeedsLayout];
-    [self setNeedsDisplay];
 }
 
 - (void)setTitle:(NSString *)title {
@@ -99,15 +106,15 @@
     frame.origin.x = _chevron ? inset : MAX(0, self.bounds.size.width - EXTERIA_BAR_PADDING - frame.size.width);
     frame.origin.y = (self.bounds.size.height - frame.size.height) / 2;
     _label.frame = CGRectIntegral(frame);
-}
-
-- (void)drawRect:(CGRect)rect {
-    (void)rect;
     if (!_chevron) return;
-    UIImage *arrow = ExteriaSymbolImage(ExteriaSymbolBack, EXTERIA_CHEVRON_SIDE, _inkColor ? _inkColor : ExteriaColorAccent());
     CGFloat margin = (EXTERIA_CHEVRON_SIDE - EXTERIA_CHEVRON_WIDTH) / 2;
     CGRect box = CGRectMake(EXTERIA_BAR_PADDING - margin, (self.bounds.size.height - EXTERIA_CHEVRON_SIDE) / 2, EXTERIA_CHEVRON_SIDE, EXTERIA_CHEVRON_SIDE);
-    [arrow drawInRect:box blendMode:kCGBlendModeNormal alpha:_dimmed ? 0.4 : (self.highlighted ? 0.5 : 1.0)];
+    if (ExteriaThemeIsApple() && !_label.text.length) {
+        CGSize glyph = _arrow.image.size;
+        box = CGRectMake(floor((self.bounds.size.width - glyph.width) / 2),
+                         floor((self.bounds.size.height - glyph.height) / 2), glyph.width, glyph.height);
+    }
+    _arrow.frame = box;
 }
 
 @end

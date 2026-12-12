@@ -48,12 +48,13 @@
 #import "exteria_story_viewer_controller.h"
 #import "exteria_symbol.h"
 #import "exteria_theme.h"
+#import "exteria_apple_surface.h"
 #import "exteria_time.h"
 #import "exteria_wave_background_view.h"
 #import "exteria_weak_reference.h"
 
 #define BAR_HEIGHT 44.0
-#define ACTION_HEIGHT 70.0
+#define ACTION_HEIGHT (ExteriaThemeIsApple() ? 60.0 : 70.0)
 #define ACTION_GAP 8.0
 #define INFO_ROW 62.0
 #define GAP 14.0
@@ -81,7 +82,7 @@
     if (!self) return nil;
     ExteriaAttachBounce(self, 0.06);
     self.backgroundColor = ExteriaColorCard();
-    self.layer.cornerRadius = 14;
+    self.layer.cornerRadius = ExteriaThemeIsApple() ? 11 : 14;
     _symbol = symbol;
     _icon = [[UIImageView alloc] initWithImage:ExteriaSymbolImage(symbol, 24, ExteriaColorAccent())];
     _icon.contentMode = UIViewContentModeCenter;
@@ -89,8 +90,8 @@
     _caption = [[UILabel alloc] init];
     _caption.backgroundColor = [UIColor clearColor];
     _caption.textAlignment = ExteriaTextAlignmentCenter;
-    _caption.font = ExteriaFontMedium(13);
-    _caption.textColor = ExteriaColorTitle();
+    _caption.font = ExteriaThemeIsApple() ? ExteriaFontRegular(12) : ExteriaFontMedium(13);
+    _caption.textColor = ExteriaThemeIsApple() ? ExteriaColorAccent() : ExteriaColorTitle();
     _caption.adjustsFontSizeToFitWidth = YES;
     _caption.text = title;
     [self addSubview:_caption];
@@ -116,7 +117,7 @@
     UIColor *ink = _onPhoto ? [UIColor whiteColor] : _ink;
     self.backgroundColor = ink ? [UIColor colorWithWhite:0 alpha:0.32f] : ExteriaColorCard();
     _icon.image = ExteriaSymbolImage(_symbol, 24, ink ? ink : ExteriaColorAccent());
-    _caption.textColor = ink ? ink : ExteriaColorTitle();
+    _caption.textColor = ink ?: (ExteriaThemeIsApple() ? ExteriaColorAccent() : ExteriaColorTitle());
 }
 
 - (void)dealloc {
@@ -131,8 +132,9 @@
     CGSize size = self.bounds.size;
     /* a tall button, the icon over its word, as the three buttons under the photo are */
     if (size.height >= 60) {
-        _icon.frame = CGRectMake(floor((size.width - 28) / 2), 12, 28, 28);
-        _caption.frame = CGRectMake(4, 44, size.width - 8, 18);
+        CGFloat top = floor((size.height - 46) / 2);
+        _icon.frame = CGRectMake(floor((size.width - 28) / 2), top, 28, 28);
+        _caption.frame = CGRectMake(4, size.height - 26, size.width - 8, 18);
         return;
     }
     CGFloat text = MIN(MAX(0, size.width - 52), ceil([_caption sizeThatFits:CGSizeMake(size.width, 24)].width));
@@ -485,6 +487,12 @@ static UILabel *ExteriaProfileLabel(UIColor *color, UIFont *font, NSInteger alig
     [_moreButton addTarget:self action:@selector(showMenu) forControlEvents:UIControlEventTouchUpInside];
     _moreButton.accessibilityLabel = NSLocalizedString(@"profile.more", nil);
     [root addSubview:_moreButton];
+    if (ExteriaThemeIsApple()) {
+        ExteriaAppleSurface(_bar, 20);
+        _titleLabel.font = ExteriaFontSemibold(17);
+        ExteriaAppleSurface(_qrButton, 20);
+        ExteriaAppleSurface(_moreButton, 20);
+    }
     /* the sign out runs behind the dots, so its wait is shown in their place */
     _spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:ExteriaThemeIsDark() ? UIActivityIndicatorViewStyleWhite : UIActivityIndicatorViewStyleGray];
     _spinner.hidesWhenStopped = YES;
@@ -743,7 +751,7 @@ static UILabel *ExteriaProfileLabel(UIColor *color, UIFont *font, NSInteger alig
     _ground = nil;
     [_groundInk release];
     _groundInk = nil;
-    _bar.backgroundColor = [ExteriaColorScreen() colorWithAlphaComponent:0.94];
+    if (!ExteriaThemeIsApple()) _bar.backgroundColor = [ExteriaColorScreen() colorWithAlphaComponent:0.94];
     _name.textColor = ExteriaColorTitle();
     _status.textColor = ExteriaColorSecondary();
     _identity.sheenEnabled = YES;
@@ -766,7 +774,7 @@ static UILabel *ExteriaProfileLabel(UIColor *color, UIFont *font, NSInteger alig
     _ground.photoRadius = _avatar.bounds.size.width / 2;
     /* the bar fills with the edge of the ground, darker, once the head has scrolled under it */
     const CGFloat keep = 0.5;
-    _bar.backgroundColor = [UIColor colorWithRed:((edge >> 16) & 0xff) / 255.0 * keep green:((edge >> 8) & 0xff) / 255.0 * keep blue:(edge & 0xff) / 255.0 * keep alpha:0.94];
+    if (!ExteriaThemeIsApple()) _bar.backgroundColor = [UIColor colorWithRed:((edge >> 16) & 0xff) / 255.0 * keep green:((edge >> 8) & 0xff) / 255.0 * keep blue:(edge & 0xff) / 255.0 * keep alpha:0.94];
     UIColor *ink = ExteriaColorOfRGB(text);
     [_groundInk release];
     _groundInk = [ink retain];
@@ -993,7 +1001,7 @@ static UILabel *ExteriaProfileLabel(UIColor *color, UIFont *font, NSInteger alig
     CGRect column = ExteriaContentColumn(size, insets, EXTERIA_COLUMN_PAGE);
     CGFloat left = column.origin.x, width = column.size.width, edge = CGRectGetMaxX(column);
     _backdrop.frame = self.view.bounds;
-    _bar.frame = CGRectMake(0, 0, size.width, barHeight);
+    _bar.frame = ExteriaThemeIsApple() ? ExteriaAppleTitleFrame(column, insets.top + 2, 56, 56, 280) : CGRectMake(0, 0, size.width, barHeight);
     _titleLabel.frame = CGRectMake(left + 60, insets.top, width - 120, BAR_HEIGHT);
     _barName.frame = CGRectMake(left + 60, insets.top + 3, width - 120, 22);
     _barStatus.frame = CGRectMake(left + 60, insets.top + 24, width - 120, 16);
@@ -1005,13 +1013,20 @@ static UILabel *ExteriaProfileLabel(UIColor *color, UIFont *font, NSInteger alig
     _toast.frame = CGRectMake(CGRectGetMidX(column) - 80, barHeight + 12, 160, 28);
     _qrButton.frame = CGRectMake(left + 6, insets.top, 48, BAR_HEIGHT);
     _moreButton.frame = CGRectMake(edge - 54, insets.top, 48, BAR_HEIGHT);
+    if (ExteriaThemeIsApple()) {
+        _qrButton.frame = CGRectMake(left + 8, insets.top + 2, 40, 40);
+        _moreButton.frame = CGRectMake(edge - 48, insets.top + 2, 40, 40);
+        CGRect text = CGRectInset(_bar.frame, 10, 0);
+        _titleLabel.frame = text;
+        _barName.frame = CGRectMake(text.origin.x, text.origin.y + 1, text.size.width, 22);
+        _barStatus.frame = CGRectMake(text.origin.x, text.origin.y + 22, text.size.width, 16);
+    }
     _spinner.center = _moreButton.center;
     [self layoutHead];
 }
 
 /* the plain "profile" title gives way to the name once the head has scrolled up */
 - (void)giftGrid:(ExteriaGiftGridView *)grid didScrollToOffset:(CGFloat)offset {
-    (void)grid;
     /* a pull of the list down past its top takes the wide photo away */
     [self heroFollowsPull:-(offset + _grid.topInset)];
     CGFloat limit = 140;

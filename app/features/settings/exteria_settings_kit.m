@@ -13,19 +13,21 @@
 #import "exteria_sheet.h"
 #import "exteria_string_drawing.h"
 #import "exteria_theme.h"
+#import "exteria_apple_surface.h"
 #import "exteria_imported_theme.h"
 #import "exteria_weak_reference.h"
 #import "exteria_wave_background_view.h"
 #import "exteria_toggle.h"
 
-#define BAR_HEIGHT 56.0
-#define CARD_INSET 12.0
+#define BAR_HEIGHT (ExteriaThemeIsApple() ? 44.0 : 56.0)
+#define CARD_INSET (ExteriaThemeIsApple() ? 16.0 : 12.0)
 /* the corner of a card is the one the person chose in the look of the app */
-#define CARD_RADIUS ExteriaSectionRadius()
-#define INNER_RADIUS 6.0
-#define ROW_GAP 2.0
-#define ICON_PAD 18.0
-#define TILE 36.0
+#define CARD_RADIUS (ExteriaThemeIsApple() ? 10.0 : ExteriaSectionRadius())
+#define INNER_RADIUS (ExteriaThemeIsApple() ? 0.0 : 6.0)
+#define ROW_GAP (ExteriaThemeIsApple() ? 0.0 : 2.0)
+#define ICON_PAD (ExteriaThemeIsApple() ? 12.0 : 18.0)
+#define TILE (ExteriaThemeIsApple() ? 30.0 : 36.0)
+#define TILE_GAP (ExteriaThemeIsApple() ? 12.0 : 18.0)
 /* the side of the face picture of a people row, as exteria_people_avatars.m draws it */
 #define CLASSIC_FACE 48.0
 #define TRAILING_SIDE 34.0
@@ -54,25 +56,26 @@ static UIColor *ExteriaMix(UIColor *color, CGFloat white, CGFloat amount) {
 }
 
 UIImage *ExteriaSettingsTileImage(ExteriaSymbol symbol, ExteriaSettingsTone tone, CGFloat side) {
+    BOOL apple = ExteriaThemeIsApple();
     static NSCache *cache;
     if (!cache) cache = [[NSCache alloc] init];
     BOOL dark = ExteriaThemeIsDark();
-    NSString *key = [NSString stringWithFormat:@"%d/%d/%g/%d", (int)symbol, (int)tone, (double)side, dark];
+    NSString *key = [NSString stringWithFormat:@"%d/%d/%g/%d/%d", (int)symbol, (int)tone, (double)side, dark, apple];
     UIImage *image = [[[cache objectForKey:key] retain] autorelease];
     if (image) return image;
     uint32_t top, bottom;
     ExteriaToneEnds(tone, &top, &bottom);
-    UIColor *middle = ExteriaMix(ExteriaToneRGB(top), 0, 0);
     CGFloat r1 = 0, g1 = 0, b1 = 0, r2 = 0, g2 = 0, b2 = 0, a = 0;
     [ExteriaToneRGB(top) getRed:&r1 green:&g1 blue:&b1 alpha:&a];
     [ExteriaToneRGB(bottom) getRed:&r2 green:&g2 blue:&b2 alpha:&a];
-    middle = [UIColor colorWithRed:(r1 + r2) / 2 green:(g1 + g2) / 2 blue:(b1 + b2) / 2 alpha:1];
+    UIColor *middle = [UIColor colorWithRed:(r1 + r2) / 2 green:(g1 + g2) / 2 blue:(b1 + b2) / 2 alpha:1];
     /* a pale disc with a deep glyph: the tonal pair the M3 list takes from the two colors of the tone */
-    UIColor *disc = dark ? ExteriaMix(middle, 1, 0.56) : ExteriaMix(middle, 1, 0.80);
-    UIColor *ink = dark ? ExteriaMix(middle, 0, 0.42) : ExteriaMix(middle, 0, 0.12);
+    UIColor *disc = apple ? middle : dark ? ExteriaMix(middle, 1, 0.56) : ExteriaMix(middle, 1, 0.80);
+    UIColor *ink = apple ? [UIColor whiteColor] : dark ? ExteriaMix(middle, 0, 0.42) : ExteriaMix(middle, 0, 0.12);
     UIGraphicsBeginImageContextWithOptions(CGSizeMake(side, side), NO, 0);
     [disc setFill];
-    [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(0, 0, side, side)] fill];
+    if (apple) [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(0, 0, side, side) cornerRadius:8] fill];
+    else [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(0, 0, side, side)] fill];
     UIImage *glyph = ExteriaSymbolImage(symbol, floor(side * 0.62), ink);
     [glyph drawAtPoint:CGPointMake((side - glyph.size.width) / 2, (side - glyph.size.height) / 2)];
     image = UIGraphicsGetImageFromCurrentImageContext();
@@ -180,7 +183,7 @@ static ExteriaSymbol ExteriaDeviceGlyph(exteria_session_kind kind) {
 UIImage *ExteriaDeviceIconImage(exteria_session_kind kind, CGFloat side) {
     static NSCache *cache;
     if (!cache) cache = [[NSCache alloc] init];
-    NSString *key = [NSString stringWithFormat:@"%d/%g", (int)kind, (double)side];
+    NSString *key = [NSString stringWithFormat:@"%d/%d/%g", ExteriaThemeIsApple(), (int)kind, (double)side];
     UIImage *image = [[[cache objectForKey:key] retain] autorelease];
     if (image) return image;
     uint32_t top, bottom;
@@ -466,6 +469,7 @@ NSString *ExteriaDeviceAnimationName(exteria_session_kind kind) {
 typedef enum { ExteriaRowPlaceOnly, ExteriaRowPlaceFirst, ExteriaRowPlaceMiddle, ExteriaRowPlaceLast } ExteriaRowPlace;
 
 static UIFont *ExteriaRowTitleFont(ExteriaSettingsRow *row) {
+    if (ExteriaThemeIsApple()) return row.bold ? ExteriaFontSemibold(17) : ExteriaFontRegular(17);
     return row.bold ? ExteriaFontBold(15) : ExteriaFontRegular(16);
 }
 
@@ -478,7 +482,7 @@ static CGFloat ExteriaSwitchWidth(void) {
 /* the width the text of a row may take: what is left of the card beside the tile, the value and the switch or check */
 static CGFloat ExteriaRowTextWidth(ExteriaSettingsRow *row, CGFloat width) {
     CGFloat left = ICON_PAD;
-    if (row.hasSymbol || row.tileImage) left += row.destructive ? 26 + 14 : TILE + 18;
+    if (row.hasSymbol || row.tileImage) left += row.destructive ? 26 + 14 : TILE + TILE_GAP;
     CGFloat right = ICON_PAD;
     if (row.hasSwitch) right = 16 + ExteriaSwitchWidth() + 8;
     else if (row.checked) right = ICON_PAD + 22 + 8;
@@ -516,16 +520,17 @@ static CGFloat ExteriaRowContentHeight(ExteriaSettingsRow *row, CGFloat width) {
     if (row.isSession) return 76;
     if (row.hasLevel) return 112;
     if (row.hasSlider) return 78;
-    CGFloat base = row.subtitle.length ? (row.hasSymbol || row.tileImage ? 64 : 60) : 52;
+    BOOL apple = ExteriaThemeIsApple();
+    CGFloat base = apple ? (row.subtitle.length ? 56 : 44) : (row.subtitle.length ? (row.hasSymbol || row.tileImage ? 64 : 60) : 52);
     if (!row.subtitle.length) {
         /* a title alone is as tall as its lines, with the same room above and below as the one-line row */
         CGFloat title, subtitle;
         ExteriaRowTextHeights(row, width, &title, &subtitle);
-        return MAX(base, 16 + title + 16);
+        return MAX(base, (apple ? 20 : 32) + title);
     }
     CGFloat title, subtitle;
     ExteriaRowTextHeights(row, width, &title, &subtitle);
-    return MAX(base, 14 + title + 4 + subtitle + 14);
+    return MAX(base, (apple ? 20 : 32) + title + subtitle);
 }
 
 /* a rectangle with one radius on its two upper corners and another on its two lower ones */
@@ -718,6 +723,7 @@ static void ExteriaCardRadii(ExteriaRowPlace place, CGFloat *top, CGFloat *botto
 @interface ExteriaSettingsCell : UITableViewCell {
     UIView *_card;
     CALayer *_shape;
+    UIView *_separator;
     UIImageView *_tile;
     UIImageView *_trailing;
     UILabel *_title;
@@ -764,6 +770,9 @@ static void ExteriaCardRadii(ExteriaRowPlace place, CGFloat *top, CGFloat *botto
     CGFloat side = 2 * CARD_RADIUS + 2;
     _shape.contentsCenter = CGRectMake(CARD_RADIUS / side, CARD_RADIUS / side, 2 / side, 2 / side);
     [_card.layer addSublayer:_shape];
+    _separator = [[UIView alloc] init];
+    _separator.userInteractionEnabled = NO;
+    [_card addSubview:_separator];
     _tile = [[UIImageView alloc] init];
     [_card addSubview:_tile];
     _trailing = [[UIImageView alloc] init];
@@ -823,6 +832,7 @@ static void ExteriaCardRadii(ExteriaRowPlace place, CGFloat *top, CGFloat *botto
 - (void)dealloc {
     [_card release];
     [_shape release];
+    [_separator release];
     [_tile release];
     [_trailing release];
     [_title release];
@@ -907,6 +917,8 @@ static UIImage *ExteriaBatteryImage(float fill, UIColor *color) {
     [_row release];
     _row = row;
     _place = place;
+    _separator.hidden = !ExteriaThemeIsApple() || place == ExteriaRowPlaceLast || place == ExteriaRowPlaceOnly;
+    _separator.backgroundColor = ExteriaColorHairline();
     /* the picture of the card depends on the place and the colors only, so a scroll that lays the cell out again does not look it up again */
     CGFloat top, bottom;
     ExteriaCardRadii(place, &top, &bottom);
@@ -955,10 +967,12 @@ static UIImage *ExteriaBatteryImage(float fill, UIColor *color) {
         _emojiValue.entities = [NSArray arrayWithObject:entity];
     } else _emojiValue.entities = nil;
     _switch.hidden = !row.hasSwitch;
+    _switch.accessibilityLabel = row.title;
     _switch.on = row.on;
     _check.hidden = !row.checked;
     _check.image = row.checked ? ExteriaSymbolImage(ExteriaSymbolCheckMark(), 22, ExteriaColorAccent()) : nil;
     _slider.hidden = !row.hasSlider;
+    _slider.accessibilityLabel = row.title;
     BOOL level = row.hasLevel;
     _levelBadge.hidden = _leftLabel.hidden = _rightLabel.hidden = _middle.hidden = _battery.hidden = !level;
     if (level) {
@@ -1030,13 +1044,15 @@ static UIImage *ExteriaBatteryImage(float fill, UIColor *color) {
     CGFloat left = ICON_PAD;
     if (!_tile.hidden) {
         _tile.frame = CGRectMake(ICON_PAD, session ? 9 : (height - iconSide) / 2, iconSide, iconSide);
-        left = CGRectGetMaxX(_tile.frame) + (session ? 14 : 18);
+        left = CGRectGetMaxX(_tile.frame) + (session ? 14 : TILE_GAP);
         /* the glyph of an action row has no circle around it, so its text sits closer */
         if (_row.destructive) {
             _tile.frame = CGRectMake(ICON_PAD, (height - 26) / 2, 26, 26);
             left = CGRectGetMaxX(_tile.frame) + 14;
         }
     }
+    CGFloat pixel = 1.0 / ExteriaScreenScale();
+    _separator.frame = CGRectMake(left, height - pixel, MAX(0, width - left), pixel);
     CGFloat right = ICON_PAD;
     if (!_switch.hidden) {
         CGSize size = _switch.frame.size;
@@ -1158,6 +1174,7 @@ static UIImage *ExteriaBatteryImage(float fill, UIColor *color) {
     CGFloat _cardFade;
     UIButton *_back;
     UILabel *_titleLabel;
+    UIView *_titleSurface;
     UIButton *_searchButton;
     UITextField *_searchField;
     UILabel *_emptyLabel;
@@ -1190,7 +1207,7 @@ static UIImage *ExteriaBatteryImage(float fill, UIColor *color) {
 - (CGFloat)titleAlpha { return _titleAlpha; }
 - (void)setTitleAlpha:(CGFloat)alpha {
     _titleAlpha = alpha;
-    _titleLabel.alpha = alpha;
+    (_titleSurface ?: _titleLabel).alpha = alpha;
 }
 
 - (CGFloat)barFill { return _barFill; }
@@ -1252,6 +1269,7 @@ static UIImage *ExteriaBatteryImage(float fill, UIColor *color) {
     [_pageTitle release];
     _pageTitle = [title copy];
     _titleLabel.text = _pageTitle;
+    if (_titleLabel && ExteriaThemeIsApple()) [self.view setNeedsLayout];
     self.title = _pageTitle;
     [self showClassicTitle];
 }
@@ -1470,7 +1488,7 @@ static UIImage *ExteriaBatteryImage(float fill, UIColor *color) {
     _barBackground.hidden = NO;
     _barBackground.alpha = 1;
     _back.hidden = NO;
-    _titleLabel.hidden = YES;
+    (_titleSurface ?: _titleLabel).hidden = YES;
     _leadingView.hidden = YES;
     _searchButton.hidden = YES;
     for (UIView *view in _barViews) view.hidden = YES;
@@ -1483,7 +1501,7 @@ static UIImage *ExteriaBatteryImage(float fill, UIColor *color) {
     _table.tableHeaderView = nil;
     [self rebuildFlat];
     [_table reloadData];
-    [_table setContentOffset:CGPointZero animated:NO];
+    [_table setContentOffset:CGPointMake(0, -_table.contentInset.top) animated:NO];
     [self searchDidChangeState];
     [self.view setNeedsLayout];
     [_searchField becomeFirstResponder];
@@ -1499,7 +1517,7 @@ static UIImage *ExteriaBatteryImage(float fill, UIColor *color) {
     [_searchField resignFirstResponder];
     _searching = NO;
     _searchField.hidden = YES;
-    _titleLabel.hidden = NO;
+    (_titleSurface ?: _titleLabel).hidden = NO;
     _leadingView.hidden = NO;
     _searchButton.hidden = !_searchable;
     for (UIView *view in _barViews) view.hidden = NO;
@@ -1536,7 +1554,7 @@ static UIImage *ExteriaBatteryImage(float fill, UIColor *color) {
     _searchSections = [[self sectionsForSearchQuery:query] retain];
     [self rebuildFlat];
     [_table reloadData];
-    [_table setContentOffset:CGPointZero animated:NO];
+    [_table setContentOffset:CGPointMake(0, -_table.contentInset.top) animated:NO];
     [self refreshEmptyLabel];
 }
 
@@ -1643,7 +1661,9 @@ static UIImage *ExteriaBatteryImage(float fill, UIColor *color) {
 - (void)buildModernChromeInRoot:(UIView *)root {
     _backdrop = [[ExteriaWaveBackgroundView alloc] initWithFrame:root.bounds];
     _backdrop.plain = YES;
-    _backdrop.animated = YES;
+    _backdrop.animated = !ExteriaThemeIsApple();
+    _backdrop.hidden = ExteriaThemeIsApple();
+    if (ExteriaThemeIsApple()) root.backgroundColor = ExteriaColorBackdrop();
     /* the table is made once and stays through every change of colors; only its rows are drawn again */
     if (_table) {
         [root insertSubview:_backdrop atIndex:0];
@@ -1667,7 +1687,8 @@ static UIImage *ExteriaBatteryImage(float fill, UIColor *color) {
         [root insertSubview:_underlay aboveSubview:_backdrop];
     }
     _barBackground = [[UIView alloc] init];
-    _barBackground.backgroundColor = ExteriaImportedThemeColor("root.navBar.background") ?: [ExteriaColorScreen() colorWithAlphaComponent:0.94];
+    _barBackground.backgroundColor = ExteriaThemeIsApple() ? [UIColor clearColor] :
+        (ExteriaImportedThemeColor("root.navBar.background") ?: [ExteriaColorScreen() colorWithAlphaComponent:0.94]);
     _barBackground.alpha = _barFill;
     _barBackground.hidden = !_contentUnderBar;
     [root addSubview:_barBackground];
@@ -1688,8 +1709,10 @@ static UIImage *ExteriaBatteryImage(float fill, UIColor *color) {
     _titleLabel.backgroundColor = [UIColor clearColor];
     _titleLabel.textColor = ExteriaImportedThemeColor("root.navBar.primaryText") ?: ExteriaColorTitle();
     _titleLabel.text = _pageTitle;
-    _titleLabel.alpha = _titleAlpha;
-    [root addSubview:_titleLabel];
+    if (ExteriaThemeIsApple()) _titleSurface = ExteriaAppleSurfaceBehindLabel(_titleLabel, 20, NO);
+    UIView *title = _titleSurface ?: _titleLabel;
+    title.alpha = _titleAlpha;
+    [root addSubview:title];
     for (UIView *view in _barViews) [root addSubview:view];
     if (_leadingView) [root addSubview:_leadingView];
     _searchButton = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
@@ -1706,6 +1729,14 @@ static UIImage *ExteriaBatteryImage(float fill, UIColor *color) {
     _searchField.returnKeyType = UIReturnKeySearch;
     _searchField.autocorrectionType = UITextAutocorrectionTypeNo;
     _searchField.clearButtonMode = UITextFieldViewModeWhileEditing;
+    if (ExteriaThemeIsApple()) {
+        ExteriaAppleSurface(_back, 22);
+        ExteriaAppleSurface(_searchButton, 22);
+        ExteriaAppleSurface(_searchField, 18);
+        _searchField.leftView = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, 12, 36)] autorelease];
+        _searchField.leftViewMode = UITextFieldViewModeAlways;
+        _titleLabel.textAlignment = ExteriaTextAlignmentCenter;
+    }
     _searchField.delegate = self;
     _searchField.placeholder = NSLocalizedString(@"settings.search", nil);
     _searchField.hidden = YES;
@@ -1720,7 +1751,7 @@ static UIImage *ExteriaBatteryImage(float fill, UIColor *color) {
     /* the underlay belongs to whoever set it and goes back under the new table */
     [_underlay removeFromSuperview];
     NSMutableArray *retired = [NSMutableArray array];
-    for (UIView *view in [NSArray arrayWithObjects:_backdrop, _barBackground, _emptyLabel, _back, _titleLabel, _searchButton, _searchField, nil]) {
+    for (UIView *view in [NSArray arrayWithObjects:_backdrop, _barBackground, _emptyLabel, _back, _titleSurface ?: _titleLabel, _searchButton, _searchField, nil]) {
         [view removeFromSuperview];
         [retired addObject:view];
     }
@@ -1734,6 +1765,7 @@ static UIImage *ExteriaBatteryImage(float fill, UIColor *color) {
     _back = nil;
     [_titleLabel release];
     _titleLabel = nil;
+    _titleSurface = nil;
     [_searchButton release];
     _searchButton = nil;
     [_searchField release];
@@ -1826,10 +1858,11 @@ static UIImage *ExteriaBatteryImage(float fill, UIColor *color) {
     _underlay.frame = self.view.bounds;
     /* a picture over the whole page covers the waves, which would still draw every frame under it */
     BOOL covered = _underlay.subviews.count > 0;
-    _backdrop.hidden = covered;
-    _backdrop.animated = !covered;
-    _back.frame = CGRectMake(left + 6, top + 6, 44, 44);
-    _titleLabel.font = ExteriaFontSemibold(22);
+    BOOL apple = ExteriaThemeIsApple();
+    _backdrop.hidden = apple || covered;
+    _backdrop.animated = !apple && !covered;
+    _back.frame = CGRectMake(left + (apple ? 8 : 6), top + (BAR_HEIGHT - 44) / 2, 44, 44);
+    _titleLabel.font = ExteriaFontSemibold(apple ? 17 : 22);
     CGFloat right = edge - 8;
     for (UIView *view in [_barViews reverseObjectEnumerator]) {
         CGRect frame = view.frame;
@@ -1845,20 +1878,33 @@ static UIImage *ExteriaBatteryImage(float fill, UIColor *color) {
     BOOL arrow = _searching || (_showsBack && !ExteriaIsDetailRoot(self));
     _back.hidden = !arrow;
     CGFloat titleLeft = arrow ? left + 62 : left + 20;
-    _titleLabel.frame = CGRectMake(titleLeft, top, MAX(0, right - titleLeft), BAR_HEIGHT);
+    if (apple) {
+        _titleSurface.hidden = _searching || !_titleLabel.text.length;
+        CGFloat leading = arrow ? 60 : (_leadingView ? 16 + _leadingView.bounds.size.width : 8);
+        CGFloat limit = MIN(300, MAX(112, ceil([_titleLabel sizeThatFits:CGSizeMake(300, 40)].width) + 32));
+        _titleSurface.frame = ExteriaAppleTitleFrame(column, top + 2, leading, edge - right + 4, limit);
+    } else {
+        _titleLabel.frame = CGRectMake(titleLeft, top, MAX(0, right - titleLeft), BAR_HEIGHT);
+    }
     if (_leadingView) {
         CGRect frame = _leadingView.frame;
-        frame.origin = CGPointMake(titleLeft - 8, top + (BAR_HEIGHT - frame.size.height) / 2);
+        frame.origin = CGPointMake(apple ? left + 8 : titleLeft - 8, top + (BAR_HEIGHT - frame.size.height) / 2);
         _leadingView.frame = frame;
     }
-    _searchField.font = ExteriaFontRegular(18);
-    _searchField.frame = CGRectMake(titleLeft, top + (BAR_HEIGHT - 32) / 2, MAX(0, edge - 12 - titleLeft), 32);
-    CGFloat tableTop = (_contentUnderBar && !_searching) ? top : top + BAR_HEIGHT;
+    CGFloat fieldHeight = apple ? 36 : 32;
+    _searchField.font = ExteriaFontRegular(apple ? 17 : 18);
+    _searchField.frame = CGRectMake(titleLeft, top + (BAR_HEIGHT - fieldHeight) / 2, MAX(0, edge - 12 - titleLeft), fieldHeight);
+    BOOL under = _contentUnderBar && !_searching;
+    CGFloat tableTop = apple ? 0 : (under ? top : top + BAR_HEIGHT);
+    CGFloat reserve = apple ? top + (under ? 0 : BAR_HEIGHT) : 0;
+    BOOL followTop = _table.contentInset.top != reserve && _table.contentOffset.y <= -_table.contentInset.top + 0.5;
     _emptyLabel.font = ExteriaFontRegular(16);
     _emptyLabel.frame = CGRectMake(left + 24, tableTop + 60, MAX(0, column.size.width - 48), 24);
     _barBackground.frame = CGRectMake(0, 0, size.width, top + BAR_HEIGHT);
     _table.frame = CGRectMake(left, tableTop, column.size.width, size.height - tableTop);
-    _table.contentInset = UIEdgeInsetsMake(0, 0, MAX(_bottomInset, insets.bottom) + 16, 0);
+    _table.contentInset = UIEdgeInsetsMake(reserve, 0, MAX(_bottomInset, insets.bottom) + 16, 0);
+    if (apple) _table.scrollIndicatorInsets = UIEdgeInsetsMake(top + BAR_HEIGHT, 0, _table.contentInset.bottom, 0);
+    if (followTop) _table.contentOffset = CGPointMake(0, -reserve);
     if (_headerView) {
         CGRect frame = _headerView.frame;
         if (frame.size.width != column.size.width) {
@@ -2235,8 +2281,8 @@ static CGFloat ExteriaClassicRowHeight(ExteriaSettingsRow *row, CGFloat tableWid
     }
     NSDictionary *item = [self itemAt:indexPath];
     switch ([[item objectForKey:@"kind"] intValue]) {
-    case ExteriaFlatHeader: return [self sectionTextHeight:[item objectForKey:@"text"] width:tableView.bounds.size.width font:ExteriaFontSemibold(15) minimum:44];
-    case ExteriaFlatSpace: return 14;
+    case ExteriaFlatHeader: return [self sectionTextHeight:[item objectForKey:@"text"] width:tableView.bounds.size.width font:ExteriaThemeIsApple() ? ExteriaFontRegular(13) : ExteriaFontSemibold(15) minimum:ExteriaThemeIsApple() ? 32 : 44];
+    case ExteriaFlatSpace: return ExteriaThemeIsApple() ? 16 : 14;
     case ExteriaFlatFooter: return [self sectionTextHeight:[item objectForKey:@"text"] width:tableView.bounds.size.width font:ExteriaFontRegular([[item objectForKey:@"center"] boolValue] ? 14 : 13) minimum:0];
     default: {
         ExteriaRowPlace place = (ExteriaRowPlace)[[item objectForKey:@"place"] intValue];
@@ -2469,7 +2515,7 @@ static UIColor *ExteriaErrorContainerColor(void) {
         wash.alpha = 0;
         [leaving addObject:[NSArray arrayWithObjects:shown, wash, nil]];
     }
-    if (!leaving.count || ExteriaReduceMotionEnabled()) {
+    if (!leaving.count || ExteriaReduceMotionEnabled() || ExteriaThemeIsApple()) {
         finish();
         return;
     }

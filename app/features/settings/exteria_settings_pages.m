@@ -255,7 +255,8 @@
 }
 
 - (void)rebuild {
-    self.sections = [NSArray arrayWithObjects:[self layoutSection], [self avatarSection], [self chatListSection], [self effectsSection], [self foldersSection], [self cardsSection], nil];
+    if (ExteriaThemeIsApple()) self.sections = [NSArray arrayWithObjects:[self chatListSection], [self effectsSection], [self foldersSection], nil];
+    else self.sections = [NSArray arrayWithObjects:[self layoutSection], [self avatarSection], [self chatListSection], [self effectsSection], [self foldersSection], [self cardsSection], nil];
     [self reloadSettings];
 }
 

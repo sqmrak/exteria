@@ -8,6 +8,7 @@
 #import "exteria_session_channels.h"
 #import "exteria_splash_view.h"
 #import "exteria_theme.h"
+#import "exteria_apple_surface.h"
 #import "exteria_wave_background_view.h"
 #include "exteria_list_state.h"
 #import "exteria_time.h"
@@ -21,6 +22,7 @@
     CGFloat _bottomInset;
     ExteriaWaveBackgroundView *_backdrop;
     UIView *_barShade;
+    UIView *_titleSurface;
     ExteriaConnectingLabel *_titleLabel;
     UILabel *_subtitleLabel;
     NSString *_subheading;
@@ -72,6 +74,7 @@
     [_table release];
     [_heading release];
     [_backdrop release];
+    [_titleSurface release];
     [_barShade release];
     [_titleLabel release];
     [_subtitleLabel release];
@@ -180,6 +183,15 @@
     _barShade.userInteractionEnabled = NO;
     [root addSubview:_barShade];
 
+    if (ExteriaThemeIsApple()) {
+        _barShade.hidden = YES;
+        ExteriaAppleSurfaceTintedFill(_barShade, 0.80, 0.36);
+        _barShade.alpha = 1;
+        _titleSurface = [[UIView alloc] init];
+        _titleSurface.userInteractionEnabled = NO;
+        ExteriaAppleSurface(_titleSurface, 20);
+        [root addSubview:_titleSurface];
+    }
     _titleLabel = [[ExteriaConnectingLabel alloc] init];
     _titleLabel.backgroundColor = [UIColor clearColor];
     _titleLabel.textColor = ExteriaColorTitle();
@@ -196,7 +208,11 @@
 
     _back = [[ExteriaBarButton alloc] init];
     _back.chevron = YES;
-    _back.title = NSLocalizedString(@"phone.back", nil);
+    _back.title = _titleSurface ? @"" : NSLocalizedString(@"phone.back", nil);
+    if (_titleSurface) {
+        _back.accessibilityLabel = NSLocalizedString(@"phone.back", nil);
+        ExteriaAppleSurface(_back, 20);
+    }
     _back.hidden = !_showsBack;
     [_back addTarget:self action:@selector(goBack) forControlEvents:UIControlEventTouchUpInside];
     [root addSubview:_back];
@@ -354,6 +370,11 @@
 - (void)scrollViewDidScroll:(UIScrollView *)scrollView {
     if (scrollView != _table) return;
     CGFloat distance = scrollView.contentOffset.y + scrollView.contentInset.top;
+    if (_titleSurface) {
+        /* keep the ios 8 blur at full view alpha so UIKit can composite the rows behind it */
+        _barShade.hidden = !_titleOnLeft || !_contentUnderBar || distance <= 0.5;
+        return;
+    }
     if (!_contentUnderBar) {
         _barShade.alpha = MIN(1.0f, MAX(0.0f, distance / 32.0f));
         return;
@@ -446,7 +467,18 @@
     _back.frame = CGRectMake(left, insets.top, 96, BAR_HEIGHT);
     /* the only page of the right pane of a tablet has no left pane to go back to */
     _back.hidden = !_showsBack || ExteriaIsDetailRoot(self);
-    if (_titleOnLeft) {
+    if (_titleSurface) {
+        CGFloat accessory = _barAccessory ? MAX(44, _barAccessory.bounds.size.width) : 0;
+        _back.frame = CGRectMake(left + 8, insets.top + 2, 40, 40);
+        CGFloat leading = !_back.hidden ? 56 : (_titleOnLeft || accessory > 0 ? 60 : 8);
+        CGFloat trailing = _titleOnLeft ? leading : (accessory > 0 ? accessory + 16 : 8);
+        _titleSurface.hidden = _titleOnLeft;
+        _titleSurface.frame = ExteriaAppleTitleFrame(column, insets.top + 2, leading, trailing, 240);
+        _titleLabel.font = ExteriaFontSemibold(_titleOnLeft ? 19 : 17);
+        _titleLabel.textAlignment = ExteriaTextAlignmentCenter;
+        _titleLabel.frame = CGRectInset(_titleSurface.frame, 8, 0);
+        _barAccessory.frame = CGRectMake(edge - accessory - 8, insets.top, accessory, BAR_HEIGHT);
+    } else if (_titleOnLeft) {
         /* the title lines up with the field under it, and the accessory takes the other end of the bar */
         CGFloat accessoryWidth = _barAccessory ? MAX(52, _barAccessory.bounds.size.width) : 0;
         _titleLabel.textAlignment = ExteriaTextAlignmentLeft;
@@ -465,20 +497,24 @@
     BOOL twoLines = _subheading.length > 0 && !_titleOnLeft;
     _subtitleLabel.hidden = !twoLines;
     if (twoLines) {
-        _titleLabel.font = ExteriaFontBold(ExteriaIsPad() ? 22 : 18);
+        _titleLabel.font = _titleSurface ? ExteriaFontSemibold(17) : ExteriaFontBold(ExteriaIsPad() ? 22 : 18);
         _subtitleLabel.font = ExteriaFontRegular(13);
         CGRect title = _titleLabel.frame;
         _titleLabel.frame = CGRectMake(title.origin.x, insets.top + 5, title.size.width, 24);
         _subtitleLabel.frame = CGRectMake(title.origin.x, insets.top + 28, title.size.width, 18);
     }
-    CGFloat tableTop = _contentUnderBar ? insets.top : barBottom;
+    CGFloat tableTop = _titleSurface ? 0 : (_contentUnderBar ? insets.top : barBottom);
     CGFloat oldTop = _table.contentInset.top;
-    CGFloat newTop = _contentUnderBar ? BAR_HEIGHT : 0;
+    CGFloat newTop = barBottom - tableTop;
     BOOL atTop = _table.contentOffset.y <= -oldTop + 0.5;
     _table.frame = CGRectMake(left, tableTop, column.size.width, size.height - tableTop);
     _table.contentInset = UIEdgeInsetsMake(newTop, 0, MAX(_bottomInset, insets.bottom), 0);
     if (oldTop != newTop && atTop) _table.contentOffset = CGPointMake(_table.contentOffset.x, -newTop);
     _table.scrollIndicatorInsets = _table.contentInset;
+    if (_titleSurface) {
+        CGFloat distance = _table.contentOffset.y + newTop;
+        _barShade.hidden = !_titleOnLeft || !_contentUnderBar || distance <= 0.5;
+    }
     CGFloat contentTop = barBottom + _table.tableHeaderView.bounds.size.height;
     CGFloat midY = contentTop + MAX(0, size.height - contentTop - MAX(_bottomInset, insets.bottom)) / 2;
     _status.font = ExteriaFontRegular(16);

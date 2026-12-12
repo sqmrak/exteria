@@ -94,6 +94,7 @@
 #import "exteria_session_stickermanage.h"
 #import "exteria_split_controller.h"
 #import "exteria_theme.h"
+#import "exteria_apple_surface.h"
 #import "exteria_language.h"
 #import "exteria_lite_mode.h"
 #import "exteria_animation.h"
@@ -267,6 +268,7 @@ static NSString *ExteriaMessageSummary(ExteriaMessage *message);
     NSNumber *_accountId;
     UIView *_header;
     UIView *_headerLine;
+    UIView *_titleSurface;
     UIButton *_back;
     /* the unread messages of the other chats, over the arrow that goes back to them */
     UILabel *_backBadge;
@@ -658,6 +660,7 @@ static NSString *ExteriaMessageSummary(ExteriaMessage *message);
     [_table release];
     [_header release];
     [_headerLine release];
+    [_titleSurface release];
     [_back release];
     [_backBadge release];
     [_avatar release];
@@ -814,7 +817,7 @@ static UILabel *ExteriaChatLabel(UIColor *color, NSInteger alignment) {
 
 /* a window around an old message, a list of pins and the notes to oneself have no end that the other side writes at */
 - (BOOL)typingBubbleWanted {
-    return !_pinnedList && !_dialog.saved && !_window && _loadedFirst && _dialog.kind != EXTERIA_DIALOG_CHANNEL && [self typingText] != nil;
+    return !ExteriaThemeIsApple() && !_pinnedList && !_dialog.saved && !_window && _loadedFirst && _dialog.kind != EXTERIA_DIALOG_CHANNEL && [self typingText] != nil;
 }
 
 - (void)placeTypingBubble {
@@ -1068,13 +1071,12 @@ static UILabel *ExteriaChatLabel(UIColor *color, NSInteger alignment) {
         [_toEnd setImage:ExteriaClassicRoundButtonImage(ExteriaSymbolArrowDown, 44, NO) forState:UIControlStateNormal];
         [_toEnd setImage:ExteriaClassicRoundButtonImage(ExteriaSymbolArrowDown, 44, YES) forState:UIControlStateHighlighted];
     } else {
-        _toEnd.backgroundColor = ExteriaColorCard();
-        _toEnd.layer.cornerRadius = 22;
+        ExteriaPopupSurface(_toEnd, 22, ExteriaColorCard());
         _toEnd.layer.shadowColor = [UIColor blackColor].CGColor;
         _toEnd.layer.shadowOpacity = 0.25f;
         _toEnd.layer.shadowRadius = 5;
         _toEnd.layer.shadowOffset = CGSizeMake(0, 2);
-        [_toEnd setImage:ExteriaSymbolImage(ExteriaSymbolArrowDown, 20, ExteriaColorTitle()) forState:UIControlStateNormal];
+        [_toEnd setImage:ExteriaModernSymbolImage(ExteriaSymbolArrowDown, 20, ExteriaColorTitle()) forState:UIControlStateNormal];
     }
     [_toEnd addTarget:self action:@selector(toEndTapped) forControlEvents:UIControlEventTouchUpInside];
     _toEnd.accessibilityLabel = NSLocalizedString(@"chat.toend", nil);
@@ -1087,7 +1089,7 @@ static UILabel *ExteriaChatLabel(UIColor *color, NSInteger alignment) {
         [_reactionJump setBackgroundImage:ExteriaClassicRedRoundButtonImage(ExteriaSymbolHeart, 44, NO) forState:UIControlStateNormal];
         [_reactionJump setBackgroundImage:ExteriaClassicRedRoundButtonImage(ExteriaSymbolHeart, 44, YES) forState:UIControlStateHighlighted];
     } else {
-        _reactionJump.backgroundColor = ExteriaColorCard();
+        ExteriaPopupSurface(_reactionJump, 22, ExteriaColorCard());
         _reactionJump.layer.shadowColor = [UIColor blackColor].CGColor;
         _reactionJump.layer.shadowOpacity = 0.25f;
         _reactionJump.layer.shadowRadius = 5;
@@ -1172,7 +1174,7 @@ static UILabel *ExteriaChatLabel(UIColor *color, NSInteger alignment) {
     [_header addSubview:_headerLine];
     /* the arrow is a picture of the app in the color of the title, like the dots at the other end of the bar, and not a chevron drawn in the color of the accent */
     _back = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
-    [_back setImage:ExteriaSymbolImage(ExteriaSymbolBack, 22, ExteriaColorTitle()) forState:UIControlStateNormal];
+    [_back setImage:ExteriaSymbolImage(ExteriaSymbolBack, ExteriaThemeIsApple() ? 26 : 22, ExteriaColorTitle()) forState:UIControlStateNormal];
     _back.accessibilityLabel = NSLocalizedString(@"phone.back", nil);
     [_back addTarget:self action:@selector(goBack) forControlEvents:UIControlEventTouchUpInside];
     [_header addSubview:_back];
@@ -1225,6 +1227,32 @@ static UILabel *ExteriaChatLabel(UIColor *color, NSInteger alignment) {
     [_menuButton addTarget:self action:@selector(showChatMenu) forControlEvents:UIControlEventTouchUpInside];
     _menuButton.accessibilityLabel = NSLocalizedString(@"profile.more", nil);
     [_header addSubview:_menuButton];
+    if (ExteriaThemeIsApple()) {
+        _header.backgroundColor = [UIColor clearColor];
+        _headerLine.hidden = YES;
+        _titleSurface = [[UIView alloc] init];
+        _titleSurface.userInteractionEnabled = NO;
+        [_header insertSubview:_titleSurface atIndex:0];
+        CGFloat alpha = ExteriaThemeIsDark() ? 0.64 : 0.74;
+        ExteriaAppleSurfaceWithAlpha(_titleSurface, 20, alpha);
+        ExteriaAppleSurfaceWithAlpha(_back, 22, alpha);
+        if (_dock) ExteriaAppleSurfaceWithAlpha(_dock, 20, alpha);
+        ExteriaAppleSurfaceWithAlpha(_voiceBar, VOICE_HEIGHT / 2, alpha);
+        _backBadge.backgroundColor = ExteriaColorTitle();
+        _backBadge.textColor = ExteriaColorBar();
+        if (_topicIcon && !_pinnedList) {
+            ExteriaAppleSurfaceWithAlpha(_menuButton, 20, alpha);
+        } else {
+            _title.textAlignment = ExteriaTextAlignmentCenter;
+            _subtitle.textAlignment = ExteriaTextAlignmentCenter;
+            /* the portrait opens the menu, the name and status still open the profile */
+            [_menuButton setImage:nil forState:UIControlStateNormal];
+            _menuButton.layer.cornerRadius = 20;
+            _menuButton.layer.borderWidth = 1.0 / ExteriaScreenScale();
+            _menuButton.layer.borderColor = _back.layer.borderColor;
+            _avatar.userInteractionEnabled = NO;
+        }
+    }
     if (_pinnedList) {
         /* the list of pinned messages has a title and no picture, status, menu or field */
         _avatar.hidden = YES;
@@ -2503,7 +2531,12 @@ enum { ExteriaChatAlertStylePlainTextInput = 2 };
     _searchBar = [[ExteriaChatSearchBar alloc] init];
     _searchBar.changeHandler = ^(NSString *text) { [(ExteriaChatController *)weak.target chatSearchChanged:text]; };
     _searchBar.cancelHandler = ^{ [(ExteriaChatController *)weak.target endChatSearch]; };
-    [_header addSubview:_searchBar];
+    if (_titleSurface) {
+        _header.hidden = YES;
+        [self.view addSubview:_searchBar];
+    } else {
+        [_header addSubview:_searchBar];
+    }
     _searchNav = [[ExteriaChatSearchNav alloc] init];
     _searchNav.olderHandler = ^{ [(ExteriaChatController *)weak.target stepChatSearch:1]; };
     _searchNav.newerHandler = ^{ [(ExteriaChatController *)weak.target stepChatSearch:-1]; };
@@ -2521,6 +2554,7 @@ enum { ExteriaChatAlertStylePlainTextInput = 2 };
     _searchBar.cancelHandler = nil;
     _searchNav.olderHandler = nil;
     _searchNav.newerHandler = nil;
+    if (_titleSurface) _header.hidden = NO;
     [_searchBar removeFromSuperview];
     [_searchNav removeFromSuperview];
     [_searchBar release];
@@ -2918,7 +2952,8 @@ static NSString *ExteriaBareEmoji(NSString *emoji) {
     CGRect column = ExteriaContentColumn(size, insets, EXTERIA_COLUMN_CHAT);
     CGFloat left = column.origin.x, width = column.size.width, edge = CGRectGetMaxX(column);
     /* a classic chat sits under the system's own bar, which the view already starts below or reports in the top inset */
-    CGFloat headerHeight = ExteriaThemeIsClassic() ? insets.top : insets.top + BAR_HEIGHT;
+    BOOL floating = _titleSurface != nil;
+    CGFloat headerHeight = ExteriaThemeIsClassic() ? insets.top : insets.top + (floating ? 56 : BAR_HEIGHT);
     CGFloat pinnedHeight = _pinnedBar.hidden || _pinnedBarCollapsing ? 0 : PINNED_HEIGHT;
     /* ios 5 sometimes loses the announcement of the keyboard going down (a panel or a keyboard taken away while another screen was over the chat), and the field then stays
        where the keyboard was, in the middle of the screen over an empty bar. with nothing to type in and no slide running, there is no keyboard to make room for */
@@ -2929,9 +2964,10 @@ static NSString *ExteriaBareEmoji(NSString *emoji) {
     _input.hidden = _pinnedList || hideReadOnly || _selecting || searching;
     CGFloat inputHeight = _pinnedList ? 0 : (searching ? EXTERIA_CHAT_SEARCH_NAV_HEIGHT : (_selecting ? [ExteriaSelectionBar height] : (hideReadOnly ? 0 : [_input preferredHeight])));
     CGFloat inputY = size.height - _keyboardOverlap - bottomPad - inputHeight;
-    /* the strip that names what the next send answers or changes stands right over the field, and the list ends above it */
+    /* the reply or edit strip stands directly above the field */
     CGFloat contextHeight = _context.hidden || _pinnedList ? 0 : [ExteriaComposeContext height];
-    _context.frame = CGRectMake(left, inputY - contextHeight, width, contextHeight);
+    CGFloat contextSide = floating ? 8 : 0;
+    _context.frame = CGRectMake(left + contextSide, inputY - contextHeight, width - contextSide * 2, contextHeight);
     _reactionPicker.frame = self.view.bounds;
     _wallpaper.frame = self.view.bounds;
     _snow.frame = self.view.bounds;
@@ -2942,27 +2978,55 @@ static NSString *ExteriaBareEmoji(NSString *emoji) {
     /* the only page of the right pane of a tablet has no left pane to go back to, so the title moves into the room the arrow leaves */
     BOOL alone = ExteriaIsDetailRoot(self);
     CGFloat badge = [self backBadgeWidth];
-    /* the count stands against the arrow, and the picture and the name move over by what it takes beyond the room the arrow leaves */
-    CGFloat shift = alone ? 36 : -MAX(0, badge - 14);
-    _back.hidden = alone;
-    _back.frame = CGRectMake(left, insets.top, 52, BAR_HEIGHT);
-    _backBadge.frame = CGRectMake(left + 30, insets.top + 9, badge, 18);
-    _avatar.frame = CGRectMake(left + 48 - shift, insets.top + 5, 34, 34);
-    _storyRing.frame = CGRectInset(_avatar.frame, -3, -3);
-    /* the classic icon stands in the box of the bar item, and this layout would move it to the place of the header's picture, outside the box where nothing shows it */
-    if (!ExteriaThemeIsClassic()) _topicIcon.frame = _avatar.frame;
-    _menuButton.frame = CGRectMake(edge - 48, insets.top, 44, BAR_HEIGHT);
-    CGFloat textX = left + (_pinnedList ? 60 : 90) - shift, textWidth = edge - textX - (_pinnedList ? 12 : 56);
-    BOOL hasStatus = _subtitle.text.length > 0;
+    BOOL hasStatus = !_subtitle.hidden && _subtitle.text.length > 0;
+    _back.hidden = floating ? self.navigationController == nil : alone;
     _title.font = ExteriaFontSemibold(17);
     _subtitle.font = ExteriaFontRegular(13);
-    _title.frame = CGRectMake(textX, insets.top + (hasStatus ? 4 : 11), textWidth, 22);
-    _subtitle.frame = CGRectMake(textX, insets.top + 25, textWidth, 16);
+    if (floating) {
+        CGFloat y = insets.top + 10;
+        CGFloat backWidth = badge > 0 ? 44 + badge : 44;
+        _back.frame = CGRectMake(left + 8, y - 2, backWidth, 44);
+        _back.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
+        _back.contentEdgeInsets = UIEdgeInsetsMake(0, 9, 0, 0);
+        _backBadge.frame = CGRectMake(left + 44, y + 11, badge, 18);
+        _menuButton.frame = CGRectMake(edge - 48, y, 40, 40);
+        BOOL topic = _topicIcon && !_pinnedList;
+        _titleSurface.frame = ExteriaAppleTitleFrame(column, y, _back.hidden ? 8 : backWidth + 16, _pinnedList ? 8 : 56, topic ? 360 : 300);
+        CGFloat x = CGRectGetMinX(_titleSurface.frame);
+        CGFloat span = _titleSurface.bounds.size.width;
+        _avatar.frame = CGRectInset(_menuButton.frame, 3, 3);
+        _topicIcon.hidden = !topic;
+        _topicIcon.frame = CGRectMake(x + 7, y + 4, 32, 32);
+        CGFloat textX = x + (topic ? 44 : 10);
+        CGFloat textWidth = MAX(0, x + span - 10 - textX);
+        _title.frame = CGRectMake(textX, y + (hasStatus ? 1 : 9), textWidth, 22);
+        _subtitle.frame = CGRectMake(textX, y + 22, textWidth, 16);
+    } else {
+        /* the count stands against the arrow, and the picture and the name move over by what it takes beyond the room the arrow leaves */
+        CGFloat shift = alone ? 36 : -MAX(0, badge - 14);
+        _back.frame = CGRectMake(left, insets.top, 52, BAR_HEIGHT);
+        _backBadge.frame = CGRectMake(left + 30, insets.top + 9, badge, 18);
+        _avatar.frame = CGRectMake(left + 48 - shift, insets.top + 5, 34, 34);
+        /* the classic icon stands in the box of the bar item, and this layout would move it to the place of the header's picture, outside the box where nothing shows it */
+        if (!ExteriaThemeIsClassic()) _topicIcon.frame = _avatar.frame;
+        _menuButton.frame = CGRectMake(edge - 48, insets.top, 44, BAR_HEIGHT);
+        CGFloat textX = left + (_pinnedList ? 60 : 90) - shift, textWidth = edge - textX - (_pinnedList ? 12 : 56);
+        _title.frame = CGRectMake(textX, insets.top + (hasStatus ? 4 : 11), textWidth, 22);
+        _subtitle.frame = CGRectMake(textX, insets.top + 25, textWidth, 16);
+    }
+    _storyRing.frame = CGRectInset(_avatar.frame, -3, -3);
     _input.frame = CGRectMake(left, inputY, width, inputHeight + bottomPad);
-    _searchBar.frame = CGRectMake(0, 0, size.width, headerHeight - 1.0 / ExteriaScreenScale());
-    _searchNav.frame = CGRectMake(left, inputY, width, inputHeight + bottomPad);
-    _selectionBar.frame = _input.frame;
+    if (floating) {
+        _searchBar.frame = CGRectMake(left, insets.top + 4, width, EXTERIA_CHAT_SEARCH_BAR_HEIGHT);
+        _searchNav.frame = CGRectMake(left + 8, inputY - 4, width - 16, EXTERIA_CHAT_SEARCH_NAV_HEIGHT);
+        _selectionBar.frame = CGRectMake(left + 8, inputY - 4, width - 16, [ExteriaSelectionBar height]);
+    } else {
+        _searchBar.frame = CGRectMake(0, 0, size.width, headerHeight - 1.0 / ExteriaScreenScale());
+        _searchNav.frame = CGRectMake(left, inputY, width, inputHeight + bottomPad);
+        _selectionBar.frame = _input.frame;
+    }
     BOOL wasBottom = _stickToBottom;
+    CGFloat before = exteria_scroll_readable_height(_table.bounds.size.height, _table.contentInset.bottom, 6);
     CGRect previousViewport = _table.frame;
     CGFloat previousOffset = _table.contentOffset.y;
     /* the modern chat holds the pinned message and the player in one card that floats under the header with room around it; the classic one keeps a bar and a strip */
@@ -2977,13 +3041,13 @@ static NSString *ExteriaBareEmoji(NSString *emoji) {
         _dock.frame = CGRectMake(left + side, top, width - 2 * side, pinnedHeight + playerHeight);
         _dock.hidden = !any;
         /* the list runs under the card, which keeps its first message clear with the inset below */
-        listTop = headerHeight;
+        listTop = floating ? 0 : headerHeight;
         headerHeight = top + pinnedHeight + playerHeight + (any ? gap : 0);
     } else {
         _pinnedBar.frame = CGRectMake(left, headerHeight, width, pinnedHeight);
         headerHeight += pinnedHeight;
         /* the pinned message stands right under the header and the strip is a pill under it, over the voice bar, as in the android client, which also gives the chat list beside it on a tablet a strip of its own */
-        listTop = headerHeight;
+        listTop = floating ? 0 : headerHeight;
         _miniPlayer.frame = CGRectMake(left, headerHeight, width, playerHeight);
         headerHeight += playerHeight;
     }
@@ -3005,16 +3069,21 @@ static NSString *ExteriaBareEmoji(NSString *emoji) {
     [self placeReactionJump];
     _toast.frame = CGRectMake(CGRectGetMidX(column) - 60, headerHeight + 10, 120, 28);
     CGFloat voiceHeight = _voiceBar.hidden ? 0 : VOICE_HEIGHT;
-    _voiceBar.frame = CGRectMake(left, headerHeight, width, voiceHeight);
+    CGFloat voiceSide = floating ? 8 : 0;
+    CGFloat voiceWidth = width - 2 * voiceSide;
+    _voiceBar.frame = CGRectMake(left + voiceSide, headerHeight, voiceWidth, voiceHeight);
     _voiceTitle.font = ExteriaFontSemibold(14);
     _voiceInfo.font = ExteriaFontRegular(12);
     _voiceJoin.font = ExteriaFontSemibold(13);
-    _voiceJoin.frame = CGRectMake(width - 112, (VOICE_HEIGHT - 28) / 2, 100, 28);
-    _voiceTitle.frame = CGRectMake(24, 5, width - 150, 18);
-    _voiceInfo.frame = CGRectMake(24, 23, width - 150, 16);
+    _voiceJoin.frame = CGRectMake(voiceWidth - 112, (VOICE_HEIGHT - 28) / 2, 100, 28);
+    _voiceTitle.frame = CGRectMake(24, 5, voiceWidth - 150, 18);
+    _voiceInfo.frame = CGRectMake(24, 23, voiceWidth - 150, 16);
     headerHeight += voiceHeight;
-    /* the list starts under the pill and the voice bar and keeps its first message clear of them with an inset, so the messages show through the gaps and the translucent card instead of being cut off at a hard edge */
-    CGRect viewport = CGRectMake(left, listTop, width, MAX(0, inputY - contextHeight - listTop));
+    /* draw behind the floating composer but keep the last message above it at rest */
+    CGFloat cover = floating ? inputHeight + bottomPad + contextHeight : 0;
+    CGRect viewport = CGRectMake(left, listTop, width, MAX(0, inputY - contextHeight + cover - listTop));
+    CGFloat after = exteria_scroll_readable_height(viewport.size.height, 6 + cover, 6);
+    BOOL viewportChanged = !CGRectEqualToRect(previousViewport, viewport) || before != after;
     if (!CGRectEqualToRect(_table.frame, viewport)) _table.frame = viewport;
     BOOL typingWasShown = _typingShown;
     [self placeTypingBubble];
@@ -3025,12 +3094,12 @@ static NSString *ExteriaBareEmoji(NSString *emoji) {
         suggestions.frame = CGRectMake(left, inputY - room, width, room);
     }
     [_bots layoutCardInRect:CGRectMake(left, headerHeight, width, MAX(0, inputY - headerHeight))];
-    UIEdgeInsets contentInset = UIEdgeInsetsMake(6 + headerHeight - listTop, 0, 6, 0);
+    UIEdgeInsets contentInset = UIEdgeInsetsMake(6 + headerHeight - listTop, 0, 6 + cover, 0);
     if (!UIEdgeInsetsEqualToEdgeInsets(_table.contentInset, contentInset)) {
         /* a list that stands at its first message follows the inset down, one that is read further on stays where it is */
         BOOL atFirst = fabs(_table.contentOffset.y + _table.contentInset.top) < 1;
         _table.contentInset = contentInset;
-        _table.scrollIndicatorInsets = UIEdgeInsetsMake(contentInset.top, 0, 0, 0);
+        _table.scrollIndicatorInsets = UIEdgeInsetsMake(contentInset.top, 0, cover, 0);
         if (atFirst && !_table.dragging && !_table.decelerating) _table.contentOffset = CGPointMake(0, -contentInset.top);
     }
     CGPoint middle = CGPointMake(CGRectGetMidX(column), headerHeight + (inputY - headerHeight) / 2);
@@ -3054,21 +3123,20 @@ static NSString *ExteriaBareEmoji(NSString *emoji) {
         [_table reloadData];
     }
     BOOL touching = _interacting || _table.dragging || _table.decelerating;
-    if (wasBottom && !touching && !CGRectEqualToRect(previousViewport, _table.frame)) {
+    if (wasBottom && !touching && viewportChanged) {
         [self scrollToBottomAnimated:NO];
     } else if (!wasBottom && !touching && _items.count && previousViewport.size.width == _table.frame.size.width) {
-        CGFloat shrink = previousViewport.size.height - _table.frame.size.height;
-        if (shrink != 0) {
+        if (before != after) {
             [_table layoutIfNeeded];
             double next = 0;
             /* UIKit may already clamp the offset when the keyboard closes, so adding the height to its new offset moves twice */
-            exteria_status status = exteria_scroll_resize(previousOffset, previousViewport.size.height, _table.bounds.size.height,
+            exteria_status status = exteria_scroll_resize(previousOffset, before, after,
                                                           [self scrollLimitMin], [self scrollLimitMax], &next);
             if (status == EXTERIA_OK) [_table setContentOffset:CGPointMake(0, (CGFloat)next) animated:NO];
             else NSLog(@"exteria: chat viewport resize failed: %s", exteria_status_name(status));
         }
     }
-    if (!CGRectEqualToRect(previousViewport, _table.frame))
+    if (viewportChanged)
         exteria_scroll_begin(&_scroll, _table.contentOffset.y, CFAbsoluteTimeGetCurrent());
     _layingOutChat = NO;
 }
@@ -3141,8 +3209,8 @@ static NSString *ExteriaBareEmoji(NSString *emoji) {
     if (!_backBadge) return;
     BOOL show = count > 0 && !ExteriaIsDetailRoot(self);
     NSString *text = count > 999 ? @"999+" : [NSString stringWithFormat:@"%ld", (long)count];
+    BOOL changed = _backBadge.hidden == show || (show && ![_backBadge.text isEqualToString:text]);
     if (show) _backBadge.text = text;
-    BOOL changed = _backBadge.hidden == show;
     _backBadge.hidden = !show;
     if (changed) [self.view setNeedsLayout];
 }
@@ -4091,12 +4159,23 @@ static NSString *const ExteriaListenedKey = @"exteria.voice.listened";
     }
 }
 
+/* rows behind the composer must not advance read receipts */
+- (NSArray *)readableRows {
+    if (!_titleSurface) return [_table indexPathsForVisibleRows];
+    CGRect area = _table.bounds;
+    CGFloat top = MAX(0, _table.contentInset.top - 6);
+    area.origin.y += top;
+    area.size.height = exteria_scroll_readable_height(area.size.height, _table.contentInset.bottom, 6) - top;
+    return area.size.height > 0 ? [_table indexPathsForRowsInRect:area] : nil;
+}
+
 - (void)markReadIfNeeded {
     if (!_visible || !_loadedFirst || _opening || _loadingWindow || _scrollTarget > 0 || _jumpLink || _pinnedList || ExteriaChatFlagGet(ExteriaChatFlagGhostNoRead)) return;
     [self scheduleVisibleMentionsRead];
     [self scheduleVisibleReactionsRead];
+    NSArray *rows = [self readableRows];
     int32_t newest = 0;
-    for (NSIndexPath *path in [_table indexPathsForVisibleRows]) {
+    for (NSIndexPath *path in rows) {
         if ((NSUInteger)path.row >= _items.count) continue;
         ExteriaChatItem *item = [_items objectAtIndex:(NSUInteger)path.row];
         ExteriaMessage *message = item.message;
@@ -4110,7 +4189,7 @@ static NSString *const ExteriaListenedKey = @"exteria.voice.listened";
     _markedRead = newest;
     /* the end of the chat is in view when the history has nothing newer to load and the last row is on the screen, so no message is left unread beyond the one marked */
     NSUInteger last = _items.count ? _items.count - 1 : NSNotFound;
-    BOOL toEnd = !_window && !_canLoadNewer && last != NSNotFound && [[_table indexPathsForVisibleRows] containsObject:[NSIndexPath indexPathForRow:(NSInteger)last inSection:0]];
+    BOOL toEnd = !_window && !_canLoadNewer && last != NSNotFound && [rows containsObject:[NSIndexPath indexPathForRow:(NSInteger)last inSection:0]];
     ExteriaWeakReference *weak = _weak;
     [_session markDialogRead:_dialog upTo:newest toEnd:toEnd completion:^(NSString *errorName) {
         ExteriaChatController *chat = weak.target;
@@ -4169,7 +4248,7 @@ static NSString *const ExteriaListenedKey = @"exteria.voice.listened";
 - (void)markVisibleMentionsRead {
     if (!_visible || _pinnedList || ExteriaChatFlagGet(ExteriaChatFlagGhostNoRead) || [UIApplication sharedApplication].applicationState != UIApplicationStateActive) return;
     NSMutableArray *ids = [NSMutableArray array];
-    for (NSIndexPath *path in [_table indexPathsForVisibleRows]) {
+    for (NSIndexPath *path in [self readableRows]) {
         if ((NSUInteger)path.row >= _items.count) continue;
         ExteriaMessage *message = ((ExteriaChatItem *)[_items objectAtIndex:(NSUInteger)path.row]).message;
         NSNumber *key = [NSNumber numberWithInt:message.messageId];
@@ -5059,11 +5138,17 @@ static void ExteriaRedrawTree(UIView *view) {
 
 - (void)animateEnterOfRows:(NSArray *)paths items:(NSArray *)items {
     BOOL zoom = ExteriaLiteEnabled(EXTERIA_LITE_CHAT_SCALE);
-    if (_stickToBottom) return;
+    BOOL apple = ExteriaThemeIsApple();
+    if (_stickToBottom && !apple) return;
     for (NSIndexPath *path in paths) {
         UITableViewCell *cell = [_table cellForRowAtIndexPath:path];
         if (!cell || (NSUInteger)path.row >= items.count) continue;
         ExteriaChatItem *item = [items objectAtIndex:(NSUInteger)path.row];
+        if (apple && item.message.outgoing && item.message.messageId <= 0) {
+            ExteriaAnimateEnter(cell, CGAffineTransformMakeTranslation(0, 20), 0.4, EXTERIA_MOTION_SPRING);
+            continue;
+        }
+        if (_stickToBottom) continue;
         if (item.kind == ExteriaChatItemPill) {
             ExteriaAnimateEnter(cell, CGAffineTransformIdentity, 0, EXTERIA_MOTION_ENTER);
             continue;
@@ -5413,7 +5498,7 @@ static void ExteriaRedrawTree(UIView *view) {
 - (void)markVisibleReactionsRead {
     if (!_visible || _pinnedList || !_unreadReactionIds.count || ExteriaChatFlagGet(ExteriaChatFlagGhostNoRead) || [UIApplication sharedApplication].applicationState != UIApplicationStateActive) return;
     BOOL seen = NO;
-    for (NSIndexPath *path in [_table indexPathsForVisibleRows]) {
+    for (NSIndexPath *path in [self readableRows]) {
         if ((NSUInteger)path.row >= _items.count) continue;
         ExteriaChatItem *item = [_items objectAtIndex:(NSUInteger)path.row];
         /* the day marker and the unread line are rows without a message, and arrayWithObject: throws on nil: on ios 6 that took the app down from this delayed call as soon as
@@ -6456,6 +6541,16 @@ static const ExteriaMessageActionRow ExteriaMessageActionRows[] = {
     {EXTERIA_ACTION_REPORT, ExteriaSymbolReport, @"chat.msg.report", YES},
 };
 
+static const ExteriaMessageActionRow ExteriaAppleMessageActions[] = {
+    {EXTERIA_ACTION_REPLY, ExteriaSymbolReply, @"chat.msg.reply", NO},
+    {EXTERIA_ACTION_COPY, ExteriaSymbolCopy, @"chat.msg.copy", NO},
+    {EXTERIA_ACTION_PIN, ExteriaSymbolPin, @"chat.msg.pin", NO},
+    {EXTERIA_ACTION_UNPIN, ExteriaSymbolUnpin, @"chat.msg.unpin", NO},
+    {EXTERIA_ACTION_FORWARD, ExteriaSymbolForward, @"chat.msg.forward", NO},
+    {EXTERIA_ACTION_DELETE, ExteriaSymbolTrash, @"chat.msg.delete", YES},
+    {EXTERIA_ACTION_SELECT, ExteriaSymbolSelect, @"chat.msg.select", NO},
+};
+
 static NSArray *ExteriaMenuItems(const ExteriaMessageActionRow *table, size_t count, uint32_t mask) {
     NSMutableArray *items = [NSMutableArray array];
     for (size_t i = 0; i < count; ++i) {
@@ -6549,8 +6644,16 @@ static NSArray *ExteriaMenuItems(const ExteriaMessageActionRow *table, size_t co
     int32_t messageId = message.messageId;
     ExteriaMessageMenu *menu = [[[ExteriaMessageMenu alloc] init] autorelease];
     menu.media = _media;
-    menu.icons = ExteriaMenuItems(ExteriaMessageActionIcons, sizeof(ExteriaMessageActionIcons) / sizeof(ExteriaMessageActionIcons[0]), mask);
-    NSMutableArray *rows = [NSMutableArray arrayWithArray:ExteriaMenuItems(ExteriaMessageActionRows, sizeof(ExteriaMessageActionRows) / sizeof(ExteriaMessageActionRows[0]), mask)];
+    NSMutableArray *rows = [NSMutableArray array];
+    if (ExteriaThemeIsApple()) {
+        size_t count = sizeof(ExteriaAppleMessageActions) / sizeof(ExteriaAppleMessageActions[0]);
+        [rows addObjectsFromArray:ExteriaMenuItems(ExteriaAppleMessageActions, count, mask)];
+        for (size_t i = 0; i < count; ++i) mask &= ~ExteriaAppleMessageActions[i].action;
+        [rows addObjectsFromArray:ExteriaMenuItems(ExteriaMessageActionIcons, sizeof(ExteriaMessageActionIcons) / sizeof(ExteriaMessageActionIcons[0]), mask)];
+    } else {
+        menu.icons = ExteriaMenuItems(ExteriaMessageActionIcons, sizeof(ExteriaMessageActionIcons) / sizeof(ExteriaMessageActionIcons[0]), mask);
+    }
+    [rows addObjectsFromArray:ExteriaMenuItems(ExteriaMessageActionRows, sizeof(ExteriaMessageActionRows) / sizeof(ExteriaMessageActionRows[0]), mask)];
     /* the items of plugins close the list; a text the person can read has to exist to be voiced or quoted, so a message with no text has none */
     NSArray *fromPlugins = message.text.length && message.messageId > 0 ? ExteriaPluginsMessageMenuItems() : nil;
     for (NSUInteger i = 0; i < fromPlugins.count; ++i) {
@@ -7269,6 +7372,7 @@ static NSDate *ExteriaReminderDate(NSUInteger choice) {
     _inputHiddenBeforeSelection = _input.hidden;
     _input.hidden = YES;
     _selectionBar.hidden = NO;
+    if (_titleSurface) ExteriaAnimateEnter(_selectionBar, CGAffineTransformMakeTranslation(0, 24), 0, EXTERIA_MOTION_APPLE_PEEK);
     [self refreshSelectionBar];
     [self refreshSelectionOnCells];
     [self relayoutAnimatedThen:nil];
@@ -8172,6 +8276,7 @@ static UIImage *ExteriaRoundTorchImage(UIColor *color) {
 }
 
 - (void)sendOutgoing:(ExteriaOutgoing *)outgoing {
+    if (ExteriaThemeIsApple() && ExteriaLiteSmoothTransitions()) ExteriaAnimateAppleWallpaper(_wallpaper, ExteriaThemeIsDark());
     ExteriaMessage *message = [ExteriaMessage pendingOutgoing:outgoing randomId:[self newRandomId] date:(int32_t)[[NSDate date] timeIntervalSince1970]];
     [self afterAppendingLocal:message];
     [self dispatchLocal:message];
@@ -8337,6 +8442,7 @@ static UIImage *ExteriaRoundTorchImage(UIColor *color) {
         return;
     }
     if (!parts.count) return;
+    if (ExteriaThemeIsApple() && ExteriaLiteSmoothTransitions()) ExteriaAnimateAppleWallpaper(_wallpaper, ExteriaThemeIsDark());
     BOOL first = YES;
     for (ExteriaTextPart *part in parts) {
         ExteriaMessage *message = [ExteriaMessage pendingText:part.text entities:part.entities randomId:[self newRandomId] date:(int32_t)[[NSDate date] timeIntervalSince1970]];

@@ -6,6 +6,7 @@
 #import "exteria_map_view.h"
 #import "exteria_session_bots.h"
 #import "exteria_theme.h"
+#import "exteria_apple_surface.h"
 #import "exteria_platform.h"
 #import "exteria_weak_reference.h"
 #import "exteria_alert.h"
@@ -24,6 +25,7 @@
     /* the modern top bar, which replaces the system bar; the classic style keeps the system one */
     UIView *_header;
     UILabel *_headerTitle;
+    UIView *_headerTitleSurface;
     ExteriaBarButton *_headerClose;
     UIButton *_headerAction;
     UIImage *_badgeSend, *_badgePlace, *_badgeIdle;
@@ -137,7 +139,6 @@ static UIImage *ExteriaLocationPlaceBadge(UIImage *icon) {
         _header=[[UIView alloc] init]; _header.backgroundColor=ExteriaColorBar();
         _headerTitle=[[UILabel alloc] init]; _headerTitle.backgroundColor=[UIColor clearColor]; _headerTitle.font=ExteriaFontSemibold(17);
         _headerTitle.textColor=ExteriaColorTitle(); _headerTitle.textAlignment=ExteriaTextAlignmentCenter; _headerTitle.text=self.title;
-        [_header addSubview:_headerTitle];
         _headerClose=[[ExteriaBarButton alloc] init]; _headerClose.title=NSLocalizedString(@"attach.cancel",nil);
         [_headerClose addTarget:self action:@selector(close) forControlEvents:UIControlEventTouchUpInside];
         [_header addSubview:_headerClose];
@@ -147,6 +148,13 @@ static UIImage *ExteriaLocationPlaceBadge(UIImage *icon) {
         [_headerAction addTarget:self action:_selection ? @selector(toggleSearch) : @selector(showActions) forControlEvents:UIControlEventTouchUpInside];
         _headerAction.hidden=_selection && _locationOnly;
         [_header addSubview:_headerAction];
+        if (ExteriaThemeIsApple()) {
+            _header.backgroundColor=[UIColor clearColor];
+            ExteriaAppleSurface(_headerClose,20);
+            ExteriaAppleSurface(_headerAction,20);
+            _headerTitleSurface=ExteriaAppleSurfaceBehindLabel(_headerTitle,20,NO);
+        }
+        [_header insertSubview:_headerTitleSurface ?: _headerTitle atIndex:0];
         _badgeSend=[ExteriaLocationBadge(ExteriaSymbolMapPin,ExteriaColorAccent()) retain];
         /* a place stands on a plain disc until its own picture comes; the pin is the sign of the chosen point alone */
         _badgePlace=[ExteriaLocationPlaceBadge(nil) retain];
@@ -210,9 +218,16 @@ static UIImage *ExteriaLocationPlaceBadge(UIImage *icon) {
         top=insets.top+MODERN_BAR_HEIGHT;
         _header.frame=CGRectMake(0,0,size.width,top);
         CGFloat barY=insets.top;
-        _headerClose.frame=CGRectMake(MAX(insets.left,0)+4,barY,88,MODERN_BAR_HEIGHT);
-        _headerAction.frame=CGRectMake(size.width-MAX(insets.right,0)-MODERN_BAR_HEIGHT-4,barY,MODERN_BAR_HEIGHT,MODERN_BAR_HEIGHT);
-        _headerTitle.frame=CGRectMake(100,barY,MAX(0,size.width-200),MODERN_BAR_HEIGHT);
+        if (ExteriaThemeIsApple()) {
+            CGRect column=ExteriaContentColumn(size,insets,EXTERIA_COLUMN_PAGE);
+            _headerClose.frame=CGRectMake(column.origin.x+8,barY+2,88,40);
+            _headerAction.frame=CGRectMake(CGRectGetMaxX(column)-48,barY+2,40,40);
+            _headerTitleSurface.frame=ExteriaAppleTitleFrame(column,barY+2,104,_headerAction.hidden ? 8 : 56,240);
+        } else {
+            _headerClose.frame=CGRectMake(MAX(insets.left,0)+4,barY,88,MODERN_BAR_HEIGHT);
+            _headerAction.frame=CGRectMake(size.width-MAX(insets.right,0)-MODERN_BAR_HEIGHT-4,barY,MODERN_BAR_HEIGHT,MODERN_BAR_HEIGHT);
+            _headerTitle.frame=CGRectMake(100,barY,MAX(0,size.width-200),MODERN_BAR_HEIGHT);
+        }
     }
     CGFloat searchHeight=_selection && _searchOpen ? 44 : 0;
     BOOL searching=_search.text.length>0;

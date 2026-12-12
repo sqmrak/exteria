@@ -1,5 +1,6 @@
 #import "exteria_sheet.h"
 
+#import "exteria_apple_surface.h"
 #import <QuartzCore/QuartzCore.h>
 
 #import "exteria_alert.h"
@@ -39,8 +40,7 @@ static UIView *ExteriaSheetCard(void) {
     UIView *card = [[[UIView alloc] init] autorelease];
     /* the classic card is a plate of polished metal, which is put on once the card has its size, and its shadow must not be clipped */
     if (ExteriaThemeIsClassic()) return card;
-    card.backgroundColor = ExteriaColorCard();
-    card.layer.cornerRadius = CARD_RADIUS;
+    ExteriaPopupSurface(card, CARD_RADIUS, ExteriaColorCard());
     card.layer.masksToBounds = YES;
     return card;
 }
@@ -125,9 +125,11 @@ static UILabel *ExteriaSheetLabel(UIFont *font, UIColor *color) {
     }
     CGFloat head = y;
     /* a long list scrolls inside the card, which keeps its room above the cancel card */
-    CGFloat cancelHeight = ROW_HEIGHT;
-    CGFloat limit = MAX(ROW_HEIGHT * 2, size.height - 120 - cancelHeight - GAP);
-    CGFloat rows = ROW_HEIGHT * (CGFloat)options.count;
+    BOOL apple = ExteriaThemeIsApple();
+    CGFloat rowHeight = apple ? 57 : ROW_HEIGHT;
+    CGFloat cancelHeight = rowHeight;
+    CGFloat limit = MAX(rowHeight * 2, size.height - 120 - cancelHeight - GAP);
+    CGFloat rows = rowHeight * (CGFloat)options.count;
     CGFloat cardHeight = MIN(head + rows, limit);
     UIScrollView *list = [[[UIScrollView alloc] initWithFrame:CGRectMake(0, head, width, cardHeight - head)] autorelease];
     list.contentSize = CGSizeMake(width, rows);
@@ -139,9 +141,9 @@ static UILabel *ExteriaSheetLabel(UIFont *font, UIColor *color) {
         list.layer.masksToBounds = YES;
     }
     for (NSUInteger i = 0; i < options.count; ++i) {
-        UIColor *color = [destructive containsIndex:i] ? (classic ? ExteriaClassicMenuRedColor() : ExteriaColorBadgeRed()) : ExteriaSheetText();
-        UIButton *button = [self buttonWithTitle:[options objectAtIndex:i] color:color font:classic ? [UIFont boldSystemFontOfSize:17] : ExteriaFontMedium(17) tag:(NSInteger)i];
-        button.frame = CGRectMake(0, ROW_HEIGHT * (CGFloat)i, width, ROW_HEIGHT);
+        UIColor *color = [destructive containsIndex:i] ? (classic ? ExteriaClassicMenuRedColor() : ExteriaColorBadgeRed()) : (apple ? ExteriaColorAccent() : ExteriaSheetText());
+        UIButton *button = [self buttonWithTitle:[options objectAtIndex:i] color:color font:classic ? [UIFont boldSystemFontOfSize:17] : (apple ? [UIFont systemFontOfSize:20] : ExteriaFontMedium(17)) tag:(NSInteger)i];
+        button.frame = CGRectMake(0, rowHeight * (CGFloat)i, width, rowHeight);
         [button addTarget:self action:@selector(picked:) forControlEvents:UIControlEventTouchUpInside];
         if (classic) {
             /* a dark groove over a lit line, the way the old menus split their rows */
@@ -167,7 +169,7 @@ static UILabel *ExteriaSheetLabel(UIFont *font, UIColor *color) {
 
     UIView *cancel = ExteriaSheetCard();
     cancel.frame = CGRectMake(0, cardHeight + GAP, width, cancelHeight);
-    UIButton *cancelButton = [self buttonWithTitle:cancelTitle color:classic ? [UIColor whiteColor] : ExteriaColorAccent() font:classic ? [UIFont boldSystemFontOfSize:17] : ExteriaFontSemibold(17) tag:-1];
+    UIButton *cancelButton = [self buttonWithTitle:cancelTitle color:classic ? [UIColor whiteColor] : ExteriaColorAccent() font:classic ? [UIFont boldSystemFontOfSize:17] : ExteriaFontSemibold(apple ? 20 : 17) tag:-1];
     cancelButton.frame = cancel.bounds;
     if (classic) {
         /* the cancel key is a glossy slate key of its own, apart from the plate, as on the old action sheets */
@@ -195,7 +197,8 @@ static UILabel *ExteriaSheetLabel(UIFont *font, UIColor *color) {
     ExteriaCacheForMotion(_stack);
     UIView *stack = _stack;
     ExteriaAnimateView(_dim, CGAffineTransformIdentity, 0.42, ExteriaPopupCurve(YES), nil);
-    ExteriaAnimateView(_stack, CGAffineTransformIdentity, 1, ExteriaPopupCurve(YES), ^(BOOL finished) {
+    ExteriaAnimateView(_stack, CGAffineTransformIdentity, 1,
+                       ExteriaThemeIsApple() ? EXTERIA_MOTION_CONTEXT_APPLE_ENTER : ExteriaPopupCurve(YES), ^(BOOL finished) {
         (void)finished;
         ExteriaUncacheAfterMotion(stack);
     });

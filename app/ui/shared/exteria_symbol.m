@@ -3,6 +3,182 @@
 #import "exteria_theme.h"
 #import "exteria_symbol_paths.h"
 
+static NSString *ExteriaAppleSymbolMaskName(ExteriaSymbol symbol) {
+    switch (symbol) {
+    case ExteriaSymbolSelect: return @"apple-glyph-select";
+    case ExteriaSymbolTrendingSticker: return @"apple-glyph-trending-sticker";
+    case ExteriaSymbolPlusCircle: return @"apple-glyph-pluscircle";
+    case ExteriaSymbolBookmark: return @"apple-glyph-bookmark";
+    case ExteriaSymbolPin:
+    case ExteriaSymbolPinLine: return @"apple-glyph-pin";
+    case ExteriaSymbolBellSlash:
+    case ExteriaSymbolBellMuted: return @"apple-glyph-bellslash";
+    case ExteriaSymbolChats: return @"apple-glyph-chats";
+    case ExteriaSymbolPerson:
+    case ExteriaSymbolMember: return @"apple-glyph-person";
+    case ExteriaSymbolGear:
+    case ExteriaSymbolSettingsOld: return @"apple-glyph-gear";
+    case ExteriaSymbolArchive: return @"apple-glyph-archive";
+    case ExteriaSymbolCheck:
+    case ExteriaSymbolMaterialCheck: return @"apple-glyph-check";
+    case ExteriaSymbolSmiley: return @"apple-glyph-smiley";
+    case ExteriaSymbolClock:
+    case ExteriaSymbolMaterialSchedule: return @"apple-glyph-clock";
+    case ExteriaSymbolArrowDown: return @"apple-glyph-arrowdown";
+    case ExteriaSymbolPlay: return @"apple-glyph-play";
+    case ExteriaSymbolDocument: return @"apple-glyph-document";
+    case ExteriaSymbolSticker: return @"apple-glyph-sticker";
+    case ExteriaSymbolVideoCamera:
+    case ExteriaSymbolMaterialVideocam: return @"apple-glyph-videocamera";
+    case ExteriaSymbolGallery: return @"apple-glyph-gallery";
+    case ExteriaSymbolLock: return @"apple-glyph-lock";
+    case ExteriaSymbolEllipsis:
+    case ExteriaSymbolEllipsisVertical: return @"apple-glyph-ellipsis";
+    case ExteriaSymbolMoon: return @"apple-glyph-moon";
+    case ExteriaSymbolGift: return @"apple-glyph-gift";
+    case ExteriaSymbolTrash: return @"apple-glyph-trash";
+    case ExteriaSymbolPhone: return @"apple-glyph-phone";
+    case ExteriaSymbolAt: return @"apple-glyph-at";
+    case ExteriaSymbolLogout: return @"apple-glyph-logout";
+    case ExteriaSymbolLink:
+    case ExteriaSymbolLinkStory: return @"apple-glyph-link";
+    case ExteriaSymbolPause: return @"apple-glyph-pause";
+    case ExteriaSymbolEyeSlash: return @"apple-glyph-eyeslash";
+    case ExteriaSymbolSpeaker: return @"apple-glyph-speaker";
+    case ExteriaSymbolSpeakerSlash: return @"apple-glyph-speakerslash";
+    case ExteriaSymbolShare:
+    case ExteriaSymbolShareOut: return @"apple-glyph-share";
+    case ExteriaSymbolPinnedList: return @"apple-glyph-pinnedlist";
+    case ExteriaSymbolBroom: return @"apple-glyph-broom";
+    case ExteriaSymbolExternalLink: return @"apple-glyph-externallink";
+    case ExteriaSymbolCopy: return @"apple-glyph-copy";
+    case ExteriaSymbolStars: return @"apple-glyph-stars";
+    case ExteriaSymbolDraw:
+    case ExteriaSymbolHeaderDraw: return @"apple-glyph-draw";
+    case ExteriaSymbolReport: return @"apple-glyph-report";
+    case ExteriaSymbolReply: return @"apple-glyph-reply";
+    case ExteriaSymbolForward: return @"apple-glyph-forward";
+    case ExteriaSymbolUnpin: return @"apple-glyph-unpin";
+    case ExteriaSymbolInfo: return @"apple-glyph-info";
+    case ExteriaSymbolBlock: return @"apple-glyph-block";
+    case ExteriaSymbolGlobe: return @"apple-glyph-globe";
+    case ExteriaSymbolTranslate: return @"apple-glyph-translate";
+    case ExteriaSymbolMessage: return @"apple-glyph-message";
+    case ExteriaSymbolQualitySD: return @"apple-glyph-qualitysd";
+    case ExteriaSymbolQualityHD: return @"apple-glyph-qualityhd";
+    case ExteriaSymbolCallback: return @"apple-glyph-callback";
+    case ExteriaSymbolVideoCallMenu: return @"apple-glyph-videocallmenu";
+    case ExteriaSymbolBackground: return @"apple-glyph-background";
+    case ExteriaSymbolGroupsMenu: return @"apple-glyph-groupsmenu";
+    case ExteriaSymbolClearHistory: return @"apple-glyph-clearhistory";
+    case ExteriaSymbolHelp: return @"apple-glyph-help";
+    case ExteriaSymbolFave: return @"apple-glyph-fave";
+    case ExteriaSymbolStatistics: return @"apple-glyph-statistics";
+    case ExteriaSymbolSpeed: return @"apple-glyph-speed";
+    case ExteriaSymbolPaperclip: return @"apple-input-attach";
+    case ExteriaSymbolKeyboard: return @"apple-input-keyboard";
+    case ExteriaSymbolMicrophone:
+    case ExteriaSymbolMaterialMic: return @"apple-input-mic";
+    case ExteriaSymbolMagnifier: return @"apple-glyph-magnifier";
+    case ExteriaSymbolCompose: return @"apple-glyph-compose";
+    case ExteriaSymbolBack: return @"apple-glyph-back";
+    case ExteriaSymbolClose:
+    case ExteriaSymbolCross:
+    case ExteriaSymbolPlayerClose:
+    case ExteriaSymbolMaterialCloseOutlined: return @"apple-glyph-close";
+    case ExteriaSymbolSendArrow: return @"apple-glyph-sendarrow";
+    case ExteriaSymbolMusic: return @"apple-glyph-music";
+    case ExteriaSymbolNext:
+    case ExteriaSymbolPlayerNext: return @"apple-glyph-next";
+    case ExteriaSymbolPrevious:
+    case ExteriaSymbolPlayerPrevious: return @"apple-glyph-previous";
+    case ExteriaSymbolRepeat:
+    case ExteriaSymbolPlayerRepeat: return @"apple-glyph-repeat";
+    case ExteriaSymbolPlayerPlay: return @"apple-glyph-playerplay";
+    case ExteriaSymbolPlayerPause: return @"apple-glyph-playerpause";
+    case ExteriaSymbolPlayerShuffle: return @"apple-glyph-playershuffle";
+    case ExteriaSymbolPlayerRepeatOne: return @"apple-glyph-playerrepeatone";
+    case ExteriaSymbolChevronRight: return @"apple-glyph-chevronright";
+    case ExteriaSymbolCheckDouble:
+    case ExteriaSymbolMaterialDoneAll: return @"apple-glyph-checkdouble";
+    case ExteriaSymbolBackspace: return @"apple-glyph-backspace";
+    case ExteriaSymbolCameraFlip: return @"apple-glyph-cameraflip";
+    case ExteriaSymbolMapPin: return @"apple-glyph-mappin";
+    case ExteriaSymbolSun: return @"apple-glyph-sun";
+    case ExteriaSymbolMegaphone: return @"apple-glyph-megaphone";
+    case ExteriaSymbolHeart: return @"apple-glyph-heart";
+    case ExteriaSymbolHeartOutline: return @"apple-glyph-heartoutline";
+    case ExteriaSymbolStar: return @"apple-glyph-star";
+    case ExteriaSymbolTrashCan: return @"apple-glyph-trashcan";
+    case ExteriaSymbolTrashLid: return @"apple-glyph-trashlid";
+    case ExteriaSymbolProfileMute: return @"apple-glyph-profilemute";
+    case ExteriaSymbolProfileUnmute: return @"apple-glyph-profileunmute";
+    case ExteriaSymbolCake: return @"apple-glyph-cake";
+    case ExteriaSymbolQr:
+    case ExteriaSymbolQrMini: return @"apple-glyph-qr";
+    case ExteriaSymbolBell: return @"apple-glyph-bell";
+    case ExteriaSymbolEye: return @"apple-glyph-eye";
+    case ExteriaSymbolApps: return @"apple-glyph-apps";
+    case ExteriaSymbolFingerprint: return @"apple-glyph-fingerprint";
+    case ExteriaSymbolCrop: return @"apple-glyph-crop";
+    case ExteriaSymbolAdjust:
+    case ExteriaSymbolHammer: return @"apple-glyph-adjust";
+    case ExteriaSymbolRotate: return @"apple-glyph-rotate";
+    case ExteriaSymbolMirror: return @"apple-glyph-mirror";
+    case ExteriaSymbolAppDevices: return @"apple-glyph-appdevices";
+    case ExteriaSymbolDeviceAndroid:
+    case ExteriaSymbolDeviceAndroidTablet: return @"apple-glyph-deviceandroid";
+    case ExteriaSymbolDeviceIphone: return @"apple-glyph-deviceiphone";
+    case ExteriaSymbolDeviceIpad: return @"apple-glyph-deviceipad";
+    case ExteriaSymbolDeviceWindows: return @"apple-glyph-devicewindows";
+    case ExteriaSymbolDeviceMac: return @"apple-glyph-devicemac";
+    case ExteriaSymbolDeviceDesktop: return @"apple-glyph-devicedesktop";
+    case ExteriaSymbolDeviceChrome: return @"apple-glyph-devicechrome";
+    case ExteriaSymbolDeviceEdge: return @"apple-glyph-deviceedge";
+    case ExteriaSymbolDeviceFirefox: return @"apple-glyph-devicefirefox";
+    case ExteriaSymbolDeviceOpera: return @"apple-glyph-deviceopera";
+    case ExteriaSymbolDeviceSafari: return @"apple-glyph-devicesafari";
+    case ExteriaSymbolDeviceWeb: return @"apple-glyph-deviceweb";
+    case ExteriaSymbolFileHQ: return @"apple-glyph-filehq";
+    case ExteriaSymbolSpoiler: return @"apple-glyph-spoiler";
+    case ExteriaSymbolGhost: return @"apple-glyph-ghost";
+    case ExteriaSymbolCameraPlus: return @"apple-glyph-cameraplus";
+    case ExteriaSymbolBlur: return @"apple-glyph-blur";
+    case ExteriaSymbolPipette: return @"apple-glyph-pipette";
+    case ExteriaSymbolUndo: return @"apple-glyph-undo";
+    case ExteriaSymbolMicrophoneSlash: return @"apple-glyph-microphoneslash";
+    case ExteriaSymbolPlayerNote: return @"apple-glyph-playernote";
+    case ExteriaSymbolMaterialLyrics: return @"apple-glyph-materiallyrics";
+    case ExteriaSymbolMaterialError: return @"apple-glyph-materialerror";
+    case ExteriaSymbolSpeedVerySlow:
+    case ExteriaSymbolSpeedSlow:
+    case ExteriaSymbolSpeedNormal:
+    case ExteriaSymbolSpeedFast:
+    case ExteriaSymbolSpeedVeryFast: return @"apple-glyph-speedveryslow";
+    case ExteriaSymbolCopyPhoto: return @"apple-glyph-copyphoto";
+    case ExteriaSymbolSettingsAccount: return @"apple-glyph-setting-account";
+    case ExteriaSymbolSettingsChat: return @"apple-glyph-setting-chat";
+    case ExteriaSymbolSettingsStickers: return @"apple-glyph-setting-stickers";
+    case ExteriaSymbolSettingsPrivacy: return @"apple-glyph-setting-privacy";
+    case ExteriaSymbolSettingsSounds: return @"apple-glyph-setting-sounds";
+    case ExteriaSymbolSettingsData: return @"apple-glyph-setting-data";
+    case ExteriaSymbolSettingsFolders: return @"apple-glyph-setting-folders";
+    case ExteriaSymbolSettingsDevices: return @"apple-glyph-setting-devices";
+    case ExteriaSymbolSettingsPower: return @"apple-glyph-setting-power";
+    case ExteriaSymbolSettingsLanguage: return @"apple-glyph-setting-language";
+    case ExteriaSymbolSettingsPremium: return @"apple-glyph-setting-premium";
+    case ExteriaSymbolSettingsStars: return @"apple-glyph-setting-stars";
+    case ExteriaSymbolSettingsBusiness: return @"apple-glyph-setting-business";
+    case ExteriaSymbolSettingsGift: return @"apple-glyph-setting-gift";
+    case ExteriaSymbolSettingsAsk: return @"apple-glyph-setting-ask";
+    case ExteriaSymbolSettingsFaq: return @"apple-glyph-setting-faq";
+    case ExteriaSymbolSettingsFeatures: return @"apple-glyph-setting-features";
+    case ExteriaSymbolSettingsPolicy: return @"apple-glyph-setting-policy";
+    case ExteriaSymbolProfileMessage: return @"apple-profile-message";
+    default: return nil;
+    }
+}
+
 /* the bundled mask of a symbol, resources/icons/symbol_*, cut drawables by tools/make_assets.py */
 static NSString *ExteriaSymbolMaskName(ExteriaSymbol symbol) {
     switch (symbol) {
@@ -14,6 +190,7 @@ static NSString *ExteriaSymbolMaskName(ExteriaSymbol symbol) {
     case ExteriaSymbolBellSlash: return @"symbol_bellslash";
     case ExteriaSymbolArchive: return @"symbol_archive";
     case ExteriaSymbolChevronRight: return @"symbol_chevronright";
+    case ExteriaSymbolSelect:
     case ExteriaSymbolCheck: return @"symbol_check";
     case ExteriaSymbolCheckDouble: return @"symbol_checkdouble";
     case ExteriaSymbolKeyboard: return @"symbol_keyboard";
@@ -69,6 +246,7 @@ static NSString *ExteriaSymbolMaskName(ExteriaSymbol symbol) {
     case ExteriaSymbolApps: return @"symbol_apps";
     case ExteriaSymbolCopy: return @"symbol_copy";
     case ExteriaSymbolFingerprint: return @"symbol_fingerprint";
+    case ExteriaSymbolTrendingSticker:
     case ExteriaSymbolStars: return @"symbol_stars";
     case ExteriaSymbolCrop: return @"symbol_crop";
     case ExteriaSymbolAdjust: return @"symbol_adjust";
@@ -411,8 +589,43 @@ static UIImage *ExteriaRenderSymbolImage(ExteriaSymbol symbol, CGFloat pointSize
     return image;
 }
 
+static UIImage *ExteriaAppleSpeedImage(UIImage *plate, ExteriaSymbol symbol, CGFloat side, UIColor *color) {
+    NSString *rate;
+    switch (symbol) {
+    case ExteriaSymbolSpeedVerySlow: rate = @"0.2x"; break;
+    case ExteriaSymbolSpeedSlow: rate = @"0.5x"; break;
+    case ExteriaSymbolSpeedNormal: rate = @"1x"; break;
+    case ExteriaSymbolSpeedFast: rate = @"1.5x"; break;
+    case ExteriaSymbolSpeedVeryFast: rate = @"2x"; break;
+    default: return plate;
+    }
+    UIFont *font = [UIFont boldSystemFontOfSize:side * 10 / 24];
+    CGSize text = [rate sizeWithFont:font];
+    UIGraphicsBeginImageContextWithOptions(plate.size, NO, 0);
+    [plate drawAtPoint:CGPointZero];
+    [color setFill];
+    [rate drawAtPoint:CGPointMake(floor((plate.size.width - text.width) / 2),
+                                  floor((plate.size.height - text.height) / 2)) withFont:font];
+    UIImage *image = UIGraphicsGetImageFromCurrentImageContext();
+    UIGraphicsEndImageContext();
+    return image;
+}
+
 /* rows ask for their marks on every configure and draw, and each ask rendered a new bitmap on the main thread */
 UIImage *ExteriaSymbolImage(ExteriaSymbol symbol, CGFloat pointSize, UIColor *color) {
+    if (ExteriaThemeIsApple()) {
+        NSString *asset = ExteriaAppleSymbolMaskName(symbol);
+        UIImage *image = asset ? ExteriaTintedAssetImage(asset, pointSize, color) : nil;
+        if (!image) {
+            NSLog(@"exteria: missing apple glyph for symbol %d (%@)", (int)symbol, asset);
+            return nil;
+        }
+        return ExteriaAppleSpeedImage(image, symbol, pointSize, color);
+    }
+    return ExteriaModernSymbolImage(symbol, pointSize, color);
+}
+
+UIImage *ExteriaModernSymbolImage(ExteriaSymbol symbol, CGFloat pointSize, UIColor *color) {
     static NSCache *cache;
     if (!cache) {
         cache = [[NSCache alloc] init];
@@ -453,12 +666,52 @@ ExteriaSymbol ExteriaSymbolCheckMark(void) { return ExteriaThemeIsClassic() ? Ex
 ExteriaSymbol ExteriaSymbolCloseMark(void) { return ExteriaThemeIsClassic() ? ExteriaSymbolClose : ExteriaSymbolMaterialCloseOutlined; }
 
 UIImage *ExteriaSendingImage(CGFloat pointSize, UIColor *color) {
+    if (ExteriaThemeIsApple()) {
+        UIGraphicsBeginImageContextWithOptions(CGSizeMake(pointSize, pointSize), NO, 0);
+        CGContextRef context = UIGraphicsGetCurrentContext();
+        CGContextScaleCTM(context, pointSize / 11, pointSize / 11);
+        CGContextSetLineWidth(context, 1);
+        CGContextSetStrokeColorWithColor(context, color.CGColor);
+        CGContextStrokeEllipseInRect(context, CGRectMake(0.5, 0.5, 10, 10));
+        CGContextMoveToPoint(context, 5.5, 3);
+        CGContextAddLineToPoint(context, 5.5, 5.5);
+        CGContextAddLineToPoint(context, 8, 5.5);
+        CGContextStrokePath(context);
+        UIImage *image = UIGraphicsGetImageFromCurrentImageContext();
+        UIGraphicsEndImageContext();
+        return image;
+    }
     if (ExteriaThemeIsClassic()) return ExteriaSymbolImage(ExteriaSymbolClock, pointSize, color);
     return ExteriaInkImage(ExteriaSymbolMaterialSchedule, CGRectMake(2, 2, 20, 20), pointSize, color);
 }
 
 UIImage *ExteriaFailedImage(CGFloat pointSize, UIColor *color) {
+    if (ExteriaThemeIsApple()) return ExteriaTintedAssetImage(@"apple-glyph-materialerror", pointSize, color);
     return ExteriaInkImage(ExteriaSymbolMaterialError, CGRectMake(2, 2, 20, 20), pointSize, color);
+}
+
+/* the outgoing check paths from PresentationThemeEssentialGraphics in telegram ios */
+static UIImage *ExteriaAppleTickImage(BOOL read, CGFloat pointSize, UIColor *color) {
+    CGFloat unit = pointSize / 11;
+    UIGraphicsBeginImageContextWithOptions(CGSizeMake(read ? 15 * unit : pointSize, 9 * unit), NO, 0);
+    CGContextRef context = UIGraphicsGetCurrentContext();
+    CGContextScaleCTM(context, unit, unit);
+    CGContextTranslateCTM(context, 1, 1);
+    CGContextSetStrokeColorWithColor(context, color.CGColor);
+    CGContextSetLineWidth(context, 0.99);
+    CGContextSetLineCap(context, kCGLineCapRound);
+    CGContextSetLineJoin(context, kCGLineJoinRound);
+    CGContextMoveToPoint(context, 0, 4);
+    CGContextAddLineToPoint(context, 3, 7);
+    CGContextAddLineToPoint(context, 9.5, 0);
+    if (read) {
+        CGContextMoveToPoint(context, 7, 7);
+        CGContextAddLineToPoint(context, 13.5, 0);
+    }
+    CGContextStrokePath(context);
+    UIImage *image = UIGraphicsGetImageFromCurrentImageContext();
+    UIGraphicsEndImageContext();
+    return image;
 }
 
 /* the ticks of exteraGram (msg_check_s and msg_seen), cut to the box their ink fills and drawn so that one unit of the 12 unit canvas of the single tick is pointSize / 12 points: the single
@@ -472,9 +725,15 @@ static UIImage *ExteriaTickImage(BOOL read, CGFloat pointSize, UIColor *color) {
         [color getWhite:&white alpha:&a];
         r = g = b = white;
     }
-    NSString *key = [NSString stringWithFormat:@"%d/%g/%g,%g,%g,%g/%g", read, (double)pointSize, (double)r, (double)g, (double)b, (double)a, (double)[UIScreen mainScreen].scale];
+    BOOL apple = ExteriaThemeIsApple();
+    NSString *key = [NSString stringWithFormat:@"%d/%d/%g/%g,%g,%g,%g/%g", apple, read, (double)pointSize, (double)r, (double)g, (double)b, (double)a, (double)[UIScreen mainScreen].scale];
     UIImage *image = [[[cache objectForKey:key] retain] autorelease];
     if (image) return image;
+    if (apple) {
+        image = ExteriaAppleTickImage(read, pointSize, color);
+        if (image) [cache setObject:image forKey:key];
+        return image;
+    }
     UIImage *mask = [UIImage imageNamed:read ? @"tick_double" : @"tick_single"];
     if (!mask) return nil;
     CGFloat unit = pointSize / 12.0;
@@ -493,7 +752,35 @@ static UIImage *ExteriaTickImage(BOOL read, CGFloat pointSize, UIColor *color) {
     return image;
 }
 
+UIImage *ExteriaTintedAssetImage(NSString *name, CGFloat side, UIColor *color) {
+    static NSCache *cache;
+    if (!cache) {
+        cache = [[NSCache alloc] init];
+        cache.countLimit = 128;
+        cache.totalCostLimit = 2 * 1024 * 1024;
+    }
+    NSString *key = [NSString stringWithFormat:@"%@/%g/%@", name, (double)side, color];
+    UIImage *image = [cache objectForKey:key];
+    if (image) return image;
+    UIImage *source = [UIImage imageNamed:name];
+    if (!source.size.width || !source.size.height) return nil;
+    CGFloat factor = side / MAX(source.size.width, source.size.height);
+    CGRect bounds = CGRectMake(0, 0, ceil(source.size.width * factor), ceil(source.size.height * factor));
+    UIGraphicsBeginImageContextWithOptions(bounds.size, NO, 0);
+    [source drawInRect:bounds];
+    [color setFill];
+    UIRectFillUsingBlendMode(bounds, kCGBlendModeSourceIn);
+    image = UIGraphicsGetImageFromCurrentImageContext();
+    UIGraphicsEndImageContext();
+    if (image) {
+        NSUInteger bytes = CGImageGetBytesPerRow(image.CGImage) * CGImageGetHeight(image.CGImage);
+        [cache setObject:image forKey:key cost:bytes];
+    }
+    return image;
+}
+
 UIImage *ExteriaCheckImage(BOOL read, CGFloat pointSize, UIColor *color) {
+    if (ExteriaThemeIsApple()) return ExteriaTickImage(read, pointSize, color);
     if (!ExteriaThemeIsClassic()) {
         UIImage *tick = ExteriaTickImage(read, pointSize, color);
         if (tick) return tick;

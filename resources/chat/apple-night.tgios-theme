@@ -1,0 +1,69 @@
+name: Apple Night
+basedOn: night
+dark: true
+root:
+  statusBar: white
+  navBar:
+    background: 18222e
+    primaryText: f0f3f7
+    button: 68aaf3
+  tabBar:
+    background: 18222e
+    separator: 303b49
+    icon: 9ca9b9
+    selectedIcon: 68aaf3
+    text: 9ca9b9
+    selectedText: 68aaf3
+    badgeBackground: 68aaf3
+    badgeText: ffffff
+  searchBar:
+    inputFill: 10161f
+    inputIcon: 9ca9b9
+    inputPlaceholderText: 9ca9b9
+    inputText: f0f3f7
+list:
+  accent: 68aaf3
+  blocksBg: 10161f
+  plainBg: 131a24
+  plainSeparator: 303b49
+  primaryText: f0f3f7
+  secondaryText: 9ca9b9
+  placeholderText: 9ca9b9
+  itemBlocksBg: 131a24
+  itemInputField:
+    bg: 252f3d
+  destructive: ff453a
+chatList:
+  title: f0f3f7
+  messageText: 9ca9b9
+  dateText: 9ca9b9
+  muteIcon: 9ca9b9
+  itemHighlightedBg: 10161f
+  itemSeparator: 303b49
+  checkmark: 68aaf3
+  messageDraftText: ff453a
+chat:
+  defaultWallpaper: 172c3c
+  inputPanel:
+    panelBg: 18222e
+    panelSeparator: 303b49
+    inputBg: 252f3d
+    inputText_v2: f0f3f7
+    inputPlaceholder_v2: 9ca9b9
+    mediaRecordDot: ff453a
+  message:
+    incoming:
+      primaryText: f0f3f7
+      secondaryText: 9ca9b9
+      linkText: 68aaf3
+      bubble:
+        withWp:
+          bg: 1c2633
+    outgoing:
+      primaryText: f4f8fc
+      secondaryText: c3d6e8
+      linkText: cfebff
+      accentControl: 68aaf3
+      bubble:
+        withWp:
+          bg: 2b527a

@@ -1,5 +1,6 @@
 #import "exteria_welcome_toast.h"
 
+#import "exteria_apple_surface.h"
 #import <QuartzCore/QuartzCore.h>
 
 #import "exteria_classic_chrome.h"
@@ -61,8 +62,7 @@
     if (classic) {
         ExteriaClassicApplyMenuPlate(self, CLASSIC_RADIUS);
     } else {
-        self.backgroundColor = ExteriaColorCard();
-        self.layer.cornerRadius = CARD_RADIUS;
+        ExteriaPopupSurface(self, CARD_RADIUS, ExteriaColorCard());
         self.layer.shadowColor = [UIColor blackColor].CGColor;
         self.layer.shadowOpacity = 0.22f;
         self.layer.shadowRadius = 14;

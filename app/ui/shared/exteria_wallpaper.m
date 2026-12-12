@@ -619,7 +619,34 @@ UIColor *ExteriaClassicLinenColor(BOOL dark) {
     return tile ? [UIColor colorWithPatternImage:tile] : ExteriaColorChatBackground();
 }
 
+static UIImage *ExteriaAppleWallpaperImage(BOOL dark, BOOL shifted) {
+    return [UIImage imageNamed:dark ? (shifted ? @"apple-wallpaper-night-shift.jpg" : @"apple-wallpaper-night.jpg")
+                                    : (shifted ? @"apple-wallpaper-day-shift.jpg" : @"apple-wallpaper-day.jpg")];
+}
+
+void ExteriaApplyAppleWallpaper(UIImageView *view, BOOL dark) {
+    view.backgroundColor = dark ? [UIColor blackColor] : [UIColor whiteColor];
+    view.image = ExteriaAppleWallpaperImage(dark, NO);
+    view.contentMode = UIViewContentModeScaleAspectFill;
+    view.clipsToBounds = YES;
+}
+
+void ExteriaAnimateAppleWallpaper(UIImageView *view, BOOL dark) {
+    if (!view.window || ExteriaReduceMotionEnabled()) return;
+    UIImage *first = ExteriaAppleWallpaperImage(dark, NO);
+    UIImage *second = ExteriaAppleWallpaperImage(dark, YES);
+    if (!first || !second || (view.image != first && view.image != second)) return;
+    UIImage *next = view.image == first ? second : first;
+    [UIView transitionWithView:view duration:0.35
+                       options:UIViewAnimationOptionTransitionCrossDissolve | UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction
+                    animations:^{ view.image = next; } completion:nil];
+}
+
 void ExteriaApplyWallpaperStyle(UIImageView *view, BOOL classic, BOOL dark) {
+    if (!classic && ExteriaThemeIsApple() && ExteriaImportedThemeColor("chat.defaultWallpaper")) {
+        ExteriaApplyAppleWallpaper(view, dark);
+        return;
+    }
     uint32_t values[4] = {0};
     int angle = 90;
     NSUInteger importedColors = !classic ? ExteriaImportedThemeWallpaperGradient(values, &angle) : 0;

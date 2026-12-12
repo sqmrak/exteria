@@ -32,6 +32,11 @@ double exteria_motion_duration(exteria_motion_curve curve) {
     case EXTERIA_MOTION_POPUP_CLASSIC_ENTER: return 0.25;
     case EXTERIA_MOTION_POPUP_CLASSIC_EXIT: return 0.2;
     case EXTERIA_MOTION_WOBBLE: return 0.6;
+    case EXTERIA_MOTION_APPLE_EXTRACT: return 0.52;
+    case EXTERIA_MOTION_APPLE_PEEK: return 0.4;
+    case EXTERIA_MOTION_APPLE_PEEK_EXIT:
+    case EXTERIA_MOTION_CONTEXT_APPLE_ENTER: return 0.42;
+    case EXTERIA_MOTION_POPUP_APPLE_FADE: return 0.2;
     }
     return 0.0;
 }
@@ -55,6 +60,15 @@ double exteria_motion_progress(exteria_motion_curve curve, double time) {
     case EXTERIA_MOTION_SPRING:
         /* ActionBarLayout preview: stiffness 650, damping ratio 0.6, unit mass */
         return spring(time * exteria_motion_duration(curve), 650.0, 0.6) / spring(exteria_motion_duration(curve), 650.0, 0.6);
+    case EXTERIA_MOTION_APPLE_EXTRACT:
+    case EXTERIA_MOTION_APPLE_PEEK:
+    case EXTERIA_MOTION_APPLE_PEEK_EXIT:
+    case EXTERIA_MOTION_CONTEXT_APPLE_ENTER: {
+        /* keep telegram's extracted-menu spring available before casspringanimation */
+        double duration = exteria_motion_duration(curve);
+        return spring(time * duration, 650.0, 0.85) / spring(duration, 650.0, 0.85);
+    }
+    case EXTERIA_MOTION_POPUP_APPLE_FADE: return bezier(time, 0.42, 0.0, 0.58, 1.0);
     case EXTERIA_MOTION_WOBBLE:
         return spring(time * exteria_motion_duration(curve), 420.0, 0.5) / spring(exteria_motion_duration(curve), 420.0, 0.5);
     case EXTERIA_MOTION_NAVIGATION: {

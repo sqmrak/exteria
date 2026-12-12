@@ -4,6 +4,9 @@
 
 void ExteriaAnimateRoundCameraFlip(CALayer *disc, UIView *icon);
 
+/* swap calls its continuation on the main thread once the camera session has committed */
+void ExteriaAnimateCameraFlip(CALayer *preview, UIView *icon, void (^swap)(void (^resume)(BOOL)), void (^finished)(void));
+
 /* retarget from the visible layer so dismissing during entry never jumps */
 void ExteriaAnimateView(UIView *view, CGAffineTransform transform, CGFloat alpha,
                         exteria_motion_curve curve, void (^completion)(BOOL finished));
@@ -26,6 +29,7 @@ void ExteriaAnimateEnter(UIView *view, CGAffineTransform from, CGFloat fromAlpha
 void ExteriaCancelEnter(UIView *view);
 /* the press feedback of ButtonBounce: the control shrinks by depth (0.05 is five percent) within 60 ms while a
    finger is on it and springs back past its size when the finger leaves */
+/* a negative depth lifts an apple surface outward while it is pressed */
 void ExteriaAttachBounce(UIControl *control, CGFloat depth);
 
 /* the rate a display link asks for, in frames a second: the link that is left alone runs at the full rate of the screen, 120 on the phones and tablets that have it, and

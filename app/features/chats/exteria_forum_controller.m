@@ -17,6 +17,7 @@
 #import "exteria_plural.h"
 #import "exteria_symbol.h"
 #import "exteria_theme.h"
+#import "exteria_apple_surface.h"
 #import "exteria_wave_background_view.h"
 #import "exteria_weak_reference.h"
 
@@ -135,6 +136,7 @@
     ExteriaWaveBackgroundView *_backdrop;
     UIView *_header;
     UIView *_headerLine;
+    UIView *_titleSurface;
     UIButton *_back;
     ExteriaAvatarView *_headerAvatar;
     ExteriaEmojiLabel *_title;
@@ -198,6 +200,7 @@
     [_archiveHandler release];
     [_backdrop release];
     [_header release];
+    [_titleSurface release];
     [_headerLine release];
     [_back release];
     [_headerAvatar release];
@@ -265,7 +268,8 @@
     [root addSubview:_retry];
 
     _railPanel = [[UIView alloc] init];
-    _railPanel.backgroundColor = [ExteriaColorBar() colorWithAlphaComponent:0.72f];
+    if (ExteriaThemeIsApple()) ExteriaAppleSurfaceFill(_railPanel, 0.72f);
+    else _railPanel.backgroundColor = [ExteriaColorBar() colorWithAlphaComponent:0.72f];
     _railPanel.hidden = ![self hasRail];
     [root addSubview:_railPanel];
     _railTable = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStylePlain];
@@ -304,6 +308,17 @@
     _subtitle.backgroundColor = [UIColor clearColor];
     _subtitle.textColor = ExteriaColorSecondary();
     [_header addSubview:_subtitle];
+    if (ExteriaThemeIsApple()) {
+        _header.backgroundColor = [UIColor clearColor];
+        _headerLine.hidden = YES;
+        _titleSurface = [[UIView alloc] init];
+        _titleSurface.userInteractionEnabled = NO;
+        ExteriaAppleSurface(_titleSurface, 20);
+        [_header insertSubview:_titleSurface atIndex:0];
+        ExteriaAppleSurface(_back, 20);
+        _title.textAlignment = ExteriaTextAlignmentCenter;
+        _subtitle.textAlignment = ExteriaTextAlignmentCenter;
+    }
     [self applyForumToHeader];
 }
 
@@ -372,21 +387,40 @@
     _backdrop.frame = self.view.bounds;
     _header.frame = CGRectMake(0, 0, size.width, barBottom);
     _headerLine.frame = CGRectMake(0, barBottom - 1.0 / ExteriaScreenScale(), size.width, 1.0 / ExteriaScreenScale());
-    _back.frame = CGRectMake(leftInset, insets.top, 52, BAR_HEIGHT);
-    _headerAvatar.frame = CGRectMake(leftInset + 52, insets.top + (BAR_HEIGHT - HEADER_AVATAR) / 2, HEADER_AVATAR, HEADER_AVATAR);
-    CGFloat textX = CGRectGetMaxX(_headerAvatar.frame) + 10;
-    CGFloat textWidth = MAX(0, size.width - rightInset - 12 - textX);
+    if (_titleSurface) {
+        CGFloat y = insets.top + 4;
+        CGRect column = ExteriaContentColumn(size, insets, EXTERIA_COLUMN_LIST);
+        _back.frame = CGRectMake(column.origin.x + 8, y, 40, 40);
+        _headerAvatar.frame = CGRectMake(CGRectGetMaxX(column) - 48, y, 40, 40);
+        _titleSurface.frame = ExteriaAppleTitleFrame(column, y, 56, 56, 300);
+        CGRect text = CGRectInset(_titleSurface.frame, 10, 0);
+        _title.frame = CGRectMake(text.origin.x, y + 1, text.size.width, 22);
+        _subtitle.frame = CGRectMake(text.origin.x, y + 22, text.size.width, 16);
+    } else {
+        _back.frame = CGRectMake(leftInset, insets.top, 52, BAR_HEIGHT);
+        _headerAvatar.frame = CGRectMake(leftInset + 52, insets.top + (BAR_HEIGHT - HEADER_AVATAR) / 2, HEADER_AVATAR, HEADER_AVATAR);
+        CGFloat textX = CGRectGetMaxX(_headerAvatar.frame) + 10;
+        CGFloat textWidth = MAX(0, size.width - rightInset - 12 - textX);
+        _title.frame = CGRectMake(textX, insets.top + 6, textWidth, 22);
+        _subtitle.frame = CGRectMake(textX, insets.top + 27, textWidth, 16);
+    }
     _title.font = ExteriaFontSemibold(17);
     _subtitle.font = ExteriaFontRegular(13);
-    _title.frame = CGRectMake(textX, insets.top + 6, textWidth, 22);
-    _subtitle.frame = CGRectMake(textX, insets.top + 27, textWidth, 16);
-    _railPanel.frame = CGRectMake(0, barBottom, railWidth, size.height - barBottom);
+    CGFloat tableTop = _titleSurface ? 0 : barBottom;
+    CGFloat inset = barBottom - tableTop;
+    BOOL railAtTop = _railTable.contentOffset.y <= -_railTable.contentInset.top + 0.5;
+    BOOL listAtTop = _table.contentOffset.y <= -_table.contentInset.top + 0.5;
+    _railPanel.frame = CGRectMake(0, tableTop, railWidth, size.height - tableTop);
     _railTable.frame = CGRectMake(leftInset, 0, RAIL_WIDTH, _railPanel.bounds.size.height);
-    _railTable.contentInset = UIEdgeInsetsMake(6, 0, MAX(6, insets.bottom), 0);
+    BOOL railChanged = _railTable.contentInset.top != inset + 6;
+    _railTable.contentInset = UIEdgeInsetsMake(inset + 6, 0, MAX(6, insets.bottom), 0);
+    if (_titleSurface && railChanged && railAtTop) _railTable.contentOffset = CGPointMake(0, -inset - 6);
     _railTable.scrollIndicatorInsets = _railTable.contentInset;
     _railLine.frame = CGRectMake(railWidth - 1.0 / ExteriaScreenScale(), 0, 1.0 / ExteriaScreenScale(), _railPanel.bounds.size.height);
-    _table.frame = CGRectMake(railWidth, barBottom, size.width - railWidth - rightInset, size.height - barBottom);
-    _table.contentInset = UIEdgeInsetsMake(0, 0, insets.bottom, 0);
+    BOOL listChanged = _table.contentInset.top != inset;
+    _table.frame = CGRectMake(railWidth, tableTop, size.width - railWidth - rightInset, size.height - tableTop);
+    _table.contentInset = UIEdgeInsetsMake(inset, 0, insets.bottom, 0);
+    if (listChanged && listAtTop) _table.contentOffset = CGPointMake(0, -inset);
     _table.scrollIndicatorInsets = _table.contentInset;
     CGFloat midY = barBottom + (size.height - barBottom - insets.bottom) / 2;
     CGFloat midX = railWidth + (size.width - railWidth - rightInset) / 2;

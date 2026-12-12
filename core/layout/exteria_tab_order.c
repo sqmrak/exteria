@@ -1,5 +1,22 @@
 #include "exteria_tab_order.h"
 
+#include <math.h>
+
+void exteria_tab_order_default(int order[EXTERIA_TAB_SLOTS], int calls) {
+    static const int messenger[] = {EXTERIA_TAB_CHATS, EXTERIA_TAB_CONTACTS, EXTERIA_TAB_SETTINGS, EXTERIA_TAB_PROFILE};
+    static const int phone[] = {EXTERIA_TAB_CONTACTS, EXTERIA_TAB_CALLS, EXTERIA_TAB_CHATS, EXTERIA_TAB_SETTINGS};
+    if (!order) return;
+    for (size_t i = 0; i < EXTERIA_TAB_SLOTS; ++i) order[i] = calls ? phone[i] : messenger[i];
+}
+
+int exteria_tab_drag_target(int selected, double distance, double velocity, double width) {
+    if (selected < 0 || selected >= EXTERIA_TAB_SLOTS || width <= 0 ||
+        !isfinite(width) || !isfinite(distance) || !isfinite(velocity)) return selected;
+    double steps = round(distance / width);
+    if (steps == 0 && fabs(distance) >= 10 && fabs(velocity) >= 300 && distance * velocity > 0) steps = distance > 0 ? 1 : -1;
+    return (int)fmax(0, fmin(EXTERIA_TAB_SLOTS - 1, selected + steps));
+}
+
 int exteria_tab_order_valid(const int *order, size_t count) {
     unsigned seen = 0;
     size_t i;

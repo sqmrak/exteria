@@ -2,6 +2,7 @@
 
 #import <QuartzCore/QuartzCore.h>
 
+#import "exteria_apple_surface.h"
 #import "exteria_avatar_view.h"
 #import "exteria_chat_settings.h"
 #import "exteria_classic_chrome.h"
@@ -158,10 +159,15 @@ static ExteriaInAppBanner *ExteriaShownBanner;
         self.layer.shadowRadius = 5;
         self.layer.shadowOffset = CGSizeMake(0, 2);
     } else {
-        self.backgroundColor = ExteriaColorCard();
-        self.layer.cornerRadius = 16;
+        if (ExteriaThemeIsApple()) {
+            self.opaque = NO;
+            ExteriaAppleSurfaceWithAlpha(self, 21, ExteriaThemeIsDark() ? 0.72 : 0.80);
+        } else {
+            self.backgroundColor = ExteriaColorCard();
+            self.layer.cornerRadius = 16;
+        }
         self.layer.shadowColor = [UIColor blackColor].CGColor;
-        self.layer.shadowOpacity = 0.25f;
+        self.layer.shadowOpacity = ExteriaThemeIsApple() ? 0.14f : 0.25f;
         self.layer.shadowRadius = 8;
         self.layer.shadowOffset = CGSizeMake(0, 3);
     }

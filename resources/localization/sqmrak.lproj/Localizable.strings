@@ -1479,6 +1479,7 @@
 "namecolor.preview" = "скачивайте senko, by sqmrak :3";
 "contacts.search" = "поиск контактов";
 "contacts.count" = "контактов: %lu";
+"contacts.sort" = "сортировка";
 "contacts.sort.name" = "по имени";
 "contacts.sort.time" = "по времени";
 "contacts.sort.totime" = "сортировка по времени";
@@ -2567,6 +2568,7 @@
 "font.header" = "шрифт";
 "font.custom" = "свой шрифт";
 "font.custom.none" = "системный";
+"theme.apple.opaque" = "непрозрачные поверхности";
 "font.change" = "выбрать другой файл";
 "font.remove" = "убрать шрифт";
 "font.pick.title" = "выберите шрифт";
@@ -2844,3 +2846,5 @@
 "chat.service.community.bot.removed.someone" = "%@ убрал(а) этого бота из сообщества.";
 "chat.service.community.bot.removed.you" = "вы убрали этого бота из сообщества.";
 "chat.service.community.bot.removed.unknown" = "этот бот убран из сообщества.";
+
+"chatset.theme.apple" = "Apple";

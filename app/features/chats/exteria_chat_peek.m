@@ -1,4 +1,7 @@
 #import "exteria_chat_peek.h"
+#import "exteria_apple_surface.h"
+#import "exteria_blur.h"
+#import "exteria_wallpaper.h"
 #import <QuartzCore/QuartzCore.h>
 #import "exteria_animation.h"
 #import "exteria_avatar_view.h"
@@ -36,7 +39,9 @@
     ExteriaEmojiLabel *_title;
     UILabel *_status;
     UITableView *_table;
-    UIView *_menu;
+    UIScrollView *_menu;
+    BOOL _apple;
+    CGPoint _source;
     NSArray *_items;
     NSMutableDictionary *_people;
     int32_t _oldestId;
@@ -59,6 +64,7 @@
            canSelect:(BOOL)canSelect handler:(void (^)(ExteriaChatPeekAction))handler {
     self = [super initWithFrame:CGRectZero];
     if (!self) return nil;
+    _apple = ExteriaThemeIsApple();
     _dialog = [dialog retain]; _session = [session retain]; _avatars = [avatars retain]; _media = [media retain];
     _weak = [[ExteriaWeakReference referenceTo:self] retain];
     _handler = [handler copy];
@@ -76,11 +82,20 @@
     [self addSubview:_card];
     _header = [[UIView alloc] init];
     _header.backgroundColor = ExteriaColorCard();
+    if (_apple) {
+        _card.layer.cornerRadius = 24;
+        ExteriaDimmedWallpaperView *wallpaper = [[[ExteriaDimmedWallpaperView alloc] init] autorelease];
+        wallpaper.frame = _card.bounds;
+        wallpaper.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+        ExteriaApplyChatWallpaperForChat(wallpaper, ExteriaThemeIsDark(), dialog.peerKind, dialog.peerId);
+        [_card addSubview:wallpaper];
+        ExteriaAppleSurfaceWithAlpha(_header, 20, ExteriaThemeIsDark() ? 0.64 : 0.74);
+    }
     [_card addSubview:_header];
     _avatar = [[ExteriaAvatarView alloc] init];
     _avatar.circular = YES; _avatar.initials = dialog.initials; _avatar.seed = dialog.avatarSeed;
     [_avatar setPhoto:dialog.photo cache:avatars];
-    [_header addSubview:_avatar];
+    [(_apple ? _card : _header) addSubview:_avatar];
     /* the name is drawn as in the chat header: emoji as pictures, the marks and the status after it */
     _title = [[ExteriaEmojiLabel alloc] init];
     _title.backgroundColor = [UIColor clearColor]; _title.textColor = ExteriaColorTitle();
@@ -88,6 +103,7 @@
     NSArray *titleBadges = nil;
     _title.text = ExteriaNameWithBadges(dialog.title, ExteriaDialogBadgeDocument(dialog), ExteriaDialogIsDeveloper(dialog), &titleBadges);
     _title.entities = titleBadges;
+    if (_apple) _title.textAlignment = ExteriaTextAlignmentCenter;
     [_header addSubview:_title];
     _status = [[UILabel alloc] init];
     _status.backgroundColor = [UIColor clearColor]; _status.textColor = ExteriaColorSecondary();
@@ -100,9 +116,18 @@
     _table.backgroundColor = [UIColor clearColor]; _table.separatorStyle = UITableViewCellSeparatorStyleNone;
     _table.dataSource = self; _table.delegate = self;
     /* the table scrolls the loaded messages; a tap on it reaches the tap on the card behind it, which opens the chat, as the messages have no delegate here to act on their own */
-    [_card addSubview:_table];
-    _menu = [[UIView alloc] init];
+    if (_apple) {
+        [_card insertSubview:_table belowSubview:_header];
+        _table.contentInset = UIEdgeInsetsMake(56, 0, 0, 0);
+        _table.scrollIndicatorInsets = _table.contentInset;
+    } else {
+        [_card addSubview:_table];
+    }
+    _menu = [[UIScrollView alloc] init];
+    ExteriaScrollViewOwnsInsets(_menu);
+    _menu.delaysContentTouches = NO;
     _menu.backgroundColor = ExteriaColorCard(); _menu.layer.cornerRadius = 14; _menu.clipsToBounds = YES;
+    if (_apple) ExteriaAppleSurface(_menu, 18);
     [self addSubview:_menu];
     NSArray *titles = [NSArray arrayWithObjects:NSLocalizedString(dialog.pinned ? @"chats.unpin" : @"chats.pin", nil),
         NSLocalizedString(dialog.muted ? @"chats.unmute" : @"chats.mute", nil),
@@ -118,6 +143,7 @@
     for (NSNumber *row in rows) {
         NSUInteger i = (NSUInteger)row.intValue;
         UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+        button.frame = CGRectMake(0, 0, 230, PEEK_ACTION_HEIGHT);
         button.tag = i == 4 ? ExteriaChatPeekMarkRead : (NSInteger)i + 1;
         button.accessibilityLabel = [titles objectAtIndex:i];
         [button addTarget:self action:@selector(picked:) forControlEvents:UIControlEventTouchUpInside];
@@ -127,6 +153,19 @@
         UILabel *label = [[[UILabel alloc] initWithFrame:CGRectMake(46, 0, 150, PEEK_ACTION_HEIGHT)] autorelease];
         label.backgroundColor = [UIColor clearColor]; label.textColor = ExteriaColorTitle(); label.font = ExteriaFontMedium(15);
         label.text = [titles objectAtIndex:i]; label.autoresizingMask = UIViewAutoresizingFlexibleWidth; label.userInteractionEnabled = NO;
+        if (_apple) {
+            icon.frame = CGRectMake(194, 11, 20, 20);
+            icon.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
+            label.frame = CGRectMake(16, 0, 170, PEEK_ACTION_HEIGHT);
+            label.font = ExteriaFontRegular(17);
+            if (buttons.count) {
+                UIView *line = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, 230, 1.0 / ExteriaScreenScale())] autorelease];
+                line.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+                line.backgroundColor = ExteriaColorHairline();
+                line.userInteractionEnabled = NO;
+                [button addSubview:line];
+            }
+        }
         [button addSubview:label];
         [_menu addSubview:button]; [buttons addObject:button];
     }
@@ -141,16 +180,29 @@
 }
 - (void)showInView:(UIView *)host source:(CGRect)source {
     self.frame = host.bounds;
+    _source = CGPointMake(CGRectGetMidX(source), CGRectGetMidY(source));
+    if (_apple) {
+        UIView *blur = ExteriaBlurBackdrop(host, self.bounds);
+        if (blur) {
+            blur.userInteractionEnabled = NO;
+            blur.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+            _dim.frame = self.bounds;
+            _dim.backgroundColor = [UIColor colorWithWhite:0 alpha:0.12];
+            [_dim addSubview:blur];
+        }
+    }
     [host addSubview:self]; [self layoutIfNeeded];
     CGFloat scale = 0.35;
     CGPoint center = _card.center;
     CGAffineTransform start = CGAffineTransformMake(scale, 0, 0, scale, CGRectGetMidX(source) - center.x, CGRectGetMidY(source) - center.y);
     if (ExteriaReduceMotionEnabled()) start = CGAffineTransformIdentity;
     _card.transform = start; _card.alpha = 0;
-    _menu.transform = CGAffineTransformMakeTranslation(0, 12); _menu.alpha = 0;
-    [UIView animateWithDuration:ExteriaReduceMotionEnabled() ? 0 : 0.2 animations:^{ _dim.alpha = 1; }];
-    ExteriaAnimateView(_card, CGAffineTransformIdentity, 1, EXTERIA_MOTION_SPRING, nil);
-    ExteriaAnimateViewAfter(_menu, CGAffineTransformIdentity, 1, EXTERIA_MOTION_ENTER, 0.06, nil);
+    _menu.transform = _apple ? CGAffineTransformMake(0.1, 0, 0, 0.1, _source.x - _menu.center.x, _source.y - _menu.center.y)
+                             : CGAffineTransformMakeTranslation(0, 12);
+    _menu.alpha = 0;
+    [UIView animateWithDuration:ExteriaReduceMotionEnabled() ? 0 : (_apple ? 0.3 : 0.2) animations:^{ _dim.alpha = 1; }];
+    ExteriaAnimateView(_card, CGAffineTransformIdentity, 1, _apple ? EXTERIA_MOTION_APPLE_PEEK : EXTERIA_MOTION_SPRING, nil);
+    ExteriaAnimateViewAfter(_menu, CGAffineTransformIdentity, 1, _apple ? EXTERIA_MOTION_APPLE_PEEK : EXTERIA_MOTION_ENTER, _apple ? 0 : 0.06, nil);
     ExteriaWeakReference *weak = _weak;
     if (_dialog.emojiStatus) {
         ExteriaLoadBadgePictures([NSArray arrayWithObject:[NSNumber numberWithLongLong:_dialog.emojiStatus]], _session, _media, ^{
@@ -199,7 +251,7 @@ static NSArray *ExteriaPeekOrdered(NSArray *messages) {
     [_items release]; _items = [[self itemsForMessages:shown people:_people] copy];
     _status.text = _items.count ? @"" : NSLocalizedString(@"peek.empty", nil);
     [_table reloadData]; [_table layoutIfNeeded];
-    CGFloat end = MAX(0, _table.contentSize.height - _table.bounds.size.height);
+    CGFloat end = MAX(-_table.contentInset.top, _table.contentSize.height - _table.bounds.size.height);
     [_table setContentOffset:CGPointMake(0, end) animated:NO];
 }
 /* the page that came before what is on the list goes above it, and the list keeps showing the same messages where they were */
@@ -236,7 +288,7 @@ static NSArray *ExteriaPeekOrdered(NSArray *messages) {
     [_table setContentOffset:CGPointMake(0, offset + _table.contentSize.height - height) animated:NO];
 }
 - (void)scrollViewDidScroll:(UIScrollView *)scroll {
-    if (scroll == _table && scroll.contentOffset.y < 120) [self loadOlder];
+    if (scroll == _table && scroll.contentOffset.y + scroll.contentInset.top < 120) [self loadOlder];
 }
 - (void)layoutSubviews {
     [super layoutSubviews];
@@ -244,23 +296,32 @@ static NSArray *ExteriaPeekOrdered(NSArray *messages) {
     UIEdgeInsets insets = ExteriaSafeInsets(self);
     CGFloat width = MAX(100, MIN(ExteriaIsPad() ? 520 : 350, self.bounds.size.width - insets.left - insets.right - 32));
     CGFloat available = MAX(100, self.bounds.size.height - insets.top - insets.bottom - 32);
-    CGFloat menuHeight = _buttons.count * PEEK_ACTION_HEIGHT;
+    CGFloat actions = _buttons.count * PEEK_ACTION_HEIGHT;
+    CGFloat menuHeight = _apple ? MIN(actions, MAX(PEEK_ACTION_HEIGHT, available - 144)) : actions;
     CGFloat cardHeight = MAX(100, MIN(ExteriaIsPad() ? 620 : 440, available - menuHeight - 12));
     CGFloat top = insets.top + MAX(0, floor((available - cardHeight - menuHeight - 12) / 2)) + 16;
     ExteriaPlaceView(_card, CGRectMake(floor((self.bounds.size.width - width) / 2), top, width, cardHeight));
     _header.frame = CGRectMake(0, 0, width, 56); _avatar.frame = CGRectMake(12, 9, 38, 38);
     _title.frame = CGRectMake(60, 0, width - 72, 56);
-    _table.frame = CGRectMake(0, 56, width, MAX(0, cardHeight - 56));
+    if (_apple) {
+        _header.frame = CGRectMake(8, 8, width - 62, 40);
+        _avatar.frame = CGRectMake(width - 46, 9, 38, 38);
+        _title.frame = CGRectInset(_header.bounds, 10, 0);
+    }
+    CGFloat tableTop = _apple ? 0 : 56;
+    _table.frame = CGRectMake(0, tableTop, width, MAX(0, cardHeight - tableTop));
     if (_items.count && _layoutWidth != width) {
         _layoutWidth = width;
         [_table reloadData];
         [_table layoutIfNeeded];
-        [_table setContentOffset:CGPointMake(0, MAX(0, _table.contentSize.height - _table.bounds.size.height)) animated:NO];
+        [_table setContentOffset:CGPointMake(0, MAX(-_table.contentInset.top, _table.contentSize.height - _table.bounds.size.height)) animated:NO];
     }
     _status.frame = CGRectMake(16, 56, width - 32, MAX(0, cardHeight - 56));
     /* the card is scaled while it opens and closes, so its frame is not where it rests; the place is worked out from the numbers above */
     CGRect cardFrame = CGRectMake(floor((self.bounds.size.width - width) / 2), top, width, cardHeight);
     ExteriaPlaceView(_menu, CGRectMake(CGRectGetMaxX(cardFrame) - MIN(width, 230), CGRectGetMaxY(cardFrame) + 12, MIN(width, 230), menuHeight));
+    _menu.contentSize = CGSizeMake(_menu.bounds.size.width, actions);
+    _menu.scrollEnabled = actions > menuHeight;
     for (NSUInteger i = 0; i < _buttons.count; ++i) ((UIView *)[_buttons objectAtIndex:i]).frame = CGRectMake(0, i * PEEK_ACTION_HEIGHT, _menu.bounds.size.width, PEEK_ACTION_HEIGHT);
 }
 - (NSInteger)tableView:(UITableView *)table numberOfRowsInSection:(NSInteger)section { (void)table; (void)section; return (NSInteger)_items.count; }
@@ -282,8 +343,15 @@ static NSArray *ExteriaPeekOrdered(NSArray *messages) {
     ExteriaCacheForMotion(_card);
     ExteriaCacheForMotion(_menu);
     [UIView animateWithDuration:ExteriaReduceMotionEnabled() ? 0 : 0.2 animations:^{ _dim.alpha = 0; }];
-    ExteriaAnimateView(_menu, CGAffineTransformMakeTranslation(0, 10), 0, EXTERIA_MOTION_DISMISS, nil);
-    ExteriaAnimateView(_card, CGAffineTransformMakeScale(0.94, 0.94), 0, EXTERIA_MOTION_DISMISS, ^(BOOL finished) {
+    CGAffineTransform cardEnd = CGAffineTransformMakeScale(0.94, 0.94);
+    CGAffineTransform menuEnd = CGAffineTransformMakeTranslation(0, 10);
+    if (_apple) {
+        menuEnd = CGAffineTransformMake(0.1, 0, 0, 0.1, _source.x - _menu.center.x, _source.y - _menu.center.y);
+        cardEnd = action == ExteriaChatPeekOpen ? CGAffineTransformMakeScale(1.05, 1.05) :
+            CGAffineTransformMake(0.1, 0, 0, 0.1, _source.x - _card.center.x, _source.y - _card.center.y);
+    }
+    ExteriaAnimateView(_menu, menuEnd, 0, EXTERIA_MOTION_DISMISS, nil);
+    ExteriaAnimateView(_card, cardEnd, 0, _apple ? EXTERIA_MOTION_APPLE_PEEK_EXIT : EXTERIA_MOTION_DISMISS, ^(BOOL finished) {
         (void)finished; [self removeFromSuperview]; if (handler && action >= 0) handler((ExteriaChatPeekAction)action); [handler release];
     });
 }

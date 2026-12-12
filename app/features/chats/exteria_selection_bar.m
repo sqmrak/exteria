@@ -4,6 +4,7 @@
 #import "exteria_platform.h"
 #import "exteria_symbol.h"
 #import "exteria_theme.h"
+#import "exteria_apple_surface.h"
 
 #define HEIGHT 48.0
 #define BUTTON_WIDTH 40.0
@@ -57,7 +58,8 @@
         _backdrop = [ExteriaClassicStripBackdrop() retain];
         [self addSubview:_backdrop];
     } else {
-        self.backgroundColor = ExteriaColorBar();
+        if (ExteriaThemeIsApple()) ExteriaAppleSurface(self, HEIGHT / 2);
+        else self.backgroundColor = ExteriaColorBar();
     }
     _cancel = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
     [_cancel setTitle:NSLocalizedString(@"chat.msg.cancel", nil) forState:UIControlStateNormal];
@@ -86,6 +88,7 @@
     _range = [[self iconButton:ExteriaSymbolCheckDouble label:NSLocalizedString(@"chat.select.range", nil) action:@selector(rangeTapped)] retain];
     _line = [[UIView alloc] init];
     _line.backgroundColor = classic ? [UIColor colorWithWhite:0 alpha:0.55] : ExteriaColorHairline();
+    _line.hidden = ExteriaThemeIsApple();
     [self addSubview:_line];
     return self;
 }

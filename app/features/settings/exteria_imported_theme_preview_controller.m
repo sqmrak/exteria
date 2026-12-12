@@ -4,11 +4,13 @@
 #import "exteria_chat_preview_view.h"
 #import "exteria_imported_theme.h"
 #import "exteria_theme.h"
+#import "exteria_apple_surface.h"
 
 @interface ExteriaImportedThemePreviewController () {
     NSURL *_url;
     NSString *_themeName;
     BOOL _dark;
+    BOOL _apple;
     ExteriaChatPreviewView *_preview;
 }
 @end
@@ -37,6 +39,8 @@
     _url = [url retain];
     _themeName = [name copy];
     _dark = dark;
+    /* the preview already installed the incoming palette */
+    _apple = !ExteriaThemeStoredClassic() && ExteriaThemeStoredApple();
     self.modalTransitionStyle = UIModalTransitionStyleCoverVertical;
     return self;
 }
@@ -73,14 +77,23 @@
     [view addSubview:tone];
     _preview = [[ExteriaChatPreviewView alloc] init];
     [view addSubview:_preview];
-    UIButton *cancel = [UIButton buttonWithType:UIButtonTypeRoundedRect];
+    UIButton *cancel = [UIButton buttonWithType:_apple ? UIButtonTypeCustom : UIButtonTypeRoundedRect];
     [cancel setTitle:NSLocalizedString(@"notice.cancel", nil) forState:UIControlStateNormal];
     [cancel addTarget:self action:@selector(cancel) forControlEvents:UIControlEventTouchUpInside];
     cancel.tag = 3;
     [view addSubview:cancel];
-    UIButton *apply = [UIButton buttonWithType:UIButtonTypeRoundedRect];
+    UIButton *apply = [UIButton buttonWithType:_apple ? UIButtonTypeCustom : UIButtonTypeRoundedRect];
     [apply setTitle:NSLocalizedString(@"theme.import.apply", nil) forState:UIControlStateNormal];
     [apply addTarget:self action:@selector(apply) forControlEvents:UIControlEventTouchUpInside];
+    if (_apple) {
+        ExteriaAppleSurface(cancel, 22);
+        [cancel setTitleColor:ExteriaColorAccent() forState:UIControlStateNormal];
+        cancel.titleLabel.font = ExteriaFontRegular(17);
+        apply.backgroundColor = ExteriaColorAccent();
+        apply.layer.cornerRadius = 22;
+        apply.titleLabel.font = ExteriaFontSemibold(17);
+        [apply setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    }
     apply.tag = 4;
     [view addSubview:apply];
 }
@@ -88,16 +101,18 @@
 - (void)viewWillLayoutSubviews {
     [super viewWillLayoutSubviews];
     CGRect bounds = self.view.bounds;
-    CGFloat width = MIN(bounds.size.width - 32, 440);
+    UIEdgeInsets insets = _apple ? ExteriaLayoutInsets(self) : UIEdgeInsetsZero;
+    CGFloat width = MIN(bounds.size.width - 32 - 2 * MAX(insets.left, insets.right), 440);
     CGFloat x = (bounds.size.width - width) / 2;
-    CGFloat top = 36;
+    CGFloat top = _apple ? insets.top + 10 : 36;
     [[self.view viewWithTag:1] setFrame:CGRectMake(x, top, width, 32)];
     [[self.view viewWithTag:2] setFrame:CGRectMake(x, top + 36, width, 42)];
-    CGFloat bottom = MAX(top + 100, bounds.size.height - 64);
+    CGFloat bottom = MAX(top + 100, bounds.size.height - 64 - insets.bottom);
     CGFloat height = MIN([_preview heightForWidth:width], bottom - top - 108);
     _preview.frame = CGRectMake(x, top + 86, width, MAX(height, 0));
-    [[self.view viewWithTag:3] setFrame:CGRectMake(x, bottom, width / 2, 44)];
-    [[self.view viewWithTag:4] setFrame:CGRectMake(x + width / 2, bottom, width / 2, 44)];
+    CGFloat action = (width - (_apple ? 10 : 0)) / 2;
+    [[self.view viewWithTag:3] setFrame:CGRectMake(x, bottom, action, 44)];
+    [[self.view viewWithTag:4] setFrame:CGRectMake(x + width - action, bottom, action, 44)];
 }
 
 - (void)cancel {
@@ -111,6 +126,7 @@
     NSString *error = ExteriaImportedThemeInstall(_url, _dark);
     if (error) { ExteriaShowNotice(NSLocalizedString(@"theme.import.title", nil), error); return; }
     ExteriaThemeStoreClassic(NO);
+    ExteriaThemeStoreApple(NO);
     ExteriaThemeStoreDark(_dark);
     [self dismissViewControllerAnimated:YES completion:^{
         ExteriaThemeApplyStored();

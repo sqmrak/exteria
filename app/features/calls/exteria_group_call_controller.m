@@ -14,6 +14,7 @@
 #import "exteria_popup_menu.h"
 #import "exteria_symbol.h"
 #import "exteria_theme.h"
+#import "exteria_apple_surface.h"
 #import "exteria_weak_reference.h"
 
 #define BUTTON_SIZE 52.0
@@ -208,6 +209,11 @@ static UILabel *GroupLabel(CGFloat size, BOOL bold, CGFloat alpha) {
     _table.rowHeight = ROW_HEIGHT;
     _bottom = [[UIView alloc] init];
     _bottom.backgroundColor = [UIColor colorWithWhite:0 alpha:0.28f];
+    if (ExteriaThemeIsApple()) {
+        ExteriaAppleMediaSurface(_minimize, 20);
+        ExteriaAppleMediaSurface(_more, 20);
+        ExteriaAppleMediaSurface(_bottom, 28);
+    }
     _mic = [GroupButton(ExteriaSymbolMicrophone, GroupBlue(), MIC_SIZE, self, @selector(micTapped)) retain];
     _speaker = [GroupButton(ExteriaSymbolSpeaker, [UIColor colorWithWhite:1 alpha:0.2f], BUTTON_SIZE, self, @selector(speakerTapped)) retain];
     _end = [GroupButton(ExteriaSymbolPhone, [UIColor colorWithRed:0.86f green:0.24f blue:0.24f alpha:1], BUTTON_SIZE, self, @selector(leaveTapped)) retain];
@@ -230,17 +236,30 @@ static UILabel *GroupLabel(CGFloat size, BOOL bold, CGFloat alpha) {
     [super viewDidLayoutSubviews];
     CGSize size = self.view.bounds.size;
     CGFloat top = ExteriaStatusBarHeight(), barHeight = 120;
-    _minimize.frame = CGRectMake(12, top + 8, 40, 40);
-    _more.frame = CGRectMake(size.width - 52, top + 8, 40, 40);
-    _title.frame = CGRectMake(64, top + 8, MAX(0, size.width - 128), 24);
-    _subtitle.frame = CGRectMake(64, top + 32, MAX(0, size.width - 128), 18);
-    _bottom.frame = CGRectMake(0, size.height - barHeight, size.width, barHeight);
-    _table.frame = CGRectMake(0, top + 60, size.width, MAX(0, size.height - barHeight - top - 60));
-    CGFloat cx = size.width / 2, spread = MIN(110, size.width / 3);
+    BOOL apple = ExteriaThemeIsApple();
+    CGRect column = self.view.bounds;
+    CGFloat bottom = size.height;
+    if (apple) {
+        UIEdgeInsets insets = ExteriaLayoutInsets(self);
+        column = ExteriaContentColumn(size, insets, EXTERIA_COLUMN_LIST);
+        top = insets.top;
+        bottom -= insets.bottom + 8;
+    }
+    CGFloat width = column.size.width;
+    _minimize.frame = CGRectMake(column.origin.x + 12, top + 8, 40, 40);
+    _more.frame = CGRectMake(CGRectGetMaxX(column) - 52, top + 8, 40, 40);
+    _title.frame = CGRectMake(column.origin.x + 64, top + 8, MAX(0, width - 128), 24);
+    _subtitle.frame = CGRectMake(column.origin.x + 64, top + 32, MAX(0, width - 128), 18);
+    CGFloat dockWidth = apple ? MIN(400, width - 16) : width;
+    _bottom.frame = CGRectMake(CGRectGetMidX(column) - dockWidth / 2, bottom - barHeight, dockWidth, barHeight);
+    _table.frame = CGRectMake(column.origin.x, top + 60, width, MAX(0, bottom - barHeight - top - 60));
+    CGFloat cx = dockWidth / 2;
+    CGFloat spread = apple ? MIN(124, cx - 46) : MIN(110, width / 3) + 20;
     _mic.center = CGPointMake(cx, 48);
-    _speaker.center = CGPointMake(cx - spread - 20, 48);
-    _end.center = CGPointMake(cx + spread + 20, 48);
-    _micCaption.frame = CGRectMake(cx - 100, 88, 200, 18);
+    _speaker.center = CGPointMake(cx - spread, 48);
+    _end.center = CGPointMake(cx + spread, 48);
+    CGFloat half = apple ? MAX(0, spread - 46) : 100;
+    _micCaption.frame = CGRectMake(cx - half, 88, half * 2, 18);
     _speakerCaption.frame = CGRectMake(CGRectGetMidX(_speaker.frame) - 45, 88, 90, 16);
     _endCaption.frame = CGRectMake(CGRectGetMidX(_end.frame) - 45, 88, 90, 16);
 }

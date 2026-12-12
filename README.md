@@ -28,7 +28,7 @@
 - session files (`session-N.bin`) are sealed with chacha20-poly1305 under a random device key, kept in the keychain (this device only, after first unlock) or, where the keychain refuses the app, in `Application Support/Exteria/session-key`. files from older builds are sealed on first read. restoring a backup onto another device signs the account out, since the key does not travel
 - keeps deleted and edited messages on the phone, if you ask for it
 - ayumoments: optional copies of protected messages and available view-once media, sent as new messages
-- two looks: modern, and classic with the glossy ios 5 and 6 style and a hue of your own (ios 5 to 10)
+- modern, apple, and classic themes. apple has day and night palettes, telegram ios wallpapers and its own composer and profile layouts. apple surfaces use system blur on ios 8 and later and can be made opaque in chat settings. classic has the glossy ios 5 and 6 style (ios 5 to 10)
 - `.tgios-theme` files in the modern look
 - in-app browser for web links, a sheet that slides up and is pulled down to close
 - a font file of your own (`.ttf` or `.otf`) for the whole app, in chat settings

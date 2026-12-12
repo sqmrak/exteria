@@ -3,12 +3,15 @@
 #import <QuartzCore/QuartzCore.h>
 
 #import "exteria_avatar_view.h"
+#import "exteria_lottie_view.h"
+#import "exteria_weak_reference.h"
 #import "exteria_animation.h"
 #import "exteria_platform.h"
 #import "exteria_pill_label.h"
 #import "exteria_chat_settings.h"
 #import "exteria_shape.h"
 #import "exteria_theme.h"
+#import "exteria_apple_surface.h"
 #import "exteria_imported_theme.h"
 
 #define TAB_BAR_HEIGHT 49.0
@@ -26,6 +29,22 @@ static UIColor *ExteriaTabIdleColor(void) {
 }
 static UIColor *ExteriaTabActiveColor(void) { return ExteriaImportedThemeColor("root.tabBar.selectedIcon") ?: ExteriaColorAccent(); }
 
+static NSString *ExteriaAppleTabName(ExteriaSymbol symbol) {
+    switch (symbol) {
+        case ExteriaSymbolChats: return @"chats";
+        case ExteriaSymbolPerson: return @"contacts";
+        case ExteriaSymbolPhone: return @"calls";
+        case ExteriaSymbolGear: return @"settings";
+        default: return nil;
+    }
+}
+
+static UIImage *ExteriaTabImage(ExteriaSymbol symbol, UIColor *color) {
+    NSString *name = ExteriaThemeIsApple() ? ExteriaAppleTabName(symbol) : nil;
+    UIImage *image = name ? ExteriaTintedAssetImage([@"apple-tab-" stringByAppendingString:name], 30, color) : nil;
+    return image ?: ExteriaSymbolImage(symbol, TAB_ICON_SIZE, color);
+}
+
 @interface ExteriaTabItem : UIControl {
     UIImageView *_icon;
     UILabel *_caption;
@@ -39,6 +58,7 @@ static UIColor *ExteriaTabActiveColor(void) { return ExteriaImportedThemeColor("
     /* the pill of the Material navigation bar behind the icon of the selected tab, when the customization asks for it */
     UIView *_pill;
     BOOL _active;
+    ExteriaLottieView *_tabAnimation;
 }
 /* a nil symbol makes the avatar item */
 - (id)initWithTitle:(NSString *)title symbol:(NSNumber *)symbol;
@@ -64,8 +84,8 @@ static UIColor *ExteriaTabActiveColor(void) { return ExteriaImportedThemeColor("
         _pill.alpha = 0;
         [self addSubview:_pill];
         _symbol = (ExteriaSymbol)[symbolNumber intValue];
-        _idleImage = [ExteriaSymbolImage(_symbol, TAB_ICON_SIZE, ExteriaTabIdleColor()) retain];
-        _activeImage = [ExteriaSymbolImage(_symbol, TAB_ICON_SIZE, ExteriaTabActiveColor()) retain];
+        _idleImage = [ExteriaTabImage(_symbol, ExteriaTabIdleColor()) retain];
+        _activeImage = [ExteriaTabImage(_symbol, ExteriaTabActiveColor()) retain];
         _icon = [[UIImageView alloc] initWithImage:_idleImage];
         _icon.contentMode = UIViewContentModeCenter;
         _icon.userInteractionEnabled = NO;
@@ -92,6 +112,10 @@ static UIColor *ExteriaTabActiveColor(void) { return ExteriaImportedThemeColor("
     _caption.font = ExteriaFontMedium(10);
     _caption.textColor = ExteriaImportedThemeColor("root.tabBar.text") ?: ExteriaTabIdleColor();
     _caption.textAlignment = ExteriaTextAlignmentCenter;
+    if (ExteriaThemeIsApple()) {
+        _caption.adjustsFontSizeToFitWidth = YES;
+        _caption.minimumFontSize = 8;
+    }
     [self addSubview:_caption];
     _badge = [[ExteriaPillLabel alloc] init];
     _badge.backgroundColor = ExteriaImportedThemeColor("root.tabBar.badgeBackground") ?: ExteriaColorAccent();
@@ -102,11 +126,12 @@ static UIColor *ExteriaTabActiveColor(void) { return ExteriaImportedThemeColor("
     _badge.layer.masksToBounds = YES;
     _badge.hidden = YES;
     [self addSubview:_badge];
-    ExteriaAttachBounce(self, 0.035f);
+    ExteriaAttachBounce(self, ExteriaThemeIsApple() ? -0.04f : 0.035f);
     return self;
 }
 
 - (void)dealloc {
+    [self stopTabAnimation];
     [_pill release];
     [_ringStroke release];
     [_ring release];
@@ -125,16 +150,52 @@ static UIColor *ExteriaTabActiveColor(void) { return ExteriaImportedThemeColor("
     [_avatar setPhoto:photo cache:cache];
 }
 
+- (void)stopTabAnimation {
+    _tabAnimation.firstFrameHandler = nil;
+    _tabAnimation.finishHandler = nil;
+    [_tabAnimation setLoaded:NO];
+    [_tabAnimation removeFromSuperview];
+    [_tabAnimation release];
+    _tabAnimation = nil;
+    _icon.hidden = NO;
+}
+
+- (void)playAppleTabAnimation {
+    NSString *name = _icon ? ExteriaAppleTabName(_symbol) : nil;
+    if (!name || ExteriaReduceMotionEnabled() || ![UIView areAnimationsEnabled]) return;
+    [self stopTabAnimation];
+    NSString *resource = [NSString stringWithFormat:@"apple-tab-%@-%@", name, ExteriaThemeIsDark() ? @"night" : @"day"];
+    _tabAnimation = [[ExteriaLottieView alloc] initWithAnimationNamed:resource];
+    if (!_tabAnimation) return;
+    ExteriaWeakReference *weak = [ExteriaWeakReference referenceTo:self];
+    _tabAnimation.userInteractionEnabled = NO;
+    _tabAnimation.firstFrameHandler = ^{
+        ExteriaTabItem *item = weak.target;
+        if (item) item->_icon.hidden = YES;
+    };
+    ExteriaWeakReference *animation = [ExteriaWeakReference referenceTo:_tabAnimation];
+    _tabAnimation.finishHandler = ^{
+        ExteriaTabItem *item = weak.target;
+        if (item && animation.target && item->_tabAnimation == animation.target) [item stopTabAnimation];
+    };
+    [self insertSubview:_tabAnimation aboveSubview:_icon];
+    [self setNeedsLayout];
+    [_tabAnimation playOnce];
+}
+
 - (void)setActive:(BOOL)active {
     BOOL changed = active != _active;
     _active = active;
-    if (changed && active && self.window) {
+    if (!active && _tabAnimation) [self stopTabAnimation];
+    if (changed && active && self.window && ExteriaThemeIsApple()) {
+        [self playAppleTabAnimation];
+    } else if (changed && active && self.window) {
         UIView *icon = _icon ? (UIView *)_icon : _ring;
         icon.transform = CGAffineTransformMakeScale(0.86, 0.86);
         ExteriaAnimateView(icon, CGAffineTransformIdentity, 1, EXTERIA_MOTION_SPRING, nil);
     }
     if (_icon) _icon.image = active ? _activeImage : _idleImage;
-    BOOL pill = active && _pill && !ExteriaThemeIsClassic() && ExteriaTabIndicatorOn();
+    BOOL pill = active && _pill && !ExteriaThemeIsClassic() && !ExteriaThemeIsApple() && ExteriaTabIndicatorOn();
     if (changed && self.window) [UIView animateWithDuration:0.2 animations:^{ _pill.alpha = pill ? 1 : 0; }];
     else _pill.alpha = pill ? 1 : 0;
     [CATransaction begin];
@@ -152,8 +213,8 @@ static UIColor *ExteriaTabActiveColor(void) { return ExteriaImportedThemeColor("
     _symbol = (ExteriaSymbol)[symbol intValue];
     [_idleImage release];
     [_activeImage release];
-    _idleImage = [ExteriaSymbolImage(_symbol, TAB_ICON_SIZE, ExteriaTabIdleColor()) retain];
-    _activeImage = [ExteriaSymbolImage(_symbol, TAB_ICON_SIZE, ExteriaTabActiveColor()) retain];
+    _idleImage = [ExteriaTabImage(_symbol, ExteriaTabIdleColor()) retain];
+    _activeImage = [ExteriaTabImage(_symbol, ExteriaTabActiveColor()) retain];
     _icon.image = _active ? _activeImage : _idleImage;
 }
 
@@ -166,7 +227,10 @@ static UIColor *ExteriaTabActiveColor(void) { return ExteriaImportedThemeColor("
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGFloat width = self.bounds.size.width;
-    _icon.frame = CGRectMake((width - TAB_ICON_SIZE * 1.4) / 2, 5, TAB_ICON_SIZE * 1.4, TAB_ICON_SIZE);
+    BOOL apple = ExteriaThemeIsApple();
+    _icon.frame = apple ? CGRectMake((width - 34) / 2, 1, 34, 32)
+                        : CGRectMake((width - TAB_ICON_SIZE * 1.4) / 2, 5, TAB_ICON_SIZE * 1.4, TAB_ICON_SIZE);
+    _tabAnimation.frame = CGRectMake((width - 51) / 2, -9, 51, 51);
     CGFloat pillHeight = TAB_ICON_SIZE + 2;
     _pill.frame = CGRectMake((width - 56) / 2, 5 + (TAB_ICON_SIZE - pillHeight) / 2, 56, pillHeight);
     _pill.layer.cornerRadius = pillHeight / 2;
@@ -182,7 +246,8 @@ static UIColor *ExteriaTabActiveColor(void) { return ExteriaImportedThemeColor("
         _ringStroke.path = ExteriaShapePath(shape, CGRectInset(_ring.bounds, 1, 1), shape == ExteriaShapeCircle ? 100 : ExteriaAvatarCornerPercent()).CGPath;
         [CATransaction commit];
     }
-    _caption.frame = CGRectMake(0, 5 + TAB_ICON_SIZE + 1, width, 13);
+    _caption.frame = apple ? CGRectMake(8, 32, MAX(0, width - 16), 13)
+                           : CGRectMake(0, 5 + TAB_ICON_SIZE + 1, width, 13);
     [_badge sizeToFit];
     CGFloat badgeWidth = MAX(TAB_BADGE_HEIGHT, _badge.frame.size.width + 10);
     _badge.frame = CGRectMake(width / 2 + 2, 1, badgeWidth, TAB_BADGE_HEIGHT);
@@ -190,8 +255,10 @@ static UIColor *ExteriaTabActiveColor(void) { return ExteriaImportedThemeColor("
 
 @end
 
-@interface ExteriaTabBar () {
+@interface ExteriaTabBar () <UIGestureRecognizerDelegate> {
     NSMutableArray *_items;
+    UIView *_indicator;
+    BOOL _dragging;
     UIView *_hairline;
 }
 @end
@@ -210,6 +277,14 @@ static UIColor *ExteriaTabActiveColor(void) { return ExteriaImportedThemeColor("
     self = [super initWithFrame:CGRectZero];
     if (!self) return nil;
     self.backgroundColor = ExteriaImportedThemeColor("root.tabBar.background") ?: ExteriaColorBar();
+    if (ExteriaThemeIsApple()) {
+        ExteriaAppleSurface(self, TAB_BAR_HEIGHT / 2);
+        _indicator = [[UIView alloc] init];
+        _indicator.userInteractionEnabled = NO;
+        _indicator.backgroundColor = [ExteriaTabActiveColor() colorWithAlphaComponent:0.14];
+        _indicator.layer.cornerRadius = (TAB_BAR_HEIGHT - 6) / 2;
+        [self addSubview:_indicator];
+    }
     _itemArea = CGRectNull;
     /* the plate under the selected tab, a little lower than the middle of the bar */
     _items = [[NSMutableArray alloc] init];
@@ -226,18 +301,63 @@ static UIColor *ExteriaTabActiveColor(void) { return ExteriaImportedThemeColor("
     }
     _hairline = [[UIView alloc] init];
     _hairline.backgroundColor = ExteriaImportedThemeColor("root.tabBar.separator") ?: ExteriaColorHairline();
+    _hairline.hidden = _indicator != nil;
     [self addSubview:_hairline];
     [self setSelectedIndex:0];
     return self;
 }
 
 - (void)dealloc {
+    [_indicator release];
     [_items release];
     [_hairline release];
     [super dealloc];
 }
 
+- (void)enableTabDrag {
+    UIPanGestureRecognizer *pan = [[[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(dragTab:)] autorelease];
+    pan.maximumNumberOfTouches = 1;
+    pan.delegate = self;
+    [self addGestureRecognizer:pan];
+}
+
+- (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)gesture {
+    if (![gesture isKindOfClass:[UIPanGestureRecognizer class]]) return YES;
+    CGPoint speed = [(UIPanGestureRecognizer *)gesture velocityInView:self];
+    return fabs(speed.x) > fabs(speed.y);
+}
+
+- (void)dragTab:(UIPanGestureRecognizer *)pan {
+    if (_selectedIndex < 0 || _selectedIndex >= (NSInteger)_items.count) return;
+    UIView *item = [_items objectAtIndex:(NSUInteger)_selectedIndex];
+    CGFloat width = item.bounds.size.width;
+    CGFloat distance = [pan translationInView:self].x;
+    if (pan.state == UIGestureRecognizerStateBegan || pan.state == UIGestureRecognizerStateChanged) {
+        if (!_dragging) [_indicator.layer removeAllAnimations];
+        _dragging = YES;
+        CGFloat first = item.center.x - width * _selectedIndex;
+        CGFloat last = first + width * (_items.count - 1);
+        _indicator.center = CGPointMake(MAX(first, MIN(last, item.center.x + distance)), item.center.y);
+        return;
+    }
+    _dragging = NO;
+    NSInteger target = _selectedIndex;
+    if (pan.state == UIGestureRecognizerStateEnded) {
+        target = exteria_tab_drag_target((int)_selectedIndex, distance, [pan velocityInView:self].x, width);
+    }
+    if (target != _selectedIndex) {
+        [self setSelectedIndex:target];
+        [_delegate tabBar:self didSelectIndex:target];
+    } else if (_indicator) {
+        ExteriaAnimatePosition(_indicator, item.center, EXTERIA_MOTION_APPLE_PEEK);
+    }
+}
+
 - (void)setSelectedIndex:(NSInteger)index {
+    if (_indicator && self.window && index != _selectedIndex && index >= 0 && index < (NSInteger)_items.count) {
+        UIView *item = [_items objectAtIndex:(NSUInteger)index];
+        ExteriaAnimatePosition(_indicator, item.center, EXTERIA_MOTION_APPLE_PEEK);
+    }
     _selectedIndex = index;
     for (NSUInteger i = 0; i < [_items count]; ++i) [[_items objectAtIndex:i] setActive:(NSInteger)i == index];
 }
@@ -288,6 +408,13 @@ static UIColor *ExteriaTabActiveColor(void) { return ExteriaImportedThemeColor("
     CGFloat each = [_items count] ? area.size.width / (CGFloat)[_items count] : 0;
     for (NSUInteger i = 0; i < [_items count]; ++i) {
         [[_items objectAtIndex:i] setFrame:CGRectMake(area.origin.x + each * (CGFloat)i, 0, each, TAB_BAR_HEIGHT)];
+    }
+    if (_indicator) {
+        _indicator.hidden = _selectedIndex < 0 || _selectedIndex >= (NSInteger)_items.count;
+        if (!_indicator.hidden && !_dragging) {
+            UIView *item = [_items objectAtIndex:(NSUInteger)_selectedIndex];
+            _indicator.frame = CGRectInset(item.frame, 3, 3);
+        }
     }
     _hairline.frame = CGRectMake(0, 0, width, 1.0 / ExteriaScreenScale());
 }

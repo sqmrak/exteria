@@ -1,5 +1,6 @@
 #import "exteria_reaction_time_popup.h"
 
+#import "exteria_apple_surface.h"
 #import <QuartzCore/QuartzCore.h>
 
 #import "exteria_animation.h"
@@ -61,8 +62,7 @@
         ExteriaPerson *person = [entry objectForKey:@"person"];
         int32_t date = [[entry objectForKey:@"date"] intValue];
         UIView *card = [[[UIView alloc] init] autorelease];
-        card.backgroundColor = ExteriaColorField();
-        card.layer.cornerRadius = 18;
+        ExteriaPopupSurface(card, 18, ExteriaColorField());
         ExteriaAvatarView *face = [[[ExteriaAvatarView alloc] init] autorelease];
         face.circular = YES;
         face.tag = 1;

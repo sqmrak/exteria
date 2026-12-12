@@ -9,6 +9,8 @@
 #import "exteria_sheet.h"
 #import "exteria_text_layout.h"
 #import "exteria_theme.h"
+#import "exteria_apple_surface.h"
+#import "exteria_symbol.h"
 #import "exteria_translate_config.h"
 #import "exteria_translator.h"
 #import "exteria_weak_reference.h"
@@ -184,6 +186,15 @@
     _language.titleLabel.font = ExteriaFontMedium(15);
     [_language setTitleColor:ExteriaColorAccent() forState:UIControlStateNormal];
     [_language addTarget:self action:@selector(chooseLanguage) forControlEvents:UIControlEventTouchUpInside];
+    if (ExteriaThemeIsApple()) {
+        ExteriaAppleSurface(_card, 24);
+        _title.hidden = YES;
+        _language.backgroundColor = [ExteriaColorAccent() colorWithAlphaComponent:0.12];
+        _language.layer.cornerRadius = 20;
+        [_language setImage:ExteriaSymbolImage(ExteriaSymbolTranslate, 20, ExteriaColorAccent()) forState:UIControlStateNormal];
+        _language.contentEdgeInsets = UIEdgeInsetsMake(0, 12, 0, 12);
+        _language.imageEdgeInsets = UIEdgeInsetsMake(0, -6, 0, 6);
+    }
     [_card addSubview:_language];
     _body = [[UIScrollView alloc] init];
     _body.showsVerticalScrollIndicator = NO;
@@ -216,6 +227,7 @@
 
 - (void)refreshLanguage {
     NSString *name = [NSString stringWithFormat:NSLocalizedString(@"tr.sheet.to", nil), ExteriaLanguageName(_target)];
+    if (ExteriaThemeIsApple()) name = [NSString stringWithFormat:@"%@ %@", NSLocalizedString(@"tr.translate", nil), name];
     [_language setTitle:[name stringByAppendingString:@" ›"] forState:UIControlStateNormal];
 }
 
@@ -227,7 +239,7 @@
     UIEdgeInsets insets = _insets;
     CGFloat width = MIN(size.width - 2 * SIDE, 460);
     CGFloat inner = width - 2 * PAD;
-    CGFloat headerHeight = 54;
+    CGFloat headerHeight = ExteriaThemeIsApple() ? 62 : 54;
     CGFloat footer = BUTTON_HEIGHT + 2 * 12;
     UIFont *font = ExteriaFontRegular(16);
     CGFloat contentHeight = 0;
@@ -277,7 +289,11 @@
     ExteriaPlaceView(_card, CGRectMake((size.width - width) / 2, size.height - cardHeight - SIDE / 2, width, cardHeight));
     _title.frame = CGRectMake(PAD, 16, inner / 2, 26);
     _language.frame = CGRectMake(PAD + inner / 2, 12, inner / 2, 34);
-    _language.contentHorizontalAlignment = UIControlContentHorizontalAlignmentRight;
+    if (ExteriaThemeIsApple()) {
+        _language.frame = CGRectMake(8, 8, width - 16, 40);
+    } else {
+        _language.contentHorizontalAlignment = UIControlContentHorizontalAlignmentRight;
+    }
     _body.hidden = !_result;
     _body.frame = CGRectMake(PAD, headerHeight, inner, bodyHeight);
     _body.contentSize = CGSizeMake(inner, contentHeight);

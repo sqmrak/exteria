@@ -1,6 +1,6 @@
 #import <UIKit/UIKit.h>
 
-/* the slider of the modern settings, in the Material 3 Expressive manner; main thread only */
+/* the settings slider for Apple and Modern; main thread only */
 @interface ExteriaExpressiveSlider : UIControl
 
 @property (nonatomic, assign) float minimumValue;

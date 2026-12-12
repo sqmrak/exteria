@@ -6,12 +6,14 @@
 #import <QuartzCore/QuartzCore.h>
 
 #import "exteria_alert.h"
+#import "exteria_animation.h"
 #import "exteria_photo_library.h"
 #import "exteria_platform.h"
 #import "exteria_plugin_story.h"
 #import "exteria_popup_menu.h"
 #import "exteria_symbol.h"
 #import "exteria_theme.h"
+#import "exteria_apple_surface.h"
 #import "exteria_weak_reference.h"
 
 #define STORY_SIDE 1280.0
@@ -53,6 +55,7 @@
     NSString *_photoPath;
     CGFloat _keyboardShift;
     BOOL _shooting;
+    BOOL _flipping;
     BOOL _closed;
 }
 @end
@@ -259,6 +262,12 @@ static UIButton *ExteriaStoryRoundButton(ExteriaSymbol symbol, CGFloat side, UIC
     _captionField.placeholder = NSLocalizedString(@"story.camera.caption", nil);
     _captionField.hidden = YES;
     [root addSubview:_captionField];
+    if (ExteriaThemeIsApple()) {
+        ExteriaAppleMediaSurface(_back, 22);
+        ExteriaAppleMediaSurface(_gridButton, 22);
+        ExteriaAppleMediaSurface(_textButton, 22);
+        ExteriaAppleMediaSurface(_captionField, 20);
+    }
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(keyboardWillChange:) name:UIKeyboardWillShowNotification object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(keyboardWillChange:) name:UIKeyboardWillHideNotification object:nil];
 }
@@ -448,7 +457,9 @@ static UIButton *ExteriaStoryRoundButton(ExteriaSymbol symbol, CGFloat side, UIC
     [_schedule sizeToFit];
     CGFloat scheduleWidth = MIN(MAX(_schedule.frame.size.width, 90), width - 2 * (12 + 44 + 12));
     _schedule.frame = CGRectMake((width - scheduleWidth) / 2, CGRectGetMaxY(_audience.frame) + 8, scheduleWidth, 34);
-    _captionField.frame = CGRectMake(12, CGRectGetMaxY(_stage.frame) - 12 - 36, width - 24, 36);
+    CGFloat captionHeight = ExteriaThemeIsApple() ? 40 : 36;
+    CGFloat captionWidth = ExteriaThemeIsApple() ? MIN(480, width - 24) : width - 24;
+    _captionField.frame = CGRectMake((width - captionWidth) / 2, CGRectGetMaxY(_stage.frame) - 12 - captionHeight, captionWidth, captionHeight);
 }
 
 /* two lines each way, a third of the picture apart */
@@ -547,8 +558,18 @@ static UIButton *ExteriaStoryRoundButton(ExteriaSymbol symbol, CGFloat side, UIC
     if (capture) dispatch_async(_queue, ^{ [capture startRunning]; });
 }
 
+static BOOL ExteriaStorySwapInput(AVCaptureSession *capture, AVCaptureDeviceInput *previous, AVCaptureDeviceInput *input) {
+    [capture beginConfiguration];
+    [capture removeInput:previous];
+    BOOL switched = [capture canAddInput:input];
+    [capture addInput:switched ? input : previous];
+    [capture commitConfiguration];
+    if (!switched) NSLog(@"exteria: the story camera rejected the new input");
+    return switched;
+}
+
 - (void)flipTapped {
-    if (!_capture || _shooting || _heldPath) return;
+    if (!_capture || _shooting || _heldPath || _flipping) return;
     AVCaptureDevicePosition target = _input.device.position == AVCaptureDevicePositionBack ? AVCaptureDevicePositionFront : AVCaptureDevicePositionBack;
     AVCaptureDevice *camera = ExteriaStoryCamera(target);
     NSError *error = nil;
@@ -557,16 +578,36 @@ static UIButton *ExteriaStoryRoundButton(ExteriaSymbol symbol, CGFloat side, UIC
         NSLog(@"exteria: the story camera did not switch: %@", error);
         return;
     }
-    [_capture beginConfiguration];
-    [_capture removeInput:_input];
-    if ([_capture canAddInput:input]) {
-        [_capture addInput:input];
-        [_input release];
-        _input = [input retain];
-    } else {
-        [_capture addInput:_input];
+    if (!ExteriaThemeIsApple()) {
+        if (ExteriaStorySwapInput(_capture, _input, input)) {
+            [_input release];
+            _input = [input retain];
+        }
+        return;
     }
-    [_capture commitConfiguration];
+    _flipping = YES;
+    AVCaptureSession *capture = _capture;
+    AVCaptureDeviceInput *previous = _input;
+    ExteriaAnimateCameraFlip(_preview, _flip.imageView, ^(void (^resume)(BOOL)) {
+        if (!self.view.window || _heldPath) {
+            resume(NO);
+            return;
+        }
+        dispatch_async(_queue, ^{
+            NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
+            BOOL switched = ExteriaStorySwapInput(capture, previous, input);
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (switched) {
+                    [_input release];
+                    _input = [input retain];
+                }
+                resume(switched);
+            });
+            [pool drain];
+        });
+    }, ^{
+        _flipping = NO;
+    });
 }
 
 - (void)gridTapped {
@@ -575,7 +616,7 @@ static UIButton *ExteriaStoryRoundButton(ExteriaSymbol symbol, CGFloat side, UIC
 }
 
 - (void)shutterTapped {
-    if (_shooting || _heldPath || !_still) return;
+    if (_shooting || _flipping || _heldPath || !_still) return;
     AVCaptureConnection *connection = [_still connectionWithMediaType:AVMediaTypeVideo];
     if (!connection) return;
     if (connection.supportsVideoOrientation) connection.videoOrientation = AVCaptureVideoOrientationPortrait;

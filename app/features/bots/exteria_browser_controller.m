@@ -7,6 +7,7 @@
 #import "exteria_sheet.h"
 #import "exteria_symbol.h"
 #import "exteria_theme.h"
+#import "exteria_apple_surface.h"
 #import "exteria_tunnel_protocol.h"
 #import "exteria_weak_reference.h"
 
@@ -144,6 +145,11 @@ void ExteriaPresentBrowser(NSURL *url, UIViewController *host) {
     [_more setImage:ExteriaSymbolImage(ExteriaSymbolEllipsis, 22, ExteriaColorAccent()) forState:UIControlStateNormal];
     [_more addTarget:self action:@selector(showMenu) forControlEvents:UIControlEventTouchUpInside];
     [_card addSubview:_more];
+    if (ExteriaThemeIsApple()) {
+        ExteriaAppleSurface(_close, 20);
+        ExteriaAppleSurface(_more, 20);
+        _pageTitle.font = ExteriaFontSemibold(17);
+    }
     _web = [[UIWebView alloc] init];
     _web.delegate = self;
     _web.scalesPageToFit = YES;
@@ -273,10 +279,13 @@ void ExteriaPresentBrowser(NSURL *url, UIViewController *host) {
     /* the pull and the animations move the card by its transform, and the frame of a moved view is not where it rests: a layout pass during the slide out moved the card by the size of the move for a frame */
     ExteriaPlaceView(_card, CGRectMake(floor((size.width - width) / 2), top, width, size.height - top + 32));
     _handle.frame = CGRectMake(floor((width - 36) / 2), 6, 36, 4);
-    _close.frame = CGRectMake(4, 12, 44, 40);
-    _more.frame = CGRectMake(width - 60, 12, 44, 40);
-    _pageTitle.frame = CGRectMake(110, 12, width - 220, 20);
-    _hostLabel.frame = CGRectMake(110, 32, width - 220, 16);
+    BOOL apple = ExteriaThemeIsApple();
+    CGFloat side = apple ? 58 : 110;
+    CGFloat titleWidth = MAX(0, width - 2 * side);
+    _close.frame = apple ? CGRectMake(10, 12, 40, 40) : CGRectMake(4, 12, 44, 40);
+    _more.frame = apple ? CGRectMake(width - 50, 12, 40, 40) : CGRectMake(width - 60, 12, 44, 40);
+    _pageTitle.frame = CGRectMake(side, 12, titleWidth, 20);
+    _hostLabel.frame = CGRectMake(side, 32, titleWidth, 16);
     _web.frame = CGRectMake(0, 56, width, size.height - top - 56 - MAX(insets.bottom, 0));
     _error.frame = CGRectMake(24, _web.frame.origin.y + 24, width - 48, 120);
     _spinner.center = CGPointMake(width / 2, _web.frame.origin.y + 60);

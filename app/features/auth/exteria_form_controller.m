@@ -9,6 +9,7 @@
 #import "exteria_lottie_view.h"
 #import "exteria_platform.h"
 #import "exteria_theme.h"
+#import "exteria_apple_surface.h"
 #import "exteria_wave_background_view.h"
 
 #define CODE_LENGTH_FALLBACK 8
@@ -212,11 +213,16 @@ static UILabel *ExteriaFormLabel(UIColor *color, NSInteger lines, NSInteger alig
 
     _back = [[ExteriaBarButton alloc] init];
     _back.chevron = YES;
-    _back.title = NSLocalizedString(@"phone.back", nil);
+    _back.title = ExteriaThemeIsApple() ? @"" : NSLocalizedString(@"phone.back", nil);
+    if (ExteriaThemeIsApple()) {
+        _back.accessibilityLabel = NSLocalizedString(@"phone.back", nil);
+        ExteriaAppleSurface(_back, 20);
+    }
     [_back addTarget:self action:@selector(goBack) forControlEvents:UIControlEventTouchUpInside];
     [root addSubview:_back];
     _next = [[ExteriaBarButton alloc] init];
     _next.bold = YES;
+    if (ExteriaThemeIsApple()) ExteriaAppleSurface(_next, 20);
     _next.title = NSLocalizedString(@"phone.next", nil);
     [_next addTarget:self action:@selector(submit) forControlEvents:UIControlEventTouchUpInside];
     [root addSubview:_next];
@@ -367,6 +373,10 @@ static UILabel *ExteriaFormLabel(UIColor *color, NSInteger lines, NSInteger alig
     _backdrop.frame = self.view.bounds;
     _back.frame = ExteriaCGRectOffset(layout.back, side, 0);
     _next.frame = ExteriaCGRectOffset(layout.next, side, 0);
+    if (ExteriaThemeIsApple()) {
+        _back.frame = CGRectMake(side + 8, _back.frame.origin.y + 2, 40, 40);
+        _next.frame = CGRectInset(_next.frame, 6, 2);
+    }
     _back.titleSize = _next.titleSize = (CGFloat)layout.bar_size;
     _spinner.center = CGPointMake(CGRectGetMaxX(_next.frame) - 26, CGRectGetMidY(_next.frame));
 
@@ -381,7 +391,7 @@ static UILabel *ExteriaFormLabel(UIColor *color, NSInteger lines, NSInteger alig
     _messageLabel.font = ExteriaFontRegular((CGFloat)layout.message_size);
 
     _card.frame = ExteriaCGRectOffset(layout.card, side, 0);
-    _card.layer.cornerRadius = (CGFloat)layout.card_radius;
+    _card.layer.cornerRadius = ExteriaThemeIsApple() ? 12 : (CGFloat)layout.card_radius;
     CGFloat hairline = 1.0 / ExteriaScreenScale();
     UIFont *fieldFont = ExteriaFontRegular((CGFloat)layout.field_size);
     for (NSInteger row = 0; row < [self rowCount]; ++row) {

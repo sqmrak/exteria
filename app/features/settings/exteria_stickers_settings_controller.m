@@ -119,7 +119,7 @@
 - (void)rebuild {
     ExteriaWeakReference *weak = _weak;
     NSMutableArray *sections = [NSMutableArray array];
-    ExteriaSettingsRow *featured = [ExteriaSettingsRow rowWithSymbol:ExteriaSymbolStars tone:ExteriaSettingsToneOrange title:NSLocalizedString(@"stickers.featured", nil) subtitle:nil
+    ExteriaSettingsRow *featured = [ExteriaSettingsRow rowWithSymbol:ExteriaSymbolTrendingSticker tone:ExteriaSettingsToneOrange title:NSLocalizedString(@"stickers.featured", nil) subtitle:nil
                                                                value:_featured.count ? [NSString stringWithFormat:@"%lu", (unsigned long)_featured.count] : nil
                                                                  tap:^{ [(ExteriaStickersSettingsController *)weak.target openCatalog:ExteriaStickerCatalogFeatured]; }];
     ExteriaSettingsRow *archived = [ExteriaSettingsRow rowWithSymbol:ExteriaSymbolArchive tone:ExteriaSettingsToneBlue title:NSLocalizedString(@"stickers.archived", nil) subtitle:nil

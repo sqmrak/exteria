@@ -14,6 +14,7 @@
 #import "exteria_symbol.h"
 #import "exteria_shape.h"
 #import "exteria_theme.h"
+#import "exteria_apple_surface.h"
 #import "exteria_imported_theme.h"
 
 #define MARGIN 8.0
@@ -53,6 +54,11 @@ static UIImage *ExteriaInputPaddedCircle(UIImage *circle) {
     UIGraphicsEndImageContext();
     [cache setObject:[NSArray arrayWithObjects:circle, made, nil] forKey:key];
     return made;
+}
+
+static UIImage *ExteriaAppleInputImage(NSString *name, ExteriaSymbol fallback, CGFloat side, UIColor *color) {
+    UIImage *image = ExteriaTintedAssetImage([@"apple-input-" stringByAppendingString:name], side, color);
+    return image ?: ExteriaSymbolImage(fallback, side, color);
 }
 
 static void ExteriaInputSetImage(UIButton *button, UIImage *image, UIControlState state) {
@@ -102,6 +108,7 @@ static NSString *const ExteriaRecordModeKey = @"ExteriaRecordMode";
     UIView *_hairline;
     UIView *_toolbar;
     UILabel *_note;
+    UIView *_noteSurface;
     CGFloat _fieldHeight;
     BOOL _writable;
     NSString *_readOnlyNote;
@@ -138,7 +145,7 @@ static NSString *const ExteriaRecordModeKey = @"ExteriaRecordMode";
     self = [super initWithFrame:frame];
     if (!self) return nil;
     BOOL classic = ExteriaThemeIsClassic();
-    self.backgroundColor = classic ? [UIColor clearColor] : (ExteriaImportedThemeColor("chat.inputPanel.panelBg") ?: ExteriaColorBar());
+    self.backgroundColor = (classic || ExteriaThemeIsApple()) ? [UIColor clearColor] : (ExteriaImportedThemeColor("chat.inputPanel.panelBg") ?: ExteriaColorBar());
     if (classic) {
         /* the bar's surface is the system's own toolbar, whatever the system draws a toolbar as */
         if (ExteriaIsPad()) {
@@ -160,12 +167,15 @@ static NSString *const ExteriaRecordModeKey = @"ExteriaRecordMode";
     _fieldHeight = FIELD_MIN;
     _hairline = [[UIView alloc] init];
     _hairline.backgroundColor = classic ? ExteriaColorHairline() : (ExteriaImportedThemeColor("chat.inputPanel.panelSeparator") ?: ExteriaColorHairline());
-    _hairline.hidden = classic;
+    _hairline.hidden = classic || ExteriaThemeIsApple();
     [self addSubview:_hairline];
 
     _field = [[UIView alloc] init];
     _field.backgroundColor = classic ? ExteriaClassicInputFill() : (ExteriaImportedThemeColor("chat.inputPanel.inputBg") ?: ExteriaColorField());
     _field.layer.cornerRadius = FIELD_MIN / 2;
+    if (ExteriaThemeIsApple()) {
+        ExteriaAppleSurfaceWithAlpha(_field, FIELD_MIN / 2, ExteriaThemeIsDark() ? 0.70 : 0.78);
+    }
     if (classic) {
         /* the thin edge of the text box of the old messaging bars: the fill a little darker, not the accent */
         _field.layer.borderWidth = 1;
@@ -176,7 +186,7 @@ static NSString *const ExteriaRecordModeKey = @"ExteriaRecordMode";
     _text = [[ExteriaEmojiTextView alloc] initWithFrame:CGRectZero];
     _text.emojiBackgroundColor = _field.backgroundColor;
     _text.backgroundColor = [UIColor clearColor];
-    _text.font = ExteriaFontRegular(16);
+    _text.font = ExteriaFontRegular(ExteriaThemeIsApple() ? ExteriaChatTextSize() : 16);
     _text.textColor = classic ? ExteriaColorTitle() : (ExteriaImportedThemeColor("chat.inputPanel.inputText_v2") ?: ExteriaColorTitle());
     _text.delegate = self;
     _text.scrollsToTop = NO;
@@ -214,7 +224,10 @@ static NSString *const ExteriaRecordModeKey = @"ExteriaRecordMode";
     _attachButton = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
     [_attachButton addTarget:self action:@selector(attachTapped) forControlEvents:UIControlEventTouchUpInside];
     _attachButton.accessibilityLabel = NSLocalizedString(@"chat.attach", nil);
-    [_field addSubview:_attachButton];
+    if (ExteriaThemeIsApple()) {
+        ExteriaAppleSurface(_attachButton, BUTTON / 2);
+        [self addSubview:_attachButton];
+    } else [_field addSubview:_attachButton];
 
     _botButton = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
     [_botButton addTarget:self action:@selector(botKeyboardTapped) forControlEvents:UIControlEventTouchUpInside];
@@ -281,7 +294,8 @@ static NSString *const ExteriaRecordModeKey = @"ExteriaRecordMode";
     [self addSubview:_send];
 
     _recording = [[UIView alloc] init];
-    _recording.backgroundColor = _field.backgroundColor;
+    if (ExteriaThemeIsApple()) ExteriaAppleSurface(_recording, FIELD_MIN / 2);
+    else _recording.backgroundColor = _field.backgroundColor;
     _recording.layer.cornerRadius = FIELD_MIN / 2;
     _recording.hidden = YES;
     _dot = [[UIView alloc] init];
@@ -312,8 +326,9 @@ static NSString *const ExteriaRecordModeKey = @"ExteriaRecordMode";
 
     /* the lock rises above the button while it is held; a finger that reaches it closes it */
     _lockView = [[UIView alloc] init];
-    _lockView.backgroundColor = _field.backgroundColor;
     _lockView.layer.cornerRadius = 20;
+    if (ExteriaThemeIsApple()) ExteriaAppleSurfaceFill(_lockView, 0.82);
+    else _lockView.backgroundColor = _field.backgroundColor;
     _lockView.layer.borderWidth = 1;
     _lockView.layer.borderColor = ExteriaColorHairline().CGColor;
     _lockView.alpha = 0;
@@ -337,8 +352,13 @@ static NSString *const ExteriaRecordModeKey = @"ExteriaRecordMode";
     _note.textColor = ExteriaColorSecondary();
     _note.textAlignment = ExteriaTextAlignmentCenter;
     _note.font = ExteriaFontRegular(15);
-    _note.hidden = YES;
-    [self addSubview:_note];
+    if (ExteriaThemeIsApple()) {
+        ExteriaAppleSurface(_actionButton, 20);
+        _noteSurface = ExteriaAppleSurfaceBehindLabel(_note, 20, NO);
+    }
+    UIView *note = _noteSurface ?: _note;
+    note.hidden = YES;
+    [self addSubview:note];
     [self refreshControls];
     return self;
 }
@@ -384,8 +404,12 @@ static NSString *const ExteriaRecordModeKey = @"ExteriaRecordMode";
 }
 
 - (void)setPanelShown:(BOOL)shown {
+    BOOL animate = shown != _panelShown && ExteriaThemeIsApple() && self.window && !ExteriaReduceMotionEnabled();
     _panelShown = shown;
-    [self refreshControls];
+    if (animate) {
+        [UIView transitionWithView:_panelButton duration:0.2 options:UIViewAnimationOptionTransitionCrossDissolve
+                        animations:^{ [self refreshControls]; } completion:nil];
+    } else [self refreshControls];
 }
 
 - (BOOL)panelShown {
@@ -401,8 +425,9 @@ static NSString *const ExteriaRecordModeKey = @"ExteriaRecordMode";
 /* the field and its buttons, the note of a chat that cannot be written in and the wide button each have their turn */
 - (void)applyVisibility {
     BOOL action = _actionTitle.length > 0;
-    _note.hidden = _writable || action;
+    (_noteSurface ?: _note).hidden = _writable || action;
     _field.hidden = !_writable || action;
+    if (ExteriaThemeIsApple()) _attachButton.hidden = _field.hidden || _holding || _lockedRecording;
     _send.hidden = !_writable || action;
     _menuPill.hidden = !_writable || action || !_menuTitle.length;
     _senderButton.hidden = !_writable || action || !_senderVisible;
@@ -476,15 +501,22 @@ static NSString *const ExteriaRecordModeKey = @"ExteriaRecordMode";
 }
 
 - (void)refreshControls {
+    BOOL apple = ExteriaThemeIsApple();
     UIColor *glyph = ExteriaColorSecondary();
-    ExteriaInputSetImage(_panelButton, ExteriaSymbolImage(_panelShown ? ExteriaSymbolKeyboard : ExteriaSymbolSmiley, 24, glyph), UIControlStateNormal);
-    ExteriaInputSetImage(_attachButton, ExteriaSymbolImage(ExteriaSymbolPaperclip, 24, glyph), UIControlStateNormal);
+    ExteriaSymbol panel = _panelShown ? ExteriaSymbolKeyboard : ExteriaSymbolSmiley;
+    UIImage *panelImage = apple ? ExteriaAppleInputImage(_panelShown ? @"keyboard" : @"stickers", panel, 24, glyph)
+                               : ExteriaSymbolImage(panel, 24, glyph);
+    UIImage *attachment = apple ? ExteriaAppleInputImage(@"attach", ExteriaSymbolPaperclip, 30, glyph)
+                                : ExteriaSymbolImage(ExteriaSymbolPaperclip, 24, glyph);
+    ExteriaInputSetImage(_panelButton, panelImage, UIControlStateNormal);
+    ExteriaInputSetImage(_attachButton, attachment, UIControlStateNormal);
     ExteriaInputSetImage(_botButton, _botState == ExteriaBotKeyboardOpen ? ExteriaSymbolImage(ExteriaSymbolKeyboard, 24, glyph) : ExteriaSymbolImage(ExteriaSymbolApps, 24, glyph), UIControlStateNormal);
     BOOL empty = [[self trimmedText] length] == 0;
     _placeholder.hidden = _text.text.length > 0;
     /* the clip steps aside once there are words in the field, and the text takes its room */
-    if (_attachButton.hidden != (_text.text.length > 0)) {
-        _attachButton.hidden = _text.text.length > 0;
+    BOOL hideAttachment = apple ? _field.hidden || _holding || _lockedRecording : _text.text.length > 0;
+    if (_attachButton.hidden != hideAttachment) {
+        _attachButton.hidden = hideAttachment;
         [self setNeedsLayout];
     }
     _hold.enabled = empty && !_lockedRecording;
@@ -495,6 +527,10 @@ static NSString *const ExteriaRecordModeKey = @"ExteriaRecordMode";
         ExteriaInputSetImage(_send, ExteriaInputPaddedCircle(ExteriaClassicRoundButtonImage(symbol, BUTTON, YES)), UIControlStateHighlighted);
         _send.clipsToBounds = NO;
         _send.imageView.clipsToBounds = NO;
+    } else if (apple) {
+        NSString *name = plane ? @"send" : (_mode == ExteriaRecordRound ? @"video" : @"mic");
+        ExteriaAppleSendFill(_send, plane || _holding);
+        ExteriaInputSetImage(_send, ExteriaAppleInputImage(name, symbol, 30, plane || _holding ? [UIColor whiteColor] : glyph), UIControlStateNormal);
     } else {
         ExteriaInputSetImage(_send, ExteriaSymbolImage(symbol, !empty ? 18 : 20, [UIColor whiteColor]), UIControlStateNormal);
     }
@@ -503,7 +539,9 @@ static NSString *const ExteriaRecordModeKey = @"ExteriaRecordMode";
         _sendShowsPlane = plane;
         if (CGAffineTransformIsIdentity(_send.transform) && !_holding && !_lockedRecording && self.window) {
             /* the sampled spring runs the same on ios 5, where the system's springs are absent */
-            ExteriaAnimateEnter(_send.imageView, CGAffineTransformMakeScale(0.2, 0.2), 0, EXTERIA_MOTION_SPRING);
+            CGAffineTransform from = apple && plane ? CGAffineTransformMakeTranslation(-12, 10)
+                                                     : CGAffineTransformMakeScale(apple ? 0.75 : 0.2, apple ? 0.75 : 0.2);
+            ExteriaAnimateEnter(_send.imageView, from, 0, EXTERIA_MOTION_SPRING);
         }
     }
     _send.accessibilityLabel = !empty ? NSLocalizedString(@"chat.send", nil)
@@ -715,7 +753,7 @@ static NSString *const ExteriaRecordModeKey = @"ExteriaRecordMode";
 
 /* the outline the customization gave the round button: a circle, a rounded square, or the shape of the avatars, which an outline shape cuts with a mask */
 - (void)applySendShape {
-    NSInteger choice = ExteriaSendShapeStored();
+    NSInteger choice = ExteriaThemeIsApple() ? 0 : ExteriaSendShapeStored();
     ExteriaShape shape = choice == 2 ? (ExteriaShape)ExteriaAvatarShapeStored() : (choice == 1 ? ExteriaShapeRounded : ExteriaShapeCircle);
     /* the rounded square of the avatars follows their corner; the button's own is the one the Material buttons have */
     ExteriaApplyShapeToLayer(_send.layer, shape, BUTTON, choice == 2 ? ExteriaAvatarCornerPercent() : 33);
@@ -801,8 +839,13 @@ static NSString *const ExteriaRecordModeKey = @"ExteriaRecordMode";
     /* an empty field turns the tap into a swap between the two kinds of recording */
     _mode = _mode == ExteriaRecordVoice ? ExteriaRecordRound : ExteriaRecordVoice;
     [[NSUserDefaults standardUserDefaults] setInteger:_mode forKey:ExteriaRecordModeKey];
-    [UIView transitionWithView:_send duration:0.25 options:UIViewAnimationOptionTransitionFlipFromBottom
-                    animations:^{ [self refreshControls]; } completion:nil];
+    if (ExteriaReduceMotionEnabled()) {
+        [self refreshControls];
+    } else {
+        UIViewAnimationOptions transition = ExteriaThemeIsApple() ? UIViewAnimationOptionTransitionCrossDissolve : UIViewAnimationOptionTransitionFlipFromBottom;
+        [UIView transitionWithView:_send duration:0.25 options:transition
+                        animations:^{ [self refreshControls]; } completion:nil];
+    }
 }
 
 - (void)setRecordingElapsed:(NSTimeInterval)elapsed {
@@ -812,6 +855,10 @@ static NSString *const ExteriaRecordModeKey = @"ExteriaRecordMode";
 
 /* the field gives way to the timer strip, which slides in from the left, while the button swells past its size and settles */
 - (void)showRecordingAnimated {
+    if (ExteriaThemeIsApple()) {
+        _attachButton.hidden = YES;
+        [self refreshControls];
+    }
     _recording.hidden = NO;
     _recording.alpha = 0;
     _recording.transform = CGAffineTransformMakeTranslation(-48, 0);
@@ -859,6 +906,9 @@ static NSString *const ExteriaRecordModeKey = @"ExteriaRecordMode";
         [self dropDotIntoTrash];
     }
     _field.hidden = !_writable;
+    if (ExteriaThemeIsApple()) {
+        [self refreshControls];
+    }
     /* the field comes back once the can has shut: its smiley button sits where the can drops and showed through it before */
     if (cancelled) _field.alpha = 0;
     [UIView animateWithDuration:cancelled ? 0.25 : 0.18 delay:0 options:UIViewAnimationOptionCurveEaseIn animations:^{
@@ -885,7 +935,9 @@ static NSString *const ExteriaRecordModeKey = @"ExteriaRecordMode";
     CGPoint center = [_recording convertPoint:_dot.center toView:self];
     UIView *trash = [[[UIView alloc] initWithFrame:CGRectMake(center.x - side / 2, center.y - side / 2, side, side)] autorelease];
     trash.userInteractionEnabled = NO;
-    UIImageView *can = [[[UIImageView alloc] initWithImage:ExteriaSymbolImage(ExteriaSymbolTrashCan, side, red)] autorelease];
+    UIImage *body = ExteriaThemeIsApple() ? ExteriaTintedAssetImage(@"apple-glyph-trashbody", side, red)
+                                            : ExteriaSymbolImage(ExteriaSymbolTrashCan, side, red);
+    UIImageView *can = [[[UIImageView alloc] initWithImage:body] autorelease];
     UIImageView *lid = [[[UIImageView alloc] initWithImage:ExteriaSymbolImage(ExteriaSymbolTrashLid, side, red)] autorelease];
     can.frame = trash.bounds;
     /* the lid turns about its left end, which is where the bar meets the can */
@@ -1091,12 +1143,10 @@ static NSString *const ExteriaRecordModeKey = @"ExteriaRecordMode";
     CGSize size = self.bounds.size;
     _toolbar.frame = self.bounds;
     _hairline.frame = CGRectMake(0, 0, size.width, 1.0 / ExteriaScreenScale());
-    if (_actionTitle.length) {
-        _actionButton.frame = CGRectMake(MARGIN, 0, size.width - 2 * MARGIN, ExteriaInputIdleHeight());
-        return;
-    }
-    if (!_writable) {
-        _note.frame = CGRectMake(MARGIN, 0, size.width - 2 * MARGIN, ExteriaInputIdleHeight());
+    if (_actionTitle.length || !_writable) {
+        CGFloat inset = ExteriaThemeIsApple() ? 4 : 0;
+        _actionButton.frame = CGRectMake(MARGIN, inset, size.width - 2 * MARGIN, ExteriaInputIdleHeight() - 2 * inset);
+        (_noteSurface ?: _note).frame = _actionButton.frame;
         return;
     }
     /* the buttons stand on the bottom edge of the field, so a field taller than the panel it is in would put them below its edge, out of sight */
@@ -1109,16 +1159,18 @@ static NSString *const ExteriaRecordModeKey = @"ExteriaRecordMode";
     CGFloat pixel = 1.0 / ExteriaScreenScale();
     _send.frame = CGRectMake(round((size.width - MARGIN - sendWidth) / pixel) * pixel, round((ExteriaInputVerticalMargin() + fieldHeight - sendHeight) / pixel) * pixel, sendWidth, sendHeight);
     _send.transform = held;
+    BOOL apple = ExteriaThemeIsApple();
+    CGFloat clipRoom = apple ? BUTTON + 4 : 0;
     CGFloat pillWidth = _menuPill.hidden ? 0 : ceil([_menuTitle sizeWithFont:_menuPill.titleLabel.font].width) + 28;
     CGFloat senderRoom = _senderButton.hidden ? 0 : FIELD_MIN + MARGIN;
     /* the title of the menu of a bot has no length of its own, and a long one left the field a few points wide: the text view measured its words at that width as a column of letters and
        the field grew to its full height, while the smiley and the clip lay past its edges, out of sight. the pill gives way, and its title is cut short */
-    if (pillWidth) pillWidth = MIN(pillWidth, MAX(56, size.width - 4 * MARGIN - sendWidth - senderRoom - FIELD_MIN_WIDTH));
+    if (pillWidth) pillWidth = MIN(pillWidth, MAX(56, size.width - 4 * MARGIN - sendWidth - senderRoom - clipRoom - FIELD_MIN_WIDTH));
     CGFloat menuRoom = (pillWidth ? pillWidth + MARGIN : 0) + senderRoom;
-    CGFloat fieldWidth = size.width - 3 * MARGIN - sendWidth - menuRoom;
+    CGFloat fieldWidth = size.width - 3 * MARGIN - sendWidth - menuRoom - clipRoom;
     _senderButton.frame = CGRectMake(MARGIN, ExteriaInputVerticalMargin() + fieldHeight - FIELD_MIN, FIELD_MIN, FIELD_MIN);
     _menuPill.frame = CGRectMake(MARGIN + senderRoom, ExteriaInputVerticalMargin() + fieldHeight - FIELD_MIN, pillWidth, FIELD_MIN);
-    _field.frame = CGRectMake(MARGIN + menuRoom, ExteriaInputVerticalMargin(), fieldWidth, fieldHeight);
+    _field.frame = CGRectMake(MARGIN + menuRoom + clipRoom, ExteriaInputVerticalMargin(), fieldWidth, fieldHeight);
     _recording.frame = _field.frame;
     _recording.layer.cornerRadius = _field.layer.cornerRadius;
     _dot.frame = CGRectMake(14, (fieldHeight - 10) / 2, 10, 10);
@@ -1130,8 +1182,10 @@ static NSString *const ExteriaRecordModeKey = @"ExteriaRecordMode";
     _cancelLocked.frame = CGRectMake(cancelX, 0, MAX(0, onceX - cancelX - 4), fieldHeight);
     _field.layer.cornerRadius = MIN(fieldHeight / 2, FIELD_MIN / 2);
     /* the smiley stands at the left edge of the field and the clip at the right, with the text between them */
-    _panelButton.frame = CGRectMake(2, fieldHeight - FIELD_MIN, PANEL_BUTTON_WIDTH, FIELD_MIN);
-    _attachButton.frame = CGRectMake(fieldWidth - PANEL_BUTTON_WIDTH - 2, fieldHeight - FIELD_MIN, PANEL_BUTTON_WIDTH, FIELD_MIN);
+    CGFloat rightButton = fieldWidth - PANEL_BUTTON_WIDTH - 2;
+    _panelButton.frame = CGRectMake(apple ? rightButton : 2, fieldHeight - FIELD_MIN, PANEL_BUTTON_WIDTH, FIELD_MIN);
+    _attachButton.frame = apple ? CGRectMake(MARGIN + menuRoom, ExteriaInputVerticalMargin() + fieldHeight - BUTTON, BUTTON, BUTTON)
+                               : CGRectMake(rightButton, fieldHeight - FIELD_MIN, PANEL_BUTTON_WIDTH, FIELD_MIN);
     /* the images are assigned before the buttons have their first nonzero bounds */
     if (fieldWidth > 0 && size.width > 0) {
         [_attachButton setNeedsLayout];
@@ -1141,16 +1195,17 @@ static NSString *const ExteriaRecordModeKey = @"ExteriaRecordMode";
     }
     /* a bot's keyboard button stands between the text and the clip */
     CGFloat botRoom = _botButton.hidden ? 0 : PANEL_BUTTON_WIDTH;
-    CGFloat attachRoom = _attachButton.hidden ? 0 : PANEL_BUTTON_WIDTH;
+    CGFloat attachRoom = apple || !_attachButton.hidden ? PANEL_BUTTON_WIDTH : 0;
     _botButton.frame = CGRectMake(fieldWidth - PANEL_BUTTON_WIDTH - attachRoom - 2, fieldHeight - FIELD_MIN, PANEL_BUTTON_WIDTH, FIELD_MIN);
     CGFloat oldTextWidth = _text.bounds.size.width;
-    _text.frame = CGRectMake(PANEL_BUTTON_WIDTH + 2, 0, fieldWidth - PANEL_BUTTON_WIDTH - attachRoom - 4 - botRoom, fieldHeight);
+    CGFloat textLeft = apple ? 4 : PANEL_BUTTON_WIDTH + 2;
+    _text.frame = CGRectMake(textLeft, 0, MAX(0, fieldWidth - textLeft - attachRoom - 2 - botRoom), fieldHeight);
     if (_text.bounds.size.width > 0 && oldTextWidth != _text.bounds.size.width) {
         /* a restored draft can be measured before the text view has its real width */
         [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(updateTextHeight) object:nil];
         [self performSelector:@selector(updateTextHeight) withObject:nil afterDelay:0];
     }
-    _placeholder.frame = CGRectMake(_text.frame.origin.x + 8, (FIELD_MIN - 20) / 2 + (fieldHeight - FIELD_MIN), fieldWidth - 2 * PANEL_BUTTON_WIDTH - 20 - botRoom, 20);
+    _placeholder.frame = CGRectMake(_text.frame.origin.x + 8, (FIELD_MIN - 20) / 2 + (fieldHeight - FIELD_MIN), MAX(0, _text.frame.size.width - 16), 20);
     /* ios 7 puts five points of padding in front of the first character, earlier systems eight */
     if ([_text respondsToSelector:@selector(textContainer)]) _placeholder.frame = CGRectOffset(_placeholder.frame, -3, 0);
 }

@@ -10,6 +10,7 @@
 #import "exteria_shiro_style.h"
 #import "exteria_string_drawing.h"
 #import "exteria_theme.h"
+#import "exteria_apple_surface.h"
 
 #define HEADER_HEIGHT 56.0
 /* the extra large corner of the Material shape scale, which the top of a bottom sheet takes */
@@ -25,6 +26,8 @@
     UIView *_card;
     UIView *_header;
     UIButton *_close;
+    UILabel *_heading;
+    BOOL _apple;
     UIView *_grabber;
     ExteriaShiroHomeView *_home;
     NSTimer *_statsTimer;
@@ -86,6 +89,7 @@
     [_card release];
     [_header release];
     [_close release];
+    [_heading release];
     [_grabber release];
     [_home release];
     [super dealloc];
@@ -111,12 +115,6 @@
     _card.layer.masksToBounds = YES;
     [root addSubview:_card];
 
-    _home = [[ExteriaShiroHomeView alloc] init];
-    [_home.power addTarget:self action:@selector(powerTapped) forControlEvents:UIControlEventTouchUpInside];
-    _home.power.accessibilityLabel = NSLocalizedString(@"shiro.power", nil);
-    [_home.card addTarget:self action:@selector(turnOff) forControlEvents:UIControlEventTouchUpInside];
-    [_card addSubview:_home];
-
     _header = [[UIView alloc] init];
     [_card addSubview:_header];
     _grabber = [[UIView alloc] init];
@@ -132,6 +130,12 @@
     [_close addTarget:self action:@selector(closeReleased) forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside |
                                                                           UIControlEventTouchCancel | UIControlEventTouchDragExit];
     [_header addSubview:_close];
+    _heading = [[UILabel alloc] init];
+    _heading.backgroundColor = [UIColor clearColor];
+    _heading.text = @"Shiro";
+    _heading.font = ExteriaFontSemibold(17);
+    _heading.textAlignment = ExteriaTextAlignmentCenter;
+    [_header addSubview:_heading];
 
     UIPanGestureRecognizer *pan = [[[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(panned:)] autorelease];
     pan.delegate = self;
@@ -141,12 +145,36 @@
 }
 
 - (void)applyTheme {
+    if (!_home || _apple != ExteriaThemeIsApple()) {
+        _apple = ExteriaThemeIsApple();
+        [_home removeFromSuperview];
+        [_home release];
+        _home = [[ExteriaShiroHomeView alloc] init];
+        [_home.power addTarget:self action:@selector(powerTapped) forControlEvents:UIControlEventTouchUpInside];
+        _home.power.accessibilityLabel = NSLocalizedString(@"shiro.power", nil);
+        [_home.card addTarget:self action:@selector(turnOff) forControlEvents:UIControlEventTouchUpInside];
+        [_card addSubview:_home];
+        [self.view setNeedsLayout];
+    }
+    _heading.hidden = !_apple;
+    _heading.textColor = ExteriaColorTitle();
     _card.backgroundColor = ExteriaShiroColorSurface();
     _header.backgroundColor = [UIColor clearColor];
     _grabber.backgroundColor = ExteriaShiroColorOutline();
     _close.backgroundColor = ExteriaShiroColorSecondaryContainer();
     [_close setTitleColor:ExteriaShiroColorOnSecondaryContainer() forState:UIControlStateNormal];
+    if (ExteriaThemeIsApple()) {
+        _card.backgroundColor = ExteriaColorBackdrop();
+        ExteriaAppleSurface(_close, CLOSE_HEIGHT / 2);
+        _close.titleLabel.font = ExteriaFontSemibold(15);
+        [_close setTitleColor:ExteriaColorAccent() forState:UIControlStateNormal];
+    }
     [_home applyTheme];
+}
+
+- (CGFloat)sheetTop:(UIEdgeInsets)insets {
+    CGFloat top = ExteriaIsPad() ? MAX(insets.top, 24) + 16 : MAX(insets.top, 0) + 28;
+    return _apple ? MAX(top, self.view.bounds.size.height - insets.bottom - 440) : top;
 }
 
 - (void)viewDidLayoutSubviews {
@@ -154,21 +182,24 @@
     CGSize size = self.view.bounds.size;
     UIEdgeInsets insets = ExteriaLayoutInsets(self);
     BOOL pad = ExteriaIsPad();
+    BOOL apple = ExteriaThemeIsApple();
     CGFloat cardWidth = pad ? MIN(size.width, 560) : size.width;
-    CGFloat top = pad ? MAX(insets.top, 24) + 16 : MAX(insets.top, 0) + 28;
+    if (apple) cardWidth = MIN(440, size.width - 2 * MAX(insets.left, insets.right) - 16);
+    CGFloat top = [self sheetTop:insets];
     _dim.frame = self.view.bounds;
-    CGFloat bottomOverhang = CARD_RADIUS + 4;
+    CGFloat bottomOverhang = apple ? -8 - insets.bottom : CARD_RADIUS + 4;
     if (!_moving) _card.frame = CGRectMake(floor((size.width - cardWidth) / 2), top, cardWidth, size.height - top + bottomOverhang);
     else _card.bounds = CGRectMake(0, 0, cardWidth, size.height - top + bottomOverhang);
 
     _header.frame = CGRectMake(0, 0, cardWidth, HEADER_HEIGHT);
     _grabber.frame = CGRectMake(floor((cardWidth - 36) / 2), 6, 36, 4);
     CGFloat closeWidth = ceil(ExteriaStringSize(NSLocalizedString(@"shiro.close", nil), _close.titleLabel.font).width) + 36;
+    _heading.frame = CGRectMake(closeWidth + 18, 14, MAX(0, cardWidth - 2 * (closeWidth + 18)), CLOSE_HEIGHT);
     _close.frame = CGRectMake(16, 14, closeWidth, CLOSE_HEIGHT);
 
-    CGFloat sideInset = pad ? 0 : MAX(insets.left, 0);
+    CGFloat sideInset = pad || apple ? 0 : MAX(insets.left, 0);
     _home.frame = CGRectMake(sideInset, HEADER_HEIGHT, cardWidth - sideInset * 2,
-                             size.height - top - HEADER_HEIGHT - MAX(insets.bottom, 0));
+                             MAX(0, size.height - top - HEADER_HEIGHT - MAX(insets.bottom, 0) - (apple ? 8 : 0)));
 }
 
 - (void)viewDidLoad {
@@ -209,14 +240,14 @@ static NSString *ExteriaShiroStateKey(ExteriaShiroState state, ExteriaShiroFailu
     if (state == ExteriaShiroStateRegistering || state == ExteriaShiroStateConnecting) power = ExteriaShiroPowerWorking;
     else if (state == ExteriaShiroStateUp) power = ExteriaShiroPowerOn;
     else if (state == ExteriaShiroStateFailed) power = ExteriaShiroPowerFailed;
-    _home.power.powerState = power;
+    [_home setPowerState:power];
     _home.stateLabel.text = NSLocalizedString(ExteriaShiroStateKey(state, _shiro.failure), nil);
     _home.power.accessibilityValue = _home.stateLabel.text;
     /* after a failure the plate offers the way out: the tunnel stays wanted, and traffic stays blocked, until the person turns it off */
     BOOL failed = state == ExteriaShiroStateFailed;
     _home.card.userInteractionEnabled = failed;
     _home.cardTitle.text = failed ? NSLocalizedString(@"shiro.card.turnoff", nil) : @"Cloudflare WARP";
-    _home.cardTitle.textColor = failed ? ExteriaShiroColorError() : ExteriaShiroColorOnSurface();
+    if (!_apple) _home.cardTitle.textColor = failed ? ExteriaShiroColorError() : ExteriaShiroColorOnSurface();
     if (failed) {
         [self stopStatsTimer];
         _home.cardSubtitle.text = nil;
@@ -318,7 +349,7 @@ static NSString *ExteriaShiroStateKey(ExteriaShiroState state, ExteriaShiroFailu
 
 - (void)panned:(UIPanGestureRecognizer *)pan {
     UIEdgeInsets insets = ExteriaLayoutInsets(self);
-    CGFloat top = ExteriaIsPad() ? MAX(insets.top, 24) + 16 : MAX(insets.top, 0) + 28;
+    CGFloat top = [self sheetTop:insets];
     CGFloat drag = MAX(0, [pan translationInView:self.view].y);
     CGRect frame = _card.frame;
     if (pan.state == UIGestureRecognizerStateBegan) _moving = YES;

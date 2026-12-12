@@ -4,6 +4,7 @@
 #import "exteria_search_field.h"
 #import "exteria_symbol.h"
 #import "exteria_theme.h"
+#import "exteria_apple_surface.h"
 
 #define BAR_SIDE 8.0
 #define BAR_FIELD_HEIGHT 36.0
@@ -29,6 +30,11 @@
         [_cancel setTitleColor:ExteriaColorAccent() forState:UIControlStateNormal];
         _cancel.titleLabel.font = ExteriaFontRegular(17);
         [_cancel addTarget:self action:@selector(cancelPressed) forControlEvents:UIControlEventTouchUpInside];
+        if (ExteriaThemeIsApple()) {
+            self.backgroundColor = [UIColor clearColor];
+            ExteriaAppleSurface(_field, BAR_FIELD_HEIGHT / 2);
+            ExteriaAppleSurface(_cancel, BAR_FIELD_HEIGHT / 2);
+        }
         [self addSubview:_cancel];
     }
     return self;
@@ -48,6 +54,11 @@
     CGFloat width = self.bounds.size.width, height = self.bounds.size.height;
     _cancel.frame = CGRectMake(width - CANCEL_WIDTH - BAR_SIDE + 8, height - EXTERIA_CHAT_SEARCH_BAR_HEIGHT, CANCEL_WIDTH, EXTERIA_CHAT_SEARCH_BAR_HEIGHT);
     CGFloat fieldTop = height - EXTERIA_CHAT_SEARCH_BAR_HEIGHT + (EXTERIA_CHAT_SEARCH_BAR_HEIGHT - BAR_FIELD_HEIGHT) / 2;
+    if (ExteriaThemeIsApple()) {
+        _field.frame = CGRectMake(BAR_SIDE, fieldTop, MAX(0, width - CANCEL_WIDTH - 3 * BAR_SIDE), BAR_FIELD_HEIGHT);
+        _cancel.frame = CGRectMake(width - CANCEL_WIDTH - BAR_SIDE, fieldTop, CANCEL_WIDTH, BAR_FIELD_HEIGHT);
+        return;
+    }
     _field.frame = CGRectMake(BAR_SIDE + 4, fieldTop, MAX(0, width - CANCEL_WIDTH - 2 * BAR_SIDE - 4 + 8), BAR_FIELD_HEIGHT);
 }
 
@@ -93,6 +104,10 @@ static UIButton *ExteriaNavButton(id target, SEL action, BOOL flipped) {
         self.backgroundColor = ExteriaColorBar();
         _line = [[UIView alloc] init];
         _line.backgroundColor = ExteriaColorHairline();
+        if (ExteriaThemeIsApple()) {
+            _line.hidden = YES;
+            ExteriaAppleSurface(self, EXTERIA_CHAT_SEARCH_NAV_HEIGHT / 2);
+        }
         [self addSubview:_line];
         _count = [[UILabel alloc] init];
         _count.backgroundColor = [UIColor clearColor];

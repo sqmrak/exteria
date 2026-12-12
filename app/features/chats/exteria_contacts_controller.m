@@ -16,7 +16,9 @@
 #import "exteria_person_cell.h"
 #import "exteria_platform.h"
 #import "exteria_symbol.h"
+#import "exteria_sheet.h"
 #import "exteria_theme.h"
+#import "exteria_apple_surface.h"
 #import "exteria_time.h"
 
 #define SEARCH_HEIGHT 52.0
@@ -49,6 +51,7 @@ static const CGFloat ExteriaContactsSearchClear = 30.0;
 
 @interface ExteriaContactsController () <UITextFieldDelegate> {
     ExteriaContactList *_list;
+    BOOL _apple;
     ExteriaMediaCache *_media;
     ExteriaStickerLibrary *_stickerLibrary;
     UITextField *_search;
@@ -67,8 +70,8 @@ static const CGFloat ExteriaContactsSearchClear = 30.0;
     if (!self) return nil;
     self.contentUnderBar = YES;
     self.heading = NSLocalizedString(@"tab.contacts", nil);
-    /* three buttons stand at the right end of the bar, so the title lines up with the field under it, as the one of the chats does */
-    self.titleOnLeft = YES;
+    _apple = ExteriaThemeIsApple();
+    self.titleOnLeft = !_apple;
     _list = [[ExteriaContactList alloc] init];
     return self;
 }
@@ -89,49 +92,73 @@ static const CGFloat ExteriaContactsSearchClear = 30.0;
 static UIButton *ExteriaContactsBarButton(ExteriaSymbol symbol, id target, SEL action) {
     UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
     button.frame = CGRectMake(0, 0, BUTTON_SIDE, BUTTON_SIDE);
-    [button setImage:ExteriaSymbolImage(symbol, 24, ExteriaColorTitle()) forState:UIControlStateNormal];
+    [button setImage:ExteriaSymbolImage(symbol, 24, ExteriaThemeIsApple() ? ExteriaColorAccent() : ExteriaColorTitle()) forState:UIControlStateNormal];
     [button addTarget:target action:action forControlEvents:UIControlEventTouchUpInside];
     return button;
 }
 
-/* the sort button shows the order it would switch to: a clock while the list is by name, a person while it is by
-   time */
 - (void)refreshSortButton {
     BOOL byName = _list.sortByName;
-    [_sortButton setImage:ExteriaSymbolImage(byName ? ExteriaSymbolClock : ExteriaSymbolPerson, 24, ExteriaColorTitle()) forState:UIControlStateNormal];
+    /* the sheet shows the current order, the direct toggle shows the next one */
+    BOOL showName = _apple ? byName : !byName;
+    ExteriaSymbol symbol = showName ? ExteriaSymbolPerson : ExteriaSymbolClock;
+    UIColor *color = _apple ? ExteriaColorAccent() : ExteriaColorTitle();
+    [_sortButton setImage:ExteriaSymbolImage(symbol, 24, color) forState:UIControlStateNormal];
+    if (_apple) {
+        _sortButton.accessibilityLabel = NSLocalizedString(@"contacts.sort", nil);
+        _sortButton.accessibilityValue = NSLocalizedString(byName ? @"contacts.sort.name" : @"contacts.sort.time", nil);
+        return;
+    }
     _sortButton.accessibilityLabel = NSLocalizedString(byName ? @"contacts.sort.totime" : @"contacts.sort.toname", nil);
 }
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    UIButton *searchButton = ExteriaContactsBarButton(ExteriaSymbolMagnifier, self, @selector(searchTapped));
-    searchButton.accessibilityLabel = NSLocalizedString(@"contacts.search", nil);
     _sortButton = [ExteriaContactsBarButton(ExteriaSymbolClock, self, @selector(sortTapped)) retain];
     UIButton *addButton = ExteriaContactsBarButton(ExteriaSymbolPlusCircle, self, @selector(addTapped));
     addButton.accessibilityLabel = NSLocalizedString(@"contacts.add", nil);
-    UIView *accessory = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, 3 * BUTTON_SIDE, BUTTON_SIDE)] autorelease];
-    addButton.frame = CGRectMake(0, 0, BUTTON_SIDE, BUTTON_SIDE);
-    searchButton.frame = CGRectMake(BUTTON_SIDE, 0, BUTTON_SIDE, BUTTON_SIDE);
-    _sortButton.frame = CGRectMake(2 * BUTTON_SIDE, 0, BUTTON_SIDE, BUTTON_SIDE);
-    [accessory addSubview:addButton];
-    [accessory addSubview:searchButton];
-    [accessory addSubview:_sortButton];
-    self.barAccessory = accessory;
+    if (_apple) {
+        ExteriaAppleSurface(addButton, BUTTON_SIDE / 2);
+        ExteriaAppleSurface(_sortButton, BUTTON_SIDE / 2);
+        self.barAccessory = addButton;
+        [self.view addSubview:_sortButton];
+    } else {
+        UIButton *searchButton = ExteriaContactsBarButton(ExteriaSymbolMagnifier, self, @selector(searchTapped));
+        searchButton.accessibilityLabel = NSLocalizedString(@"contacts.search", nil);
+        UIView *accessory = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, 3 * BUTTON_SIDE, BUTTON_SIDE)] autorelease];
+        addButton.frame = CGRectMake(0, 0, BUTTON_SIDE, BUTTON_SIDE);
+        searchButton.frame = CGRectMake(BUTTON_SIDE, 0, BUTTON_SIDE, BUTTON_SIDE);
+        _sortButton.frame = CGRectMake(2 * BUTTON_SIDE, 0, BUTTON_SIDE, BUTTON_SIDE);
+        [accessory addSubview:addButton];
+        [accessory addSubview:searchButton];
+        [accessory addSubview:_sortButton];
+        self.barAccessory = accessory;
+    }
     [self refreshSortButton];
 
     UIView *header = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, 320, SEARCH_HEIGHT)] autorelease];
     header.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     _search = [[ExteriaContactsSearchField alloc] initWithFrame:CGRectMake(16, 8, 288, 36)];
     _search.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-    _search.backgroundColor = ExteriaColorField();
-    _search.layer.cornerRadius = 18;
+    if (ExteriaThemeIsApple()) ExteriaAppleSurface(_search, 10);
+    else {
+        _search.backgroundColor = ExteriaColorField();
+        _search.layer.cornerRadius = 18;
+    }
     _search.font = ExteriaFontRegular(16);
     _search.textColor = ExteriaColorTitle();
     _search.placeholder = NSLocalizedString(@"contacts.search", nil);
     _search.returnKeyType = UIReturnKeySearch;
     _search.autocorrectionType = UITextAutocorrectionTypeNo;
     _search.clearButtonMode = UITextFieldViewModeWhileEditing;
-    _search.leftView = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, 14, 36)] autorelease];
+    if (_apple) {
+        UIImageView *icon = [[[UIImageView alloc] initWithImage:ExteriaSymbolImage(ExteriaSymbolMagnifier, 18, ExteriaColorSecondary())] autorelease];
+        icon.frame = CGRectMake(0, 0, 34, 36);
+        icon.contentMode = UIViewContentModeCenter;
+        _search.leftView = icon;
+    } else {
+        _search.leftView = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, 14, 36)] autorelease];
+    }
     _search.leftViewMode = UITextFieldViewModeAlways;
     /* the hint stands where the typed text will start, and on the middle of the field by its height */
     _search.textAlignment = ExteriaTextAlignmentLeft;
@@ -148,6 +175,14 @@ static UIButton *ExteriaContactsBarButton(ExteriaSymbol symbol, id target, SEL a
     _footer.textAlignment = ExteriaTextAlignmentCenter;
     _footer.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     self.table.tableFooterView = _footer;
+}
+
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    if (!_apple) return;
+    CGRect frame = self.barAccessory.frame;
+    frame.origin.x = CGRectGetMinX(self.table.frame) + 8;
+    _sortButton.frame = frame;
 }
 
 /* the number first, then the name: two short questions, since the system alert has one field */
@@ -190,7 +225,25 @@ static UIButton *ExteriaContactsBarButton(ExteriaSymbol symbol, id target, SEL a
 }
 
 - (void)sortTapped {
-    _list.sortByName = !_list.sortByName;
+    if (!_apple) {
+        [self applySortByName:!_list.sortByName];
+        return;
+    }
+    [_search resignFirstResponder];
+    NSArray *options = [NSArray arrayWithObjects:NSLocalizedString(@"contacts.sort.time", nil),
+                        NSLocalizedString(@"contacts.sort.name", nil), nil];
+    ExteriaWeakReference *weak = [ExteriaWeakReference referenceTo:self];
+    [ExteriaSheet presentInView:self.view.window ?: self.view title:NSLocalizedString(@"contacts.sort", nil)
+                       message:[options objectAtIndex:_list.sortByName ? 1 : 0] options:options destructive:nil
+                   cancelTitle:NSLocalizedString(@"notice.cancel", nil) handler:^(NSUInteger index) {
+        ExteriaContactsController *controller = weak.target;
+        if (index < options.count) [controller applySortByName:index == 1];
+    }];
+}
+
+- (void)applySortByName:(BOOL)byName {
+    if (_list.sortByName == byName) return;
+    _list.sortByName = byName;
     [ExteriaContactList storeSortByName:_list.sortByName];
     [self refreshSortButton];
     [self reloadTable];

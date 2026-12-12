@@ -60,6 +60,8 @@ ExteriaWallpaperSetting ExteriaWallpaperPreset(NSUInteger index);
 UIImage *ExteriaWallpaperImage(ExteriaWallpaperSetting setting, CGSize size);
 
 /* the same for a style picked by the caller, for the screens that offer both whatever theme the app wears */
+void ExteriaApplyAppleWallpaper(UIImageView *view, BOOL dark);
+void ExteriaAnimateAppleWallpaper(UIImageView *view, BOOL dark);
 void ExteriaApplyWallpaperStyle(UIImageView *view, BOOL classic, BOOL dark);
 
 #include "exteria_channel.h"

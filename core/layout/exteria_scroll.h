@@ -18,6 +18,12 @@ typedef struct exteria_scroll_window {
     double max_y;
 } exteria_scroll_window;
 
+/* the bottom inset includes the same message gap in both layouts */
+static inline double exteria_scroll_readable_height(double height, double inset, double gap) {
+    double cover = inset > gap ? inset - gap : 0;
+    return height > cover ? height - cover : 0;
+}
+
 /* only user movement changes whether new messages follow the end; moving up stops following at once */
 int exteria_scroll_tracks_bottom(int following, int user_scrolling, double previous_offset, double offset, double end);
 

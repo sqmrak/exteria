@@ -76,7 +76,7 @@ static void ExteriaStoreNumber(NSString *key, NSInteger value) {
 }
 
 NSInteger ExteriaChatDefaultTextSize(void) {
-    return ExteriaIsPad() ? 18 : 16;
+    return ExteriaThemeIsApple() ? 17 : (ExteriaIsPad() ? 18 : 16);
 }
 
 NSInteger ExteriaChatTextSize(void) {
@@ -89,6 +89,7 @@ void ExteriaChatSetTextSize(NSInteger size) {
 }
 
 NSInteger ExteriaChatBubbleRadius(void) {
+    if (ExteriaThemeIsApple()) return EXTERIA_CHAT_BUBBLE_RADIUS_MAX;
     NSNumber *stored = ExteriaStoredNumber(ExteriaChatBubbleRadiusKey);
     return stored ? ExteriaClamped(stored.integerValue, EXTERIA_CHAT_BUBBLE_RADIUS_MIN, EXTERIA_CHAT_BUBBLE_RADIUS_MAX) : EXTERIA_CHAT_BUBBLE_RADIUS_MAX;
 }
@@ -102,6 +103,7 @@ NSInteger ExteriaChatClassicBubbleRadius(void) {
 }
 
 ExteriaChatBubbleStyle ExteriaChatBubbleStyleStored(void) {
+    if (ExteriaThemeIsApple()) return ExteriaChatBubbleTelegram;
     return [ExteriaStoredNumber(ExteriaChatBubbleStyleKey) integerValue] == ExteriaChatBubbleTelegram
         ? ExteriaChatBubbleTelegram : ExteriaChatBubbleMaterial;
 }
@@ -199,6 +201,7 @@ void ExteriaAvatarCornerStore(NSInteger percent) {
 /* the avatar views read the shape at every draw, so it is kept in memory and changed with the stored value */
 static NSInteger ExteriaAvatarShapeCurrent = -1;
 NSInteger ExteriaAvatarShapeStored(void) {
+    if (ExteriaThemeIsApple()) return ExteriaShapeCircle;
     if (ExteriaAvatarShapeCurrent == -1) {
         NSNumber *stored = ExteriaStoredNumber(ExteriaAvatarShapeKey);
         ExteriaAvatarShapeCurrent = stored && stored.integerValue >= 0 && stored.integerValue < ExteriaShapeCount ? stored.integerValue : 0;
@@ -210,6 +213,7 @@ void ExteriaAvatarShapeStore(NSInteger shape) {
     ExteriaStoreNumber(ExteriaAvatarShapeKey, ExteriaAvatarShapeCurrent);
 }
 NSInteger ExteriaSendShapeStored(void) {
+    if (ExteriaThemeIsApple()) return 0;
     NSNumber *stored = ExteriaStoredNumber(ExteriaSendShapeKey);
     return stored ? ExteriaClamped(stored.integerValue, 0, EXTERIA_SEND_SHAPE_COUNT - 1) : 0;
 }
@@ -217,6 +221,7 @@ void ExteriaSendShapeStore(NSInteger shape) {
     ExteriaStoreNumber(ExteriaSendShapeKey, ExteriaClamped(shape, 0, EXTERIA_SEND_SHAPE_COUNT - 1));
 }
 NSInteger ExteriaListDensityStored(void) {
+    if (ExteriaThemeIsApple()) return 0;
     NSNumber *stored = ExteriaStoredNumber(ExteriaListDensityKey);
     return stored ? ExteriaClamped(stored.integerValue, 0, 1) : 0;
 }
@@ -224,6 +229,7 @@ void ExteriaListDensityStore(NSInteger density) {
     ExteriaStoreNumber(ExteriaListDensityKey, ExteriaClamped(density, 0, 1));
 }
 BOOL ExteriaTabIndicatorOn(void) {
+    if (ExteriaThemeIsApple()) return NO;
     return [ExteriaStoredNumber(ExteriaTabIndicatorKey) boolValue];
 }
 void ExteriaTabIndicatorStore(BOOL on) {
@@ -267,6 +273,7 @@ NSString *ExteriaClassicLookSignature(void) {
 }
 static NSInteger ExteriaSectionRadiusCurrent = -1;
 CGFloat ExteriaSectionRadius(void) {
+    if (ExteriaThemeIsApple()) return EXTERIA_SECTION_RADIUS_DEFAULT;
     if (ExteriaSectionRadiusCurrent < 0) {
         NSNumber *stored = ExteriaStoredNumber(ExteriaSectionRadiusKey);
         ExteriaSectionRadiusCurrent = stored && stored.integerValue >= 0 && stored.integerValue <= EXTERIA_SECTION_RADIUS_MAX ? stored.integerValue : EXTERIA_SECTION_RADIUS_DEFAULT;
@@ -287,9 +294,11 @@ void ExteriaTabLayoutStore(ExteriaTabLayout layout) {
 }
 
 void ExteriaTabOrderLoad(int order[EXTERIA_TAB_SLOTS]) {
-    static const int messenger[] = {EXTERIA_TAB_CHATS, EXTERIA_TAB_CONTACTS, EXTERIA_TAB_SETTINGS, EXTERIA_TAB_PROFILE};
-    static const int calls[] = {EXTERIA_TAB_CONTACTS, EXTERIA_TAB_CALLS, EXTERIA_TAB_CHATS, EXTERIA_TAB_SETTINGS};
     if (!order) return;
+    if (ExteriaThemeIsApple()) {
+        exteria_tab_order_default(order, 1);
+        return;
+    }
     NSArray *stored = [[NSUserDefaults standardUserDefaults] objectForKey:ExteriaTabOrderKey];
     BOOL valid = [stored isKindOfClass:[NSArray class]] && stored.count == EXTERIA_TAB_SLOTS;
     for (NSUInteger i = 0; valid && i < EXTERIA_TAB_SLOTS; ++i) {
@@ -298,8 +307,7 @@ void ExteriaTabOrderLoad(int order[EXTERIA_TAB_SLOTS]) {
         else order[i] = [value intValue];
     }
     if (valid && exteria_tab_order_valid(order, EXTERIA_TAB_SLOTS)) return;
-    const int *fallback = ExteriaTabLayoutStored() == ExteriaTabLayoutCalls ? calls : messenger;
-    for (NSUInteger i = 0; i < EXTERIA_TAB_SLOTS; ++i) order[i] = fallback[i];
+    exteria_tab_order_default(order, ExteriaTabLayoutStored() == ExteriaTabLayoutCalls);
 }
 
 BOOL ExteriaTabOrderStore(const int order[EXTERIA_TAB_SLOTS]) {
@@ -550,15 +558,15 @@ void ExteriaChatSetSwipe(ExteriaChatSwipe swipe) {
 void ExteriaChatResetAppearance(void) {
     ExteriaTrace(@"RESET appearance");
     [[NSUserDefaults standardUserDefaults] removeObjectForKey:ExteriaChatTextSizeKey];
-    [[NSUserDefaults standardUserDefaults] removeObjectForKey:ExteriaChatBubbleRadiusKey];
-    if (!ExteriaThemeIsClassic()) [[NSUserDefaults standardUserDefaults] removeObjectForKey:ExteriaChatBubbleStyleKey];
+    if (!ExteriaThemeIsApple()) [[NSUserDefaults standardUserDefaults] removeObjectForKey:ExteriaChatBubbleRadiusKey];
+    if (!ExteriaThemeIsClassic() && !ExteriaThemeIsApple()) [[NSUserDefaults standardUserDefaults] removeObjectForKey:ExteriaChatBubbleStyleKey];
     if (![[NSUserDefaults standardUserDefaults] synchronize]) NSLog(@"exteria: the chat appearance was not reset on disk");
     [[NSNotificationCenter defaultCenter] postNotificationName:ExteriaChatSettingsDidChangeNotification object:nil];
 }
 
 BOOL ExteriaChatAppearanceChanged(void) {
     return ExteriaChatTextSize() != ExteriaChatDefaultTextSize() || ExteriaChatBubbleRadius() != EXTERIA_CHAT_BUBBLE_RADIUS_MAX
-        || (!ExteriaThemeIsClassic() && ExteriaChatBubbleStyleStored() != ExteriaChatBubbleMaterial);
+        || (!ExteriaThemeIsClassic() && !ExteriaThemeIsApple() && ExteriaChatBubbleStyleStored() != ExteriaChatBubbleMaterial);
 }
 
 void ExteriaChatSettingsForgetCached(void) {

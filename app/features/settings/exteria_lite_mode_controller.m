@@ -108,7 +108,7 @@ static NSDictionary *ExteriaLevelDescription(int percent) {
         [self switchForFlag:EXTERIA_LITE_EMOJI_CHAT symbol:ExteriaSymbolSmiley tone:ExteriaSettingsToneOrangeBright key:@"lite.emoji"],
         [self switchForFlag:EXTERIA_LITE_CHAT_BACKGROUND symbol:ExteriaSymbolChats tone:ExteriaSettingsTonePurple key:@"lite.background"],
         [self switchForFlag:EXTERIA_LITE_CHAT_SCALE symbol:ExteriaSymbolMagnifier tone:ExteriaSettingsToneBlue key:@"lite.zoom"],
-        [self switchForFlag:EXTERIA_LITE_CHAT_THANOS symbol:ExteriaSymbolTrashCan tone:ExteriaSettingsToneRed key:@"lite.dust"],
+        [self switchForFlag:EXTERIA_LITE_CHAT_THANOS symbol:ExteriaSymbolTrash tone:ExteriaSettingsToneRed key:@"lite.dust"],
         [self switchForFlag:EXTERIA_LITE_CALLS symbol:ExteriaSymbolPhone tone:ExteriaSettingsToneGreen key:@"lite.calls"], nil];
     return [ExteriaSettingsSection sectionWithHeader:NSLocalizedString(@"lite.options", nil) footer:nil rows:rows];
 }

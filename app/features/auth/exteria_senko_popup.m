@@ -1,5 +1,6 @@
 #import "exteria_senko_popup.h"
 
+#import "exteria_apple_surface.h"
 #import "exteria_animation.h"
 
 #import <QuartzCore/QuartzCore.h>
@@ -53,8 +54,7 @@
         /* the plate of the classic menus, which keeps its own corners and shadow */
         ExteriaClassicApplyMenuPlate(_card, 14);
     } else {
-        _card.backgroundColor = ExteriaColorCard();
-        _card.layer.cornerRadius = 22;
+        ExteriaPopupSurface(_card, 22, ExteriaColorCard());
         _card.layer.shadowColor = [UIColor blackColor].CGColor;
         _card.layer.shadowOpacity = 0.3f;
         _card.layer.shadowRadius = 18;

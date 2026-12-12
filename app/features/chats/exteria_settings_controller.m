@@ -42,6 +42,7 @@
 #import "exteria_settings_pages.h"
 #import "exteria_sheet.h"
 #import "exteria_theme.h"
+#import "exteria_apple_surface.h"
 #import "exteria_translator_controller.h"
 #import "exteria_weak_reference.h"
 
@@ -186,17 +187,19 @@ static NSString *const ExteriaDevicesCountKey = @"exteria.devices.count";
     } else {
         _more = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
         _more.frame = CGRectMake(0, 0, 44, 44);
-        [_more setImage:ExteriaSymbolImage(ExteriaSymbolEllipsisVertical, 24, ExteriaColorTitle()) forState:UIControlStateNormal];
+        if (ExteriaThemeIsApple()) ExteriaAppleSurface(_more, 22);
+        [_more setImage:ExteriaSymbolImage(ExteriaThemeIsApple() ? ExteriaSymbolEllipsis : ExteriaSymbolEllipsisVertical, 24, ExteriaColorTitle()) forState:UIControlStateNormal];
         _more.accessibilityLabel = NSLocalizedString(@"settings.more", nil);
         [_more addTarget:self action:@selector(showMenu) forControlEvents:UIControlEventTouchUpInside];
         self.barViews = [NSArray arrayWithObject:_more];
-        /* the word "Settings" gives its place to the code of the profile, one tap from here */
-        self.pageTitle = @"";
+        if (ExteriaThemeIsApple()) self.titleAlpha = 0;
+        else self.pageTitle = @"";
         _qr = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
         _qr.frame = CGRectMake(0, 0, 44, 44);
         [_qr setImage:ExteriaSymbolImage(ExteriaSymbolQr, 26, ExteriaColorTitle()) forState:UIControlStateNormal];
         _qr.accessibilityLabel = NSLocalizedString(@"profile.qr", nil);
         [_qr addTarget:self action:@selector(openQr) forControlEvents:UIControlEventTouchUpInside];
+        if (ExteriaThemeIsApple()) ExteriaAppleSurface(_qr, 22);
         self.leadingView = _qr;
     }
     [self rebuildRows];
@@ -402,7 +405,7 @@ static NSString *const ExteriaDevicesCountKey = @"exteria.devices.count";
                                                            subtitle:NSLocalizedString(@"settings.exteria.info", nil)
                                                                 tap:^{ [(ExteriaSettingsController *)weak.target push:[[[ExteriaAboutController alloc] initWithSession:((ExteriaSettingsController *)weak.target)->_session avatars:((ExteriaSettingsController *)weak.target)->_avatars] autorelease]]; }];
     ExteriaSettingsRow *account = [ExteriaSettingsRow rowWithSymbol:ExteriaSymbolSettingsAccount tone:ExteriaSettingsToneBlue title:NSLocalizedString(@"account.title", nil)
-                                                           subtitle:NSLocalizedString(@"account.title.info", nil) value:nil tap:^{
+                                                           subtitle:(ExteriaThemeIsApple() ? nil : NSLocalizedString(@"account.title.info", nil)) value:nil tap:^{
         ExteriaSettingsController *me = weak.target;
         if (!me) return;
         ExteriaAccountController *page = [[[ExteriaAccountController alloc] initWithSession:me->_session avatars:me->_avatars media:me->_media] autorelease];
@@ -411,22 +414,22 @@ static NSString *const ExteriaDevicesCountKey = @"exteria.devices.count";
         [me push:page];
     }];
     ExteriaSettingsRow *chats = [ExteriaSettingsRow rowWithSymbol:ExteriaSymbolSettingsChat tone:ExteriaSettingsToneOrange title:NSLocalizedString(@"settings.chats", nil)
-                                                         subtitle:NSLocalizedString(@"settings.chats.info", nil) value:nil
+                                                         subtitle:(ExteriaThemeIsApple() ? nil : NSLocalizedString(@"settings.chats.info", nil)) value:nil
                                                               tap:^{ [(ExteriaSettingsController *)weak.target push:[[[ExteriaChatSettingsController alloc] initWithSession:((ExteriaSettingsController *)weak.target)->_session] autorelease]]; }];
     ExteriaSettingsRow *stickers = [ExteriaSettingsRow rowWithSymbol:ExteriaSymbolSticker tone:ExteriaSettingsToneOrangeBright title:NSLocalizedString(@"chatset.stickers", nil)
                                                             subtitle:NSLocalizedString(@"chatset.stickers.info2", nil) value:nil tap:^{
         ExteriaSettingsController *me = weak.target;
         if (me) [me push:[[[ExteriaStickersSettingsController alloc] initWithSession:me->_session media:me->_media] autorelease]];
     }];
-    ExteriaSettingsRow *folders = [ExteriaSettingsRow rowWithSymbol:ExteriaSymbolSettingsFolders tone:ExteriaSettingsToneBlue title:NSLocalizedString(@"folders.title", nil) subtitle:NSLocalizedString(@"folders.title.info", nil) value:nil tap:^{
+    ExteriaSettingsRow *folders = [ExteriaSettingsRow rowWithSymbol:ExteriaSymbolSettingsFolders tone:ExteriaSettingsToneBlue title:NSLocalizedString(@"folders.title", nil) subtitle:(ExteriaThemeIsApple() ? nil : NSLocalizedString(@"folders.title.info", nil)) value:nil tap:^{
         ExteriaSettingsController *me = weak.target;
         if (me) [me push:[[[ExteriaFoldersController alloc] initWithSession:me->_session] autorelease]];
     }];
     ExteriaSettingsRow *notifications = [ExteriaSettingsRow rowWithSymbol:ExteriaSymbolSettingsSounds tone:ExteriaSettingsToneRed
-                                                                    title:NSLocalizedString(@"settings.notifications", nil) subtitle:NSLocalizedString(@"settings.notifications.info", nil)
+                                                                    title:NSLocalizedString(@"settings.notifications", nil) subtitle:(ExteriaThemeIsApple() ? nil : NSLocalizedString(@"settings.notifications.info", nil))
                                                                     value:nil tap:^{ [(ExteriaSettingsController *)weak.target push:[[[ExteriaNotificationsSettingsController alloc] initWithSession:((ExteriaSettingsController *)weak.target)->_session avatars:((ExteriaSettingsController *)weak.target)->_avatars media:((ExteriaSettingsController *)weak.target)->_media] autorelease]]; }];
     ExteriaSettingsRow *privacy = [ExteriaSettingsRow rowWithSymbol:ExteriaSymbolSettingsPrivacy tone:ExteriaSettingsToneGreen title:NSLocalizedString(@"privacy.title", nil)
-                                                           subtitle:NSLocalizedString(@"privacy.title.info", nil) value:nil tap:^{
+                                                           subtitle:(ExteriaThemeIsApple() ? nil : NSLocalizedString(@"privacy.title.info", nil)) value:nil tap:^{
         ExteriaSettingsController *me = weak.target;
         if (me) [me push:[[[ExteriaPrivacyController alloc] initWithSession:me->_session avatars:me->_avatars media:me->_media] autorelease]];
     }];
@@ -437,7 +440,7 @@ static NSString *const ExteriaDevicesCountKey = @"exteria.devices.count";
         [ExteriaPasscodeSettingsController openFrom:me push:^(UIViewController *page) { [(ExteriaSettingsController *)weak.target push:page]; }];
     }];
     ExteriaSettingsRow *data = [ExteriaSettingsRow rowWithSymbol:ExteriaSymbolSettingsData tone:ExteriaSettingsToneBlueDeep title:NSLocalizedString(@"settings.data", nil)
-                                                        subtitle:NSLocalizedString(@"settings.data.info", nil) value:nil tap:^{
+                                                        subtitle:(ExteriaThemeIsApple() ? nil : NSLocalizedString(@"settings.data.info", nil)) value:nil tap:^{
         ExteriaSettingsController *me = weak.target;
         [me push:[[[ExteriaDataSettingsController alloc] initWithSession:me->_session avatars:me->_avatars media:me->_media] autorelease]];
     }];
@@ -445,12 +448,12 @@ static NSString *const ExteriaDevicesCountKey = @"exteria.devices.count";
        last knew */
     NSInteger known = [[NSUserDefaults standardUserDefaults] integerForKey:ExteriaDevicesCountKey];
     ExteriaSettingsRow *devices = [ExteriaSettingsRow rowWithSymbol:ExteriaSymbolSettingsDevices tone:ExteriaSettingsToneCyan title:NSLocalizedString(@"settings.devices", nil)
-                                                           subtitle:NSLocalizedString(@"settings.devices.info", nil)
+                                                           subtitle:(ExteriaThemeIsApple() ? nil : NSLocalizedString(@"settings.devices.info", nil))
                                                               value:known > 0 ? [NSString stringWithFormat:@"%ld", (long)known] : nil tap:^{
         [(ExteriaSettingsController *)weak.target openDevices];
     }];
     ExteriaSettingsRow *power = [ExteriaSettingsRow rowWithSymbol:ExteriaSymbolSettingsPower tone:ExteriaSettingsToneOrangeDeep title:NSLocalizedString(@"settings.power", nil)
-                                                         subtitle:NSLocalizedString(@"settings.power.info", nil) value:nil
+                                                         subtitle:(ExteriaThemeIsApple() ? nil : NSLocalizedString(@"settings.power.info", nil)) value:nil
                                                               tap:^{ [(ExteriaSettingsController *)weak.target push:[[[ExteriaLiteModeSettingsController alloc] init] autorelease]]; }];
     ExteriaSettingsRow *language = [ExteriaSettingsRow rowWithSymbol:ExteriaSymbolSettingsLanguage tone:ExteriaSettingsTonePurple title:NSLocalizedString(@"language.title", nil)
                                                             subtitle:nil value:ExteriaNativeLanguageName(ExteriaInterfaceLanguageVariant())
@@ -470,22 +473,35 @@ static NSString *const ExteriaDevicesCountKey = @"exteria.devices.count";
     NSMutableArray *sections = [NSMutableArray array];
     ExteriaSettingsSection *accounts = [self otherAccountsSection];
     if (accounts) [sections addObject:accounts];
-    [sections addObject:[ExteriaSettingsSection sectionWithHeader:nil footer:nil rows:[NSArray arrayWithObject:look]]];
-    [sections addObject:list];
+    if (ExteriaThemeIsApple()) {
+        NSArray *profile = [NSArray arrayWithObjects:account, devices, folders, nil];
+        NSArray *preferences = [NSArray arrayWithObjects:notifications, privacy, data, chats, stickers, power, language, nil];
+        [sections addObject:[ExteriaSettingsSection sectionWithHeader:nil footer:nil rows:profile]];
+        [sections addObject:[ExteriaSettingsSection sectionWithHeader:nil footer:nil rows:preferences]];
+        ExteriaSettingsSection *support = [ExteriaSettingsSection sectionWithHeader:nil footer:version rows:[NSArray arrayWithObjects:passcode, update, look, nil]];
+        support.centerFooter = YES;
+        [sections addObject:support];
+    } else {
+        [sections addObject:[ExteriaSettingsSection sectionWithHeader:nil footer:nil rows:[NSArray arrayWithObject:look]]];
+        [sections addObject:list];
+    }
     self.sections = sections;
 }
 
 #pragma mark scrolling
 
-/* the title stands in the bar all the time */
 - (void)updateBarFill {
     if (ExteriaThemeIsClassic()) return;
     CGFloat offset = self.table.contentOffset.y;
-    BOOL filled = HEADER_HEIGHT + _headerExtra - offset < 56 + [self statusInset];
+    CGFloat barHeight = ExteriaThemeIsApple() ? 44 : 56;
+    BOOL filled = HEADER_HEIGHT + _headerExtra - offset < barHeight + [self statusInset];
     if (filled == _barFilled) return;
     _barFilled = filled;
     [UIView animateWithDuration:ExteriaReduceMotionEnabled() ? 0 : TITLE_FADE_SECONDS delay:0 options:UIViewAnimationOptionCurveEaseOut | UIViewAnimationOptionBeginFromCurrentState
-                     animations:^{ self.barFill = filled ? 1 : 0; } completion:nil];
+                     animations:^{
+        self.barFill = filled ? 1 : 0;
+        if (ExteriaThemeIsApple()) self.titleAlpha = self.barFill;
+    } completion:nil];
 }
 
 - (CGFloat)statusInset {
@@ -493,7 +509,6 @@ static NSString *const ExteriaDevicesCountKey = @"exteria.devices.count";
 }
 
 - (void)scrollViewDidScroll:(UIScrollView *)scrollView {
-    (void)scrollView;
     [self updateBarFill];
 }
 

@@ -50,31 +50,41 @@ UIImage *ExteriaBoxBlurredImage(UIImage *image, int r, int passes) {
     return result;
 }
 
-UIView *ExteriaBlurBackdrop(UIView *host, CGRect bounds) {
+UIView *ExteriaSystemBlur(BOOL dark) {
     Class effect = NSClassFromString(@"UIBlurEffect"), view = NSClassFromString(@"UIVisualEffectView");
-    if (effect && view) {
-        NSInteger style = ExteriaThemeIsDark() ? 2 : 1;
+    if ([effect respondsToSelector:NSSelectorFromString(@"effectWithStyle:")] && [view instancesRespondToSelector:NSSelectorFromString(@"initWithEffect:")]) {
+        /* UIBlurEffectStyleDark and UIBlurEffectStyleLight */
+        NSInteger style = dark ? 2 : 1;
         id blur = ((id (*)(id, SEL, NSInteger))objc_msgSend)(effect, NSSelectorFromString(@"effectWithStyle:"), style);
         id made = ((id (*)(id, SEL, id))objc_msgSend)([view alloc], NSSelectorFromString(@"initWithEffect:"), blur);
-        if (made) {
-            UIView *blurView = [(UIView *)made autorelease];
-            blurView.frame = bounds;
-            return blurView;
-        }
+        return [(UIView *)made autorelease];
     }
-    /* the picture is taken at an eighth of its size and blurred by a box filter twice over, which leaves no grid of blocks when it is stretched back */
-    CGFloat divisor = 8;
+    return nil;
+}
+
+UIView *ExteriaBlurBackdrop(UIView *host, CGRect bounds) {
+    UIView *blur = ExteriaSystemBlur(ExteriaThemeIsDark());
+    if (blur) {
+        blur.frame = bounds;
+        return blur;
+    }
+    /* on ios 5 to 7 Apple menus use their existing dim layer without a snapshot */
+    if (ExteriaThemeIsApple() || CGRectIsEmpty(bounds) || !isfinite(bounds.size.width) || !isfinite(bounds.size.height)) return nil;
+    CGFloat divisor = MAX(8, MAX(bounds.size.width, bounds.size.height) / 192);
     CGSize small = CGSizeMake(MAX(2, floor(bounds.size.width / divisor)), MAX(2, floor(bounds.size.height / divisor)));
     UIGraphicsBeginImageContextWithOptions(small, YES, 1);
     CGContextRef context = UIGraphicsGetCurrentContext();
+    if (!context) {
+        UIGraphicsEndImageContext();
+        return nil;
+    }
     CGContextSetInterpolationQuality(context, kCGInterpolationHigh);
     CGContextScaleCTM(context, small.width / bounds.size.width, small.height / bounds.size.height);
     [host.layer renderInContext:context];
     UIImage *image = UIGraphicsGetImageFromCurrentImageContext();
     UIGraphicsEndImageContext();
     if (!image) return nil;
-    image = ExteriaBoxBlurredImage(image, 2, 2);
-    UIImageView *picture = [[[UIImageView alloc] initWithImage:image] autorelease];
+    UIImageView *picture = [[[UIImageView alloc] initWithImage:ExteriaBoxBlurredImage(image, 2, 2)] autorelease];
     picture.frame = bounds;
     return picture;
 }

@@ -1,5 +1,6 @@
 #import "exteria_popup_menu.h"
 
+#import "exteria_apple_surface.h"
 #import <QuartzCore/QuartzCore.h>
 
 #import "exteria_animation.h"
@@ -20,7 +21,7 @@
     void (^_handler)(NSUInteger);
     UIView *_card;
     CGFloat _rowHeight;
-    CGPoint _anchor;
+    BOOL _opensFromLeft;
     CGFloat _bottomInset;
     BOOL _closing;
 }
@@ -28,6 +29,7 @@
 
 @implementation ExteriaPopupMenu
 
+@synthesize opensFromLeft = _opensFromLeft;
 @synthesize bottomInset = _bottomInset;
 
 - (id)initWithTitles:(NSArray *)titles symbols:(const ExteriaSymbol *)symbols handler:(void (^)(NSUInteger))handler {
@@ -60,19 +62,20 @@
 }
 
 /* the card always fits the screen: the rows shrink a little first, and a menu that is still too tall scrolls inside its card */
-- (void)buildCardWithin:(CGFloat)room {
+- (void)buildCardWithin:(CGFloat)room width:(CGFloat)width {
+    BOOL apple = ExteriaThemeIsApple();
     NSUInteger count = _titles.count ? _titles.count : 1;
-    _rowHeight = ROW_HEIGHT;
+    _rowHeight = apple ? 44 : ROW_HEIGHT;
     if (_rowHeight * (CGFloat)count > room) _rowHeight = MAX(ROW_HEIGHT_MIN, floor(room / (CGFloat)count));
     CGFloat content = _rowHeight * (CGFloat)_titles.count;
     CGFloat height = MIN(content, room);
     BOOL classic = ExteriaThemeIsClassic();
     CGFloat radius = classic ? 10 : 14;
-    _card = [[UIView alloc] initWithFrame:CGRectMake(0, 0, CARD_WIDTH, height)];
+    _card = [[UIView alloc] initWithFrame:CGRectMake(0, 0, width, height)];
     UIView *rows = _card;
     if (content > height) {
         UIScrollView *scroll = [[[UIScrollView alloc] initWithFrame:_card.bounds] autorelease];
-        scroll.contentSize = CGSizeMake(CARD_WIDTH, content);
+        scroll.contentSize = CGSizeMake(width, content);
         scroll.layer.cornerRadius = radius;
         scroll.clipsToBounds = YES;
         scroll.showsVerticalScrollIndicator = NO;
@@ -82,8 +85,7 @@
     if (classic) {
         ExteriaClassicApplyMenuPlate(_card, radius);
     } else {
-        _card.backgroundColor = ExteriaColorCard();
-        _card.layer.cornerRadius = radius;
+        ExteriaPopupSurface(_card, radius, ExteriaColorCard());
         _card.layer.shadowColor = [UIColor blackColor].CGColor;
         _card.layer.shadowOpacity = ExteriaThemeIsDark() ? 0.5 : 0.22;
         _card.layer.shadowRadius = 12;
@@ -92,7 +94,7 @@
     }
     for (NSUInteger i = 0; i < _titles.count; ++i) {
         UIButton *row = [UIButton buttonWithType:UIButtonTypeCustom];
-        row.frame = CGRectMake(0, _rowHeight * (CGFloat)i, CARD_WIDTH, _rowHeight);
+        row.frame = CGRectMake(0, _rowHeight * (CGFloat)i, width, _rowHeight);
         row.tag = (NSInteger)i;
         /* the card cannot clip its rows because of its shadow, so the pressed fill of the first and last row is cut to the card's corners itself */
         UIRectCorner corners = (i == 0 ? (UIRectCornerTopLeft | UIRectCornerTopRight) : 0) | (i + 1 == _titles.count ? (UIRectCornerBottomLeft | UIRectCornerBottomRight) : 0);
@@ -104,12 +106,12 @@
         [row addTarget:self action:@selector(picked:) forControlEvents:UIControlEventTouchUpInside];
         [row addTarget:self action:@selector(rowDown:) forControlEvents:UIControlEventTouchDown];
         [row addTarget:self action:@selector(rowUp:) forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside | UIControlEventTouchCancel];
-        UIImageView *icon = [[[UIImageView alloc] initWithImage:ExteriaSymbolImage(_symbols[i], ICON_SIDE, classic ? ExteriaClassicMenuTextColor() : ExteriaColorSecondary())] autorelease];
+        UIImageView *icon = [[[UIImageView alloc] initWithImage:ExteriaSymbolImage(_symbols[i], ICON_SIDE, classic ? ExteriaClassicMenuTextColor() : (apple ? ExteriaColorTitle() : ExteriaColorSecondary()))] autorelease];
         icon.contentMode = UIViewContentModeCenter;
-        icon.frame = CGRectMake(16, (_rowHeight - ICON_SIDE) / 2, ICON_SIDE + 4, ICON_SIDE);
+        icon.frame = CGRectMake(apple ? width - 42 : 16, (_rowHeight - ICON_SIDE) / 2, ICON_SIDE + 4, ICON_SIDE);
         icon.userInteractionEnabled = NO;
         [row addSubview:icon];
-        UILabel *label = [[[UILabel alloc] initWithFrame:CGRectMake(56, 0, CARD_WIDTH - 70, _rowHeight)] autorelease];
+        UILabel *label = [[[UILabel alloc] initWithFrame:CGRectMake(apple ? 16 : 56, 0, width - 70, _rowHeight)] autorelease];
         label.backgroundColor = [UIColor clearColor];
         label.text = [_titles objectAtIndex:i];
         label.userInteractionEnabled = NO;
@@ -117,20 +119,26 @@
             label.textColor = ExteriaClassicMenuTextColor();
             ExteriaClassicStyleMenuLabel(label, 16);
         } else {
-            label.font = ExteriaFontMedium(16);
+            label.font = apple ? [UIFont systemFontOfSize:17] : ExteriaFontMedium(16);
             label.textColor = ExteriaColorTitle();
         }
         [row addSubview:label];
         [rows addSubview:row];
-        if (classic && i > 0) {
+        if (apple && i > 0) {
+            CGFloat pixel = 1.0 / [UIScreen mainScreen].scale;
+            UIView *line = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, width, pixel)] autorelease];
+            line.backgroundColor = [ExteriaColorSecondary() colorWithAlphaComponent:0.22];
+            line.userInteractionEnabled = NO;
+            [row addSubview:line];
+        } else if (classic && i > 0) {
             /* a dark groove over a lit line, the way the old menus split their rows */
             CGFloat y = _rowHeight * (CGFloat)i;
             BOOL charcoal = ExteriaThemeIsDark();
-            UIView *groove = [[[UIView alloc] initWithFrame:CGRectMake(0, y - 1, CARD_WIDTH, 1)] autorelease];
+            UIView *groove = [[[UIView alloc] initWithFrame:CGRectMake(0, y - 1, width, 1)] autorelease];
             groove.backgroundColor = [UIColor colorWithWhite:0 alpha:charcoal ? 0.45 : 0.12];
             groove.userInteractionEnabled = NO;
             [rows addSubview:groove];
-            UIView *lit = [[[UIView alloc] initWithFrame:CGRectMake(0, y, CARD_WIDTH, 1)] autorelease];
+            UIView *lit = [[[UIView alloc] initWithFrame:CGRectMake(0, y, width, 1)] autorelease];
             lit.backgroundColor = [UIColor colorWithWhite:1 alpha:charcoal ? 0.08 : 0.8];
             lit.userInteractionEnabled = NO;
             [rows addSubview:lit];
@@ -161,23 +169,25 @@
     [_card release];
     _card = nil;
     self.frame = host.bounds;
-    _anchor = anchor;
     CGFloat bottom = MAX(EDGE_MARGIN + ROW_HEIGHT_MIN, host.bounds.size.height - MAX(0, _bottomInset) - EDGE_MARGIN);
     CGFloat start = MAX(EDGE_MARGIN, MIN(anchor.y, bottom - ROW_HEIGHT_MIN));
-    [self buildCardWithin:bottom - start];
-    CGFloat x = MIN(MAX(8, anchor.x - CARD_WIDTH), host.bounds.size.width - CARD_WIDTH - 8);
+    CGFloat width = MAX(1, MIN(ExteriaThemeIsApple() ? 250 : CARD_WIDTH, host.bounds.size.width - 16));
+    [self buildCardWithin:bottom - start width:width];
+    CGFloat x = MIN(MAX(8, _opensFromLeft ? anchor.x : anchor.x - width), host.bounds.size.width - width - 8);
     /* it hangs from the anchor when there is room under it, and slides up just far enough to end above the bottom edge when there is not */
     CGFloat height = _card.frame.size.height;
     CGFloat top = MAX(EDGE_MARGIN, MIN(anchor.y, bottom - height));
-    _card.frame = CGRectMake(x, top, CARD_WIDTH, height);
+    _card.frame = CGRectMake(x, top, width, height);
     [host addSubview:self];
-    _card.layer.anchorPoint = CGPointMake(1, 0);
-    _card.layer.position = CGPointMake(x + CARD_WIDTH, top);
-    _card.transform = CGAffineTransformMakeScale(ExteriaPopupScale(), ExteriaPopupScale());
+    _card.layer.anchorPoint = CGPointMake(_opensFromLeft ? 0 : 1, 0);
+    _card.layer.position = CGPointMake(_opensFromLeft ? x : x + width, top);
+    BOOL apple = ExteriaThemeIsApple();
+    CGFloat scale = apple ? 0.1 : ExteriaPopupScale();
+    _card.transform = CGAffineTransformMakeScale(scale, scale);
     _card.alpha = 0;
     ExteriaCacheForMotion(_card);
     UIView *card = _card;
-    ExteriaAnimateView(_card, CGAffineTransformIdentity, 1, ExteriaPopupCurve(YES), ^(BOOL finished) {
+    ExteriaAnimateView(_card, CGAffineTransformIdentity, 1, apple ? EXTERIA_MOTION_CONTEXT_APPLE_ENTER : ExteriaPopupCurve(YES), ^(BOOL finished) {
         (void)finished;
         ExteriaUncacheAfterMotion(card);
     });
@@ -189,7 +199,8 @@
     void (^next)(void) = [after copy];
     self.userInteractionEnabled = NO;
     ExteriaCacheForMotion(_card);
-    ExteriaAnimateView(_card, CGAffineTransformMakeScale(ExteriaPopupScale(), ExteriaPopupScale()), 0, ExteriaPopupCurve(NO), ^(BOOL finished) {
+    CGFloat scale = ExteriaThemeIsApple() ? 0.1 : ExteriaPopupScale();
+    ExteriaAnimateView(_card, CGAffineTransformMakeScale(scale, scale), 0, ExteriaPopupCurve(NO), ^(BOOL finished) {
         (void)finished;
         /* the completion runs at once when animations are off or reduce motion is on, inside the action of the row button; the host's release and the
            one of picked: then freed the menu before the button sent rowUp: to it on ios 6, which crashed in objc_msgSend. the pool frees it after the touch */
