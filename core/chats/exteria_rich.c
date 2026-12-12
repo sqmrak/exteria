@@ -267,7 +267,7 @@ static const exteria_tl_value *rich_find(const exteria_tl_value *list, int64_t i
     return NULL;
 }
 
-static void rich_media(rich_ctx *c, const exteria_tl_value *photo, const exteria_tl_value *document, int spoiler) {
+static void rich_media(rich_ctx *c, const exteria_tl_value *photo, const exteria_tl_value *document, int spoiler, int file) {
     exteria_rich_doc *doc = c->doc;
     exteria_media_info *media;
     exteria_rich_block *b;
@@ -280,9 +280,10 @@ static void rich_media(rich_ctx *c, const exteria_tl_value *photo, const exteria
     memset(media, 0, sizeof(*media));
     if (photo) exteria_photo_read(photo, RICH_PHOTO_TARGET, media);
     else exteria_document_read(document, media);
-    /* a picture without a file, or a document that is not a picture or a video, has nothing to show in the column */
-    if (media->ref.source == EXTERIA_MEDIA_SOURCE_NONE || media->width <= 0 || media->height <= 0 ||
-        (media->kind != EXTERIA_PREVIEW_PHOTO && media->kind != EXTERIA_PREVIEW_VIDEO && media->kind != EXTERIA_PREVIEW_GIF)) return;
+    if (media->ref.source == EXTERIA_MEDIA_SOURCE_NONE) return;
+    if (file) media->kind = EXTERIA_PREVIEW_FILE;
+    else if (media->width <= 0 || media->height <= 0 ||
+             (media->kind != EXTERIA_PREVIEW_PHOTO && media->kind != EXTERIA_PREVIEW_VIDEO && media->kind != EXTERIA_PREVIEW_GIF)) return;
     media->spoiler = spoiler ? 1 : 0;
     b = rich_begin(c, EXTERIA_RICH_MEDIA);
     if (!b) return;
@@ -371,8 +372,8 @@ static void rich_link_line(rich_ctx *c, const char *mark, const uint8_t *url, si
     rich_end(c, b);
 }
 
-/* a file or a song of the article named on a line of its own, since the column has no player for it */
-static void rich_file_line(rich_ctx *c, const exteria_tl_value *document) {
+/* the article column has no audio player, so it shows the song title */
+static void rich_audio_line(rich_ctx *c, const exteria_tl_value *document) {
     exteria_media_info media;
     rich_span s;
     exteria_rich_block *b;
@@ -569,17 +570,19 @@ static void rich_block(rich_ctx *c, const exteria_tl_value *b, unsigned depth) {
     } else if (exteria_tl_is(b, EXTERIA_TL_ID_pageBlockPhoto)) {
         int64_t id = 0;
         exteria_tl_get_i64(b, "photo_id", &id);
-        rich_media(c, rich_find(c->photos, id), NULL, exteria_tl_has(b, "spoiler"));
+        rich_media(c, rich_find(c->photos, id), NULL, exteria_tl_has(b, "spoiler"), 0);
         rich_caption(c, exteria_tl_get(b, "caption"));
     } else if (exteria_tl_is(b, EXTERIA_TL_ID_pageBlockVideo)) {
         int64_t id = 0;
         exteria_tl_get_i64(b, "video_id", &id);
-        rich_media(c, NULL, rich_find(c->documents, id), exteria_tl_has(b, "spoiler"));
+        rich_media(c, NULL, rich_find(c->documents, id), exteria_tl_has(b, "spoiler"), 0);
         rich_caption(c, exteria_tl_get(b, "caption"));
     } else if (exteria_tl_is(b, EXTERIA_TL_ID_pageBlockAudio) || exteria_tl_is(b, EXTERIA_TL_ID_pageBlockDocument)) {
         int64_t id = 0;
         exteria_tl_get_i64(b, exteria_tl_is(b, EXTERIA_TL_ID_pageBlockAudio) ? "audio_id" : "document_id", &id);
-        rich_file_line(c, rich_find(c->documents, id));
+        const exteria_tl_value *document = rich_find(c->documents, id);
+        if (exteria_tl_is(b, EXTERIA_TL_ID_pageBlockDocument)) rich_media(c, NULL, document, 0, 1);
+        else rich_audio_line(c, document);
         rich_caption(c, exteria_tl_get(b, "caption"));
     } else if (exteria_tl_is(b, EXTERIA_TL_ID_pageBlockCollage) || exteria_tl_is(b, EXTERIA_TL_ID_pageBlockSlideshow)) {
         rich_blocks(c, exteria_tl_get(b, "items"), depth + 1);
@@ -619,7 +622,7 @@ static void rich_block(rich_ctx *c, const exteria_tl_value *b, unsigned depth) {
         const uint8_t *url;
         size_t len;
         int64_t poster = 0;
-        if (exteria_tl_get_i64(b, "poster_photo_id", &poster) == EXTERIA_OK) rich_media(c, rich_find(c->photos, poster), NULL, 0);
+        if (exteria_tl_get_i64(b, "poster_photo_id", &poster) == EXTERIA_OK) rich_media(c, rich_find(c->photos, poster), NULL, 0, 0);
         if (rich_embed_url(b, &url, &len)) rich_link_line(c, "\xF0\x9F\x94\x97 ", url, len);
         rich_caption(c, exteria_tl_get(b, "caption"));
     } else if (exteria_tl_is(b, EXTERIA_TL_ID_pageBlockChannel)) {

@@ -5,6 +5,7 @@
 #import "exteria_dialog.h"
 #import "exteria_message.h"
 #import "exteria_remote_file.h"
+#import "exteria_rich_document.h"
 #import "exteria_session_actions.h"
 #include "exteria_cache_kind.h"
 #include "exteria_id3.h"
@@ -170,21 +171,32 @@ static BOOL ExteriaReferenceExpired(NSString *errorName) {
     return [errorName hasPrefix:@"FILE_REFERENCE"];
 }
 
+static void ExteriaAppendMediaFiles(NSMutableArray *files, ExteriaMedia *media) {
+    if (media.file) [files addObject:media.file];
+    if (media.previewFile) [files addObject:media.previewFile];
+    if (media.fullPhotoFile) [files addObject:media.fullPhotoFile];
+}
+
+static NSArray *ExteriaMessageFiles(ExteriaMessage *message) {
+    NSMutableArray *files = [NSMutableArray array];
+    ExteriaAppendMediaFiles(files, message.media);
+    for (ExteriaRichBlock *block in message.rich.blocks) ExteriaAppendMediaFiles(files, block.media);
+    return files;
+}
+
 - (void)noteMessages:(NSArray *)messages ofDialog:(ExteriaDialog *)dialog {
     if (!dialog) return;
     if (_origins.count > ORIGINS_MAX) [_origins removeAllObjects];
     for (ExteriaMessage *message in messages) {
         ExteriaMedia *media = message.media;
-        if (!media || message.messageId <= 0) continue;
+        if ((!media && !message.rich) || message.messageId <= 0) continue;
         /* every change of the chat hands the whole page over again, so a message that is noted already costs one lookup */
         ExteriaRemoteFile *main = media.file;
         NSArray *known = main.key ? [_origins objectForKey:main.key] : nil;
-        if (known && [known objectAtIndex:0] == dialog && [[known objectAtIndex:1] intValue] == message.messageId) continue;
+        if (!message.rich && known && [known objectAtIndex:0] == dialog && [[known objectAtIndex:1] intValue] == message.messageId) continue;
+        NSArray *files = ExteriaMessageFiles(message);
+        if (!files.count) continue;
         NSArray *origin = [NSArray arrayWithObjects:dialog, [NSNumber numberWithInt:message.messageId], nil];
-        NSMutableArray *files = [NSMutableArray array];
-        if (main) [files addObject:main];
-        if (media.previewFile) [files addObject:media.previewFile];
-        if (media.fullPhotoFile) [files addObject:media.fullPhotoFile];
         for (ExteriaRemoteFile *file in files) if (file.key) [_origins setObject:origin forKey:file.key];
     }
 }
@@ -201,12 +213,7 @@ static BOOL ExteriaReferenceExpired(NSString *errorName) {
     [_session loadMessagesWithIds:[NSArray arrayWithObject:[origin objectAtIndex:1]] ofDialog:[origin objectAtIndex:0] completion:^(NSArray *messages, NSString *errorName) {
         BOOL refreshed = NO;
         for (ExteriaMessage *message in messages) {
-            ExteriaMedia *media = message.media;
-            NSMutableArray *candidates = [NSMutableArray array];
-            if (media.file) [candidates addObject:media.file];
-            if (media.previewFile) [candidates addObject:media.previewFile];
-            if (media.fullPhotoFile) [candidates addObject:media.fullPhotoFile];
-            for (ExteriaRemoteFile *fresh in candidates) {
+            for (ExteriaRemoteFile *fresh in ExteriaMessageFiles(message)) {
                 if ([fresh.key isEqualToString:key] && [file adoptReferenceOf:fresh]) refreshed = YES;
             }
         }

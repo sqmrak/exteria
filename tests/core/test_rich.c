@@ -337,9 +337,41 @@ static void test_bounds(void) {
     free(doc);
 }
 
+static void test_document(void) {
+    exteria_rich_doc *doc = calloc(1, sizeof(*doc));
+    exteria_tl_value *block = obj("pageBlockDocument"), *file = obj("document");
+    exteria_tl_value *name = obj("documentAttributeFilename");
+    exteria_tl_value *message = rich_message_of(&block, 1, NULL, 0);
+    uint8_t reference[] = {7, 9};
+    CHECK(doc != NULL);
+    set_i64(block, "document_id", 45);
+    set(block, "caption", caption("version 1"));
+    set_i64(file, "id", 45);
+    set_i64(file, "access_hash", 93);
+    CHECK_EQ_INT(exteria_tl_set_bytes(&arena, file, "file_reference", reference, sizeof(reference)), EXTERIA_OK);
+    set_i32(file, "dc_id", 2);
+    set_i64(file, "size", 4096);
+    set_str(file, "mime_type", "application/octet-stream");
+    set_str(name, "file_name", "release.ipa");
+    set(file, "attributes", vec_of(&name, 1));
+    CHECK_EQ_INT(exteria_tl_set((exteria_tl_value *)exteria_tl_get(message, "rich_message"), "documents", vec_of(&file, 1)), EXTERIA_OK);
+    CHECK_EQ_INT(exteria_rich_read(message, doc), EXTERIA_OK);
+    CHECK_EQ_INT(doc->block_count, 2);
+    CHECK_EQ_INT(doc->blocks[0].kind, EXTERIA_RICH_MEDIA);
+    CHECK_EQ_INT(doc->media_count, 1);
+    CHECK_EQ_INT(doc->media[0].kind, EXTERIA_PREVIEW_FILE);
+    CHECK_EQ_INT(doc->media[0].ref.id, 45);
+    CHECK_EQ_INT(doc->media[0].ref.ref_len, sizeof(reference));
+    CHECK_EQ_INT(doc->media[0].size, 4096);
+    CHECK(!strcmp(doc->media[0].name, "release.ipa"));
+    CHECK(block_text_is(doc, &doc->blocks[1], "version 1"));
+    free(doc);
+}
+
 int main(void) {
     exteria_arena_init(&arena, 8u << 20);
     test_article();
+    test_document();
     test_extras();
     test_bounds();
     exteria_arena_free(&arena);

@@ -158,7 +158,7 @@ NSMutableDictionary *ExteriaPeopleOfAnswer(ExteriaSession *session, const exteri
 
 /* the buttons or keyboard and the article of the messages an answer carries; a row only says that markup exists and keeps an article as plain text, so
    both are read from the message itself, and only for the messages that have them */
-static void ExteriaApplyMarkupsAndArticles(NSArray *messages, const exteria_tl_value *answer) {
+void ExteriaApplyMarkupsAndArticles(NSArray *messages, const exteria_tl_value *answer) {
     const exteria_tl_value *list = exteria_tl_get(answer, "messages");
     if (!list || list->kind != EXTERIA_TL_V_VEC) return;
     for (uint32_t i = 0; i < list->u.vec.count; ++i) {

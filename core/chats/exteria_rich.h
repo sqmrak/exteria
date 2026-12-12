@@ -29,7 +29,7 @@ typedef enum exteria_rich_kind {
     EXTERIA_RICH_PULLQUOTE,
     EXTERIA_RICH_LIST_ITEM,    /* label holds the bullet, the number or the box */
     EXTERIA_RICH_DIVIDER,
-    EXTERIA_RICH_MEDIA,        /* media indexes media: a photo, a video, or a map point with its zoom in level */
+    EXTERIA_RICH_MEDIA,        /* media indexes media: a photo, a video, a document, or a map point with its zoom in level */
     EXTERIA_RICH_TABLE,        /* rows and columns of the cells that follow it; text is the title */
     EXTERIA_RICH_CELL,         /* row, column, colspan and rowspan inside the table before it */
     EXTERIA_RICH_DETAILS       /* the summary of a details block; its blocks follow one level deeper, and EXTERIA_RICH_OPEN says the author shows them at first */

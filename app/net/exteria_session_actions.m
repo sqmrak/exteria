@@ -346,6 +346,7 @@ static int32_t ExteriaCachedSharingPeriod(ExteriaSession *session) {
                     ExteriaMessage *message = [ExteriaMessage messageWithRow:&rows[i]];
                     if (message) [messages addObject:message];
                 }
+                ExteriaApplyMarkupsAndArticles(messages, result->value);
             } else {
                 error = @"MALFORMED";
             }

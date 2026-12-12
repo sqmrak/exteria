@@ -300,6 +300,7 @@ static NSString *ExteriaMessageSummary(ExteriaMessage *message);
     NSCache *_replyCache;
     BOOL _loadingReplies;
     BOOL _openingComments;
+    BOOL _openingArticleFile;
     NSUInteger _replyGeneration;
     NSUInteger _themeRevision;
     int32_t _historyOldestId;
@@ -5607,6 +5608,29 @@ static void ExteriaRedrawTree(UIView *view) {
     ExteriaMedia *tapped = [rich mediaAtIndex:index];
     if (!tapped || !message) return;
     [self dismissInput];
+    if (tapped.kind == EXTERIA_PREVIEW_FILE) {
+        if (_openingArticleFile || !tapped.file) return;
+        _openingArticleFile = YES;
+        [_media noteMessages:[NSArray arrayWithObject:message] ofDialog:_dialog];
+        ExteriaWeakReference *weak = _weak;
+        NSInteger messageId = message.messageId;
+        ExteriaWeakReference *source = [ExteriaWeakReference referenceTo:cell];
+        NSUInteger request = [_media loadPathForFile:tapped.file size:tapped.size progress:nil completion:^(NSString *path) {
+            ExteriaChatController *chat = weak.target;
+            if (!chat) return;
+            chat->_openingArticleFile = NO;
+            if (!chat->_visible || chat.navigationController.topViewController != chat) return;
+            if (!path) {
+                [chat toast:NSLocalizedString(@"media.failed", nil)];
+                return;
+            }
+            ExteriaMessageCell *anchor = source.target;
+            if (anchor.item.message.messageId != messageId || !anchor.window) anchor = nil;
+            [chat messageCell:anchor didOpenFileAtPath:path name:tapped.name];
+        }];
+        if (request) [self toast:NSLocalizedString(@"notif.chat.loading", nil)];
+        return;
+    }
     if (tapped.kind == EXTERIA_PREVIEW_LOCATION) {
         if (!tapped.location.valid) return;
         ExteriaLocationController *viewer = [[[ExteriaLocationController alloc] initWithSession:_session dialog:_dialog location:tapped.location selection:nil] autorelease];

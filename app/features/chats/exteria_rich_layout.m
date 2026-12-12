@@ -1,5 +1,6 @@
 #import "exteria_rich_layout.h"
 
+#import "exteria_chat_item.h"
 #import "exteria_message.h"
 #import "exteria_platform.h"
 #import "exteria_rich_document.h"
@@ -173,11 +174,22 @@ static NSArray *ExteriaRichEntities(ExteriaRichBlock *block) {
         }
         case EXTERIA_RICH_MEDIA: {
             ExteriaMedia *media = block.media;
-            if (!media || media.width <= 0 || media.height <= 0) break;
-            CGFloat height = round(MIN(RICH_MEDIA_HEIGHT_MAX, MAX(RICH_MEDIA_HEIGHT_MIN, avail * media.height / media.width)));
+            BOOL file = media.kind == EXTERIA_PREVIEW_FILE;
+            if (!media || (!file && (media.width <= 0 || media.height <= 0))) break;
+            CGFloat height = file ? 52 : round(MIN(RICH_MEDIA_HEIGHT_MAX, MAX(RICH_MEDIA_HEIGHT_MIN, avail * media.height / media.width)));
             ExteriaRichPiece *piece = [self addPiece:ExteriaRichPieceMedia frame:CGRectMake(x, y, avail, height)];
             piece->media = _media.count;
             piece->radius = RICH_MEDIA_RADIUS;
+            if (file && avail >= 64) {
+                NSString *name = media.name.length ? media.name : NSLocalizedString(@"preview.file", nil);
+                ExteriaTextLayout *title = [ExteriaTextLayout layoutForText:name entities:nil font:ExteriaFontSemibold(textSize - 1)
+                    color:color linkColor:color width:avail - 54 maxLines:1 flush:0];
+                ExteriaTextLayout *size = [ExteriaTextLayout layoutForText:ExteriaFileSizeText(media.size) entities:nil font:ExteriaFontRegular(textSize - 3)
+                    color:secondary linkColor:secondary width:avail - 54 maxLines:1 flush:0];
+                CGFloat top = y + floor((height - title.size.height - size.size.height) / 2);
+                [self addText:title at:CGPointMake(x + 46, top)];
+                [self addText:size at:CGPointMake(x + 46, top + title.size.height)];
+            }
             [_media addObject:media];
             [_zooms addObject:[NSNumber numberWithInt:media.kind == EXTERIA_PREVIEW_LOCATION ? block.level : 0]];
             /* the captions that follow a picture are its words in the viewer */
@@ -341,7 +353,10 @@ static CGRect ExteriaAspectFill(CGSize image, CGRect box) {
     [[UIBezierPath bezierPathWithRoundedRect:frame cornerRadius:piece->radius] addClip];
     [_placeholder setFill];
     CGContextFillRect(context, frame);
-    if (image) {
+    if (media.kind == EXTERIA_PREVIEW_FILE) {
+        UIImage *glyph = ExteriaSymbolImage(ExteriaSymbolArrowDown, 22, ExteriaColorAccent());
+        [glyph drawAtPoint:CGPointMake(frame.origin.x + 12, CGRectGetMidY(frame) - glyph.size.height / 2)];
+    } else if (image) {
         BOOL covered = media.spoiler && !_spoilersRevealed;
         if (covered) {
             /* drawn from a few pixels and smoothed back up: a blur the old devices make without a filter */

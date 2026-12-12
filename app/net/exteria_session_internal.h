@@ -19,6 +19,7 @@ exteria_peer_ref ExteriaPeerRefOfDialog(ExteriaDialog *dialog);
 /* users and channel senders keyed as in chat history, on the worker thread */
 /* a person or channel seen in part (min) has no photo that can be fetched, so the one the store holds whole stands in for it; worker only, since it reads the store */
 NSMutableDictionary *ExteriaPeopleOfAnswer(ExteriaSession *session, const exteria_tl_value *answer);
+void ExteriaApplyMarkupsAndArticles(NSArray *messages, const exteria_tl_value *answer);
 
 /* the entities of a message in the rows exteria_send_text_request reads, and the pool their link strings point into, which has to live as long as the rows */
 NSMutableData *ExteriaPackSendEntities(NSArray *entities, NSMutableData **strings, size_t *count);

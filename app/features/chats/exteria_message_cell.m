@@ -3216,6 +3216,7 @@ static void ExteriaSwipeTick(void) {
     ExteriaWeakReference *weak = _weak;
     for (NSUInteger i = 0; i < rich.mediaCount; ++i) {
         ExteriaMedia *media = [rich mediaAtIndex:i];
+        if (media.kind == EXTERIA_PREVIEW_FILE) continue;
         ExteriaRemoteFile *file = media.kind == EXTERIA_PREVIEW_PHOTO ? media.file : media.previewFile;
         if (!file) continue;
         CGRect frame = [rich frameOfMediaAtIndex:i];
