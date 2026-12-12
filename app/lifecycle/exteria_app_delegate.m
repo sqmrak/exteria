@@ -6,6 +6,7 @@
 #import "exteria_quick_actions.h"
 #import "exteria_share_intake.h"
 #import "exteria_window.h"
+#import "exteria_weak_reference.h"
 #import "exteria_crash_log.h"
 #import "exteria_app_icon.h"
 #import "exteria_now_playing.h"
@@ -46,6 +47,22 @@
 
 #import <QuartzCore/QuartzCore.h>
 
+@protocol ExteriaWirelessDataConfiguration <NSObject>
+- (void)setTimeoutIntervalForResource:(NSTimeInterval)interval;
+- (void)setWaitsForConnectivity:(BOOL)wait;
+@end
+
+@protocol ExteriaWirelessDataSession <NSObject>
+- (id)dataTaskWithRequest:(NSURLRequest *)request
+       completionHandler:(void (^)(NSData *, NSURLResponse *, NSError *))completion;
+- (void)finishTasksAndInvalidate;
+- (void)invalidateAndCancel;
+@end
+
+@protocol ExteriaWirelessDataTask <NSObject>
+- (void)resume;
+@end
+
 @interface ExteriaAppDelegate () {
     UIWindow *_window;
     UINavigationController *_navigation;
@@ -70,6 +87,9 @@
     ExteriaMediaCache *_callMedia;
     ExteriaShiro *_shiro;
     ExteriaShiroRoute _shiroRoute;
+    id<ExteriaWirelessDataSession> _wirelessDataSession;
+    unsigned _wirelessDataAttempts;
+    BOOL _wirelessDataReachedNetwork;
     /* a link that arrived before anyone was signed in, opened once the main screen exists */
     NSString *_pendingLink;
     /* the account that has the connection now; the first one is named "" */
@@ -287,6 +307,59 @@ static NSString *ExteriaSharedTextFromURL(NSURL *url) {
     ExteriaReleaseCheckStart(self.window);
 }
 
+/* the ios wireless data prompt needs a foreground system request, while telegram connects over sockets */
+- (void)probeWirelessData {
+    if (_wirelessDataSession || _wirelessDataReachedNetwork || _wirelessDataAttempts >= 3 ||
+        _shiro.route != ExteriaShiroRouteDirect ||
+        [[[UIDevice currentDevice] systemVersion] integerValue] < 10) return;
+
+    Class configurationClass = NSClassFromString(@"NSURLSessionConfiguration");
+    Class sessionClass = NSClassFromString(@"NSURLSession");
+    SEL createConfiguration = NSSelectorFromString(@"ephemeralSessionConfiguration");
+    SEL createSession = NSSelectorFromString(@"sessionWithConfiguration:");
+    if (![configurationClass respondsToSelector:createConfiguration] || ![sessionClass respondsToSelector:createSession]) return;
+
+    id<ExteriaWirelessDataConfiguration> configuration = [configurationClass performSelector:createConfiguration];
+    [configuration setTimeoutIntervalForResource:15];
+    if ([configuration respondsToSelector:@selector(setWaitsForConnectivity:)])
+        [configuration setWaitsForConnectivity:YES];
+    id<ExteriaWirelessDataSession> session = [sessionClass performSelector:createSession withObject:configuration];
+    if (!session) return;
+    NSURL *url = [NSURL URLWithString:@"https://github.com/sqmrak/exteria/releases/latest"];
+    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url
+        cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:15];
+    [request setHTTPMethod:@"HEAD"];
+    [request setHTTPShouldHandleCookies:NO];
+
+    ++_wirelessDataAttempts;
+    ExteriaWeakReference *weak = [ExteriaWeakReference referenceTo:self];
+    id<ExteriaWirelessDataTask> task = [session dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+        (void)data;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            ExteriaAppDelegate *delegate = weak.target;
+            if (!delegate || delegate->_wirelessDataSession != session) return;
+            [delegate->_wirelessDataSession release];
+            delegate->_wirelessDataSession = nil;
+            delegate->_wirelessDataReachedNetwork = [response isKindOfClass:[NSHTTPURLResponse class]];
+            if (error) NSLog(@"exteria: wireless data probe failed (%@ %ld)", error.domain, (long)error.code);
+        });
+    }];
+    if (!task) {
+        [session invalidateAndCancel];
+        NSLog(@"exteria: cannot create the wireless data probe");
+        return;
+    }
+    _wirelessDataSession = [session retain];
+    [task resume];
+    [session finishTasksAndInvalidate];
+}
+
+- (void)cancelWirelessDataProbe {
+    [_wirelessDataSession invalidateAndCancel];
+    [_wirelessDataSession release];
+    _wirelessDataSession = nil;
+}
+
 /* the links follow the route: a tunnel that came up or dropped moves them to the other path */
 - (void)shiroChanged:(NSNotification *)note {
     (void)note;
@@ -294,6 +367,8 @@ static NSString *ExteriaSharedTextFromURL(NSURL *url) {
     if (_shiro.state == ExteriaShiroStateFailed && _shiro.enabled) ExteriaShowShiroFailure(_shiro);
     if (_shiro.route == _shiroRoute) return;
     _shiroRoute = _shiro.route;
+    if (_shiroRoute != ExteriaShiroRouteDirect) [self cancelWirelessDataProbe];
+    else if ([UIApplication sharedApplication].applicationState == UIApplicationStateActive) [self probeWirelessData];
     [_session routeChanged];
     /* the session of a login of another account dialed meanwhile too, and waits on the old path */
     [_addSession routeChanged];
@@ -342,6 +417,7 @@ static NSString *ExteriaSharedTextFromURL(NSURL *url) {
 
 - (void)applicationDidBecomeActive:(UIApplication *)application {
     [_passcodeLock evaluateReturn];
+    [self probeWirelessData];
     /* the pad and the dissolve of the cover are drawn when this pass of the run loop ends, and a plugin hook runs python on this thread (it can wait on the gil
        or on a worker's call into the app for seconds), which can leave the bare cover on screen; the hook goes to the next pass */
     dispatch_async(dispatch_get_main_queue(), ^{ ExteriaPluginsEvent("resume"); });
@@ -425,6 +501,7 @@ static NSString *ExteriaSharedTextFromURL(NSURL *url) {
 }
 
 - (void)dealloc {
+    [self cancelWirelessDataProbe];
     [NSObject cancelPreviousPerformRequestsWithTarget:self];
     [_ghostTimer invalidate];
     [_callBarTimer invalidate];
