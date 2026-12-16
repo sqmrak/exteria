@@ -71,6 +71,7 @@ UIView *ExteriaClassicTitleView(NSString *title, NSString *subtitle);
 UIView *ExteriaClassicTitleViewWithStatus(NSString *title, NSString *subtitle, int kind);
 /* the same with the width of the view given, for a bar whose buttons take more of a phone's width than the 190 points the default leaves them */
 UIView *ExteriaClassicTitleViewWithStatusWidth(NSString *title, NSString *subtitle, int kind, CGFloat width);
+UIView *ExteriaClassicChatTitleView(NSString *title, NSString *subtitle, int kind, CGFloat width);
 /* a count in the glossy badge of the old home screen: a white ring, the accent lit from above, a gloss on the upper half and a shadow under it */
 UIView *ExteriaClassicCounterBadge(NSString *text);
 

@@ -1,7 +1,9 @@
 #import "exteria_classic_chrome.h"
+#include "exteria_classic_title.h"
 #import "exteria_status_label.h"
 
 #import <QuartzCore/QuartzCore.h>
+#import <dlfcn.h>
 
 #import "exteria_chat_settings.h"
 #import "exteria_emoji_label.h"
@@ -115,7 +117,8 @@ static void ExteriaClassicApplyBarAppearance(UIView *bar) {
     [appearance setValue:ExteriaClassicBarColor() forKey:@"backgroundColor"];
     if (navigation && [appearance respondsToSelector:NSSelectorFromString(@"setBackgroundImage:")]) [appearance setValue:ExteriaClassicBarImage() forKey:@"backgroundImage"];
     if (navigation) {
-        [appearance setValue:[NSDictionary dictionaryWithObject:[UIColor whiteColor] forKey:NSForegroundColorAttributeName] forKey:@"titleTextAttributes"];
+        NSString **colorKey = dlsym(RTLD_DEFAULT, "NSForegroundColorAttributeName");
+        if (colorKey && *colorKey) [appearance setValue:[NSDictionary dictionaryWithObject:[UIColor whiteColor] forKey:*colorKey] forKey:@"titleTextAttributes"];
     }
     for (NSString *key in [NSArray arrayWithObjects:@"standardAppearance", @"compactAppearance", @"scrollEdgeAppearance", nil]) {
         NSString *setter = [NSString stringWithFormat:@"set%@%@:", [[key substringToIndex:1] uppercaseString], [key substringFromIndex:1]];
@@ -635,7 +638,53 @@ UIView *ExteriaClassicTitleViewWithStatus(NSString *title, NSString *subtitle, i
     return ExteriaClassicTitleViewWithStatusWidth(title, subtitle, kind, ExteriaIsPad() ? 420 : 190);
 }
 
-UIView *ExteriaClassicTitleViewWithStatusWidth(NSString *title, NSString *subtitle, int kind, CGFloat titleWidth) {
+@interface ExteriaClassicChatName : UIScrollView {
+    ExteriaEmojiLabel *_name;
+    CGFloat _normal;
+    CGFloat _lastWidth;
+}
+- (id)initWithName:(ExteriaEmojiLabel *)name;
+@end
+
+@implementation ExteriaClassicChatName
+
+- (id)initWithName:(ExteriaEmojiLabel *)name {
+    self = [super initWithFrame:name.frame];
+    if (!self) return nil;
+    _name = name;
+    _normal = name.font.pointSize;
+    self.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    self.scrollsToTop = NO;
+    self.showsHorizontalScrollIndicator = NO;
+    self.accessibilityLabel = name.text;
+    name.autoresizingMask = UIViewAutoresizingNone;
+    [self addSubview:name];
+    return self;
+}
+
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    CGFloat width = self.bounds.size.width;
+    if (width <= 0 || width == _lastWidth) return;
+    _lastWidth = width;
+    /* UIKit can narrow the title after placing the bar buttons. measure the emoji runs before the one-line layout truncates them */
+    CGSize limit = CGSizeMake(2048, self.bounds.size.height);
+    _name.font = [UIFont boldSystemFontOfSize:_normal];
+    CGFloat measured = [_name sizeThatFits:limit].width;
+    CGFloat size = exteria_classic_title_font(_normal, measured, width);
+    if (size < _normal) {
+        _name.font = [UIFont boldSystemFontOfSize:size];
+        measured = [_name sizeThatFits:limit].width;
+    }
+    _name.frame = CGRectMake(0, 0, MAX(width, measured), self.bounds.size.height);
+    self.contentSize = _name.frame.size;
+    self.scrollEnabled = measured > width;
+    self.contentOffset = CGPointZero;
+}
+
+@end
+
+static UIView *ExteriaClassicMakeTitle(NSString *title, NSString *subtitle, int kind, CGFloat titleWidth, BOOL chat) {
     BOOL flat = ExteriaClassicIsFlatSystem();
     UIView *view = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, titleWidth, 44)] autorelease];
     view.backgroundColor = [UIColor clearColor];
@@ -654,7 +703,8 @@ UIView *ExteriaClassicTitleViewWithStatusWidth(NSString *title, NSString *subtit
         top.shadowColor = [UIColor colorWithWhite:0 alpha:0.45];
         top.shadowOffset = CGSizeMake(0, -1);
     }
-    [view addSubview:top];
+    if (chat) [view addSubview:[[[ExteriaClassicChatName alloc] initWithName:top] autorelease]];
+    else [view addSubview:top];
     if (hasSubtitle) {
         ExteriaStatusLabel *bottom = [[[ExteriaStatusLabel alloc] initWithFrame:CGRectMake(0, 25, titleWidth, 16)] autorelease];
         bottom.textAlignment = ExteriaTextAlignmentCenter;
@@ -671,6 +721,14 @@ UIView *ExteriaClassicTitleViewWithStatusWidth(NSString *title, NSString *subtit
         [view addSubview:bottom];
     }
     return view;
+}
+
+UIView *ExteriaClassicTitleViewWithStatusWidth(NSString *title, NSString *subtitle, int kind, CGFloat titleWidth) {
+    return ExteriaClassicMakeTitle(title, subtitle, kind, titleWidth, NO);
+}
+
+UIView *ExteriaClassicChatTitleView(NSString *title, NSString *subtitle, int kind, CGFloat width) {
+    return ExteriaClassicMakeTitle(title, subtitle, kind, width, YES);
 }
 
 static UIImage *ExteriaClassicCounterImage(void) {

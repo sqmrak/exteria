@@ -27,6 +27,7 @@
 #import "exteria_chat_bots.h"
 #import "exteria_chat_item.h"
 #import "exteria_classic_chrome.h"
+#include "exteria_classic_title.h"
 #import "exteria_connecting_label.h"
 #import "exteria_custom_emoji_loader.h"
 #import "exteria_topic_icon.h"
@@ -124,10 +125,6 @@
 #import "exteria_saved_media_controller.h"
 
 #define BAR_HEIGHT 44.0
-/* what the buttons on the wider side of the classic bar of a chat take of a phone's width: the picture and the dots, or the arrow and a count of three digits */
-#define CLASSIC_BAR_SIDE_WIDTH 96.0
-/* the back plate and the gap before the count beside it; with the count itself they are what the bar gives the left side */
-#define CLASSIC_BACK_PLATE 52.0
 #define CLASSIC_COUNTER_GAP 8.0
 /* what a reaction that is new on a message plays once its chip stands: nothing, the 80 point burst or the large one of the picker */
 #define EXTERIA_BURST_NONE 0
@@ -277,6 +274,7 @@ static NSString *ExteriaMessageSummary(ExteriaMessage *message);
     BOOL _classicBack;
     /* the width of the count that stands beside the back arrow of the classic bar, zero without one */
     CGFloat _classicCounterWidth;
+    CGFloat _classicTitleWidth;
     ExteriaAvatarView *_avatar;
     /* the bar of a forum topic shows the icon of the topic where a chat shows the picture of the person or the group */
     UIImageView *_topicIcon;
@@ -870,7 +868,8 @@ static UILabel *ExteriaChatLabel(UIColor *color, NSInteger alignment) {
 
 /* the name and the status in the classic bar, as wide as the bar leaves beside the back arrow and its count */
 - (void)installClassicTitleView {
-    self.navigationItem.titleView = ExteriaClassicTitleViewWithStatusWidth(_dialog.title, [self statusLine], (int)[self statusKind], [self classicTitleWidth]);
+    _classicTitleWidth = [self classicTitleWidth];
+    self.navigationItem.titleView = ExteriaClassicChatTitleView(_dialog.title, [self statusLine], (int)[self statusKind], _classicTitleWidth);
     self.navigationItem.titleView.userInteractionEnabled = YES;
     [self.navigationItem.titleView addGestureRecognizer:[[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(openProfileGifts)] autorelease]];
 }
@@ -3144,6 +3143,7 @@ static NSString *ExteriaBareEmoji(NSString *emoji) {
 
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
+    if (_classicTitleWidth > 0 && fabs(_classicTitleWidth - [self classicTitleWidth]) > 0.5) [self installClassicTitleView];
     if (_panel) {
         CGFloat width = _panel.superview ? _panel.superview.bounds.size.width : self.view.window.bounds.size.width;
         if (width <= 0) width = [UIScreen mainScreen].bounds.size.width;
@@ -3163,16 +3163,10 @@ static NSString *ExteriaBareEmoji(NSString *emoji) {
 
 #pragma mark keyboard
 
-/* the count of the other chats: this one is left out, since it is the one that is read now */
-/* the width of the name in the classic bar. the bar centers it, so it can take only what is left beside the wider side: the back arrow with its count on one side, the picture
-   and the dots on the other. the 190 points of the default run under the picture on a phone 320 points wide */
 - (CGFloat)classicTitleWidth {
-    if (ExteriaIsPad()) return 420;
-    CGSize screen = [UIScreen mainScreen].bounds.size;
-    /* a long count (999+) makes the left side wider than the default, and the centered name gives up as much on the right, or it would run under the count */
-    CGFloat side = CLASSIC_BAR_SIDE_WIDTH;
-    if (_classicCounterWidth > 0) side = MAX(side, CLASSIC_BACK_PLATE + CLASSIC_COUNTER_GAP + _classicCounterWidth + 12);
-    return MAX(60, MIN(190, MIN(screen.width, screen.height) - 2 * side));
+    CGFloat width = self.navigationController.navigationBar.bounds.size.width;
+    if (width <= 0) width = self.view.bounds.size.width;
+    return exteria_classic_title_width(width, _classicBack, _classicCounterWidth);
 }
 
 /* the back button of the classic bar is the same bordered item as the dots, so the two plates match; the count of the other unread chats stands in a glossy badge of its own
