@@ -183,7 +183,23 @@ static void test_single_emoji(void) {
     CHECK(!exteria_emoji_single((const uint16_t[]){0xA9}, 1, &entry));
 }
 
+static void test_leading_emoji(void) {
+    const uint32_t cases[][4] = {
+        {0x2757, 'B', 'M', 'W'},
+        {0x26A1, 0x0422, 0x0440, 0x0435},
+        {0x1FAE1, ' ', '1', 0}
+    };
+    const int lengths[] = {1, 1, 2};
+    for (size_t i = 0; i < 3; ++i) {
+        exteria_emoji_span spans[4] = {{0}};
+        CHECK_EQ_INT(scan_points(cases[i], cases[i][3] ? 4 : 3, spans, 4, NULL), 1);
+        CHECK_EQ_INT(spans[0].start, 0);
+        CHECK_EQ_INT(spans[0].length, lengths[i]);
+    }
+}
+
 int main(void) {
+    test_leading_emoji();
     test_single_emoji();
     test_find();
     test_scan_basic();

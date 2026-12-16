@@ -45,6 +45,17 @@ static CTFontRef ExteriaCreateItalic(CTFontRef base) {
     return CTFontCreateCopyWithAttributes(base, CTFontGetSize(base), &skew, NULL);
 }
 
+/* draw text at its typeset positions without painting the attachment glyph underneath */
+static void ExteriaDrawTextRuns(CTLineRef line, CGContextRef context) {
+    CFArrayRef runs = CTLineGetGlyphRuns(line);
+    for (CFIndex j = 0; j < CFArrayGetCount(runs); ++j) {
+        CTRunRef run = CFArrayGetValueAtIndex(runs, j);
+        if (CFDictionaryContainsKey(CTRunGetAttributes(run), kCTRunDelegateAttributeName)) continue;
+        CGContextSetTextPosition(context, 0, 0);
+        CTRunDraw(run, context, CFRangeMake(0, 0));
+    }
+}
+
 static CGFloat ExteriaEmojiSide(void *refcon) { return (CGFloat)(((uintptr_t)refcon >> 16) & 0xffff) / 100.0; }
 static CGFloat ExteriaEmojiAscent(void *refcon) { return ExteriaEmojiSide(refcon) * 0.82; }
 static CGFloat ExteriaEmojiDescent(void *refcon) { return ExteriaEmojiSide(refcon) * 0.23; }
@@ -242,8 +253,6 @@ static NSData *ExteriaPlaceEmoji(NSMutableAttributedString *string, NSString *te
             const ExteriaEmojiMark *mark = &marks[i];
             [string replaceCharactersInRange:NSMakeRange(mark->start, mark->length) withString:@"\uFFFC"];
             NSRange place = NSMakeRange(mark->start, 1);
-            /* the picture is drawn over this character; a font that has no glyph for it (Rubik, a font of the person's own) would show its empty-glyph mark, a letter or a box, under the picture */
-            [string addAttribute:(id)kCTForegroundColorAttributeName value:(id)[UIColor clearColor].CGColor range:place];
             CGFloat side = fontSize * EMOJI_SCALE;
             CTRunDelegateRef delegate = ExteriaCreateEmojiDelegate(side, side);
             [string addAttribute:(id)kCTRunDelegateAttributeName value:(id)delegate range:place];
@@ -584,7 +593,8 @@ static void ExteriaAddDetectedLinks(NSMutableAttributedString *string, NSString 
         CGContextScaleCTM(context, 1, -1);
         CGContextSetTextMatrix(context, CGAffineTransformIdentity);
         CGContextSetTextPosition(context, 0, 0);
-        CTLineDraw(_lines[i], context);
+        if (_marks.length) ExteriaDrawTextRuns(_lines[i], context);
+        else CTLineDraw(_lines[i], context);
         CGContextRestoreGState(context);
         for (NSValue *box in spoilers) {
             [[ink colorWithAlphaComponent:0.3] setFill];
@@ -601,7 +611,7 @@ static void ExteriaAddDetectedLinks(NSMutableAttributedString *string, NSString 
             NSDictionary *attributes = (NSDictionary *)CTRunGetAttributes(run);
             NSNumber *entry = [attributes objectForKey:ExteriaEmojiAttribute];
             NSNumber *document = [attributes objectForKey:ExteriaCustomEmojiAttribute];
-            if (!entry && !document) continue;
+            if ((!entry && !document) || !CTRunGetGlyphCount(run)) continue;
             if (document && hiddenDocument && [document longLongValue] == hiddenDocument) continue;
             /* an emoji inside a covered spoiler stays hidden with the words around it */
             if (covered && [attributes objectForKey:ExteriaSpoilerAttribute]) continue;
