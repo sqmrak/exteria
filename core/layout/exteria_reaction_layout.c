@@ -5,6 +5,22 @@
 
 #include "exteria_reactions.h"
 
+exteria_status exteria_reaction_bar_place(double left, double right, double anchor, int outgoing, size_t count,
+                                          exteria_reaction_bar *bar) {
+    if (!bar) return EXTERIA_E_ARG;
+    memset(bar, 0, sizeof(*bar));
+    double room = right - left;
+    if (!isfinite(left) || !isfinite(right) || !isfinite(room) || !isfinite(anchor) || room < 86 || !count) return EXTERIA_E_ARG;
+    /* reserve 50 points for the two margins and the expand button */
+    bar->count = count > 7 ? 7 : count;
+    while (bar->count > 1 && room < 50 + 36 * (double)bar->count) --bar->count;
+    bar->pitch = fmin(42, floor((room - 50) / (double)bar->count));
+    bar->width = 50 + bar->pitch * (double)bar->count;
+    bar->x = fmax(left, fmin(right - bar->width, outgoing ? anchor - bar->width : anchor));
+    bar->tail = fmax(26, fmin(bar->width - 26, anchor - bar->x + (outgoing ? -26 : 26)));
+    return EXTERIA_OK;
+}
+
 exteria_status exteria_reaction_menu_stack(double top, double bottom, double bubble_top, double bubble_bottom, double pill_height,
                                            double card_height, double gap, double *pill_y, double *card_y, double *bubble_shift) {
     double pill_start, card_start, shift;

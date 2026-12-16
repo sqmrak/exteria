@@ -1277,6 +1277,8 @@ static float ExteriaSpoilerRandom(void) {
 
 - (void)prepareForReuse {
     [super prepareForReuse];
+    /* a menu can still be showing the snapshot of the previous row */
+    self.contentView.hidden = NO;
     [self clearTextSelection];
     /* the slide of a new message runs on the layer of the cell, and a cell taken for another row in the middle of it would carry the slide to that row */
     ExteriaCancelEnter(self);

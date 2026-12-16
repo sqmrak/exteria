@@ -6792,7 +6792,12 @@ static NSArray *ExteriaMenuItems(const ExteriaMessageActionRow *table, size_t co
        (or half under the field) is lit and measured by the part of it that the list shows */
     BOOL fits = rowFrame.size.height <= _table.frame.size.height;
     CGRect litArea = _table.frame;
-    if (fits) {
+    if (ExteriaThemeIsApple()) {
+        menu.hidesReactionTail = message.service != 0;
+        if (!cell.contentView.hidden) menu.sourceView = cell.contentView;
+        /* the extracted message can move out from under the navigation bar */
+        litArea = self.view.bounds;
+    } else if (fits) {
         litArea = self.view.bounds;
         CGRect whole = CGRectIntersection(bubble, self.view.bounds);
         if (!CGRectIsNull(whole) && !CGRectIsEmpty(whole)) bubble = whole;

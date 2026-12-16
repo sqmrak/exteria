@@ -41,7 +41,29 @@ static void invalid_input(void) {
     CHECK_EQ_INT(exteria_reaction_menu_stack(0, 500, 10, 20, 52, 200, 8, NULL, &card, &shift), EXTERIA_E_ARG);
 }
 
+static void reaction_bar(void) {
+    exteria_reaction_bar bar;
+    CHECK_EQ_INT(exteria_reaction_bar_place(6, 314, 310, 1, 12, &bar), EXTERIA_OK);
+    CHECK(bar.count == 7 && bar.pitch == 36 && bar.width == 302);
+    CHECK(bar.x + bar.width == 310 && bar.x + bar.tail == 284);
+    CHECK_EQ_INT(exteria_reaction_bar_place(12, 226, 4, 0, 7, &bar), EXTERIA_OK);
+    CHECK(bar.count == 4 && bar.x == 12 && bar.tail == 26);
+    for (int width = 86; width <= 768; ++width) {
+        for (int outgoing = 0; outgoing <= 1; ++outgoing) {
+            CHECK_EQ_INT(exteria_reaction_bar_place(20, width + 20, width / 2, outgoing, 9, &bar), EXTERIA_OK);
+            CHECK(bar.x >= 20 && bar.x + bar.width <= width + 20);
+            CHECK(bar.tail >= 26 && bar.tail <= bar.width - 26);
+            CHECK(bar.pitch >= 36 && bar.pitch <= 42);
+        }
+    }
+    CHECK_EQ_INT(exteria_reaction_bar_place(0, 85, 0, 0, 7, &bar), EXTERIA_E_ARG);
+    CHECK(bar.count == 0 && bar.width == 0);
+    CHECK_EQ_INT(exteria_reaction_bar_place(0, 300, NAN, 0, 7, &bar), EXTERIA_E_ARG);
+    CHECK_EQ_INT(exteria_reaction_bar_place(0, 300, 30, 0, 0, &bar), EXTERIA_E_ARG);
+}
+
 int main(void) {
+    reaction_bar();
     stack_positions();
     invalid_input();
     return test_finish("test_reaction_menu");

@@ -15,4 +15,13 @@ exteria_status exteria_reaction_layout_compute(double width, double scale, const
 exteria_status exteria_reaction_menu_stack(double top, double bottom, double bubble_top, double bubble_bottom, double pill_height,
                                            double card_height, double gap, double *pill_y, double *card_y, double *bubble_shift);
 
+typedef struct {
+    size_t count;
+    double pitch, width, x, tail;
+} exteria_reaction_bar;
+
+/* tail is the center of the large circle in the bar's own coordinates */
+exteria_status exteria_reaction_bar_place(double left, double right, double anchor, int outgoing, size_t count,
+                                          exteria_reaction_bar *bar);
+
 #endif

@@ -1,4 +1,5 @@
 #import "exteria_reaction_picker.h"
+#import "exteria_apple_surface.h"
 
 #import <QuartzCore/QuartzCore.h>
 
@@ -66,8 +67,7 @@
     [self addSubview:_dim];
     BOOL classic = ExteriaThemeIsClassic();
     _card = [[UIView alloc] init];
-    _card.backgroundColor = classic ? ExteriaColorBar() : ExteriaColorCard();
-    _card.layer.cornerRadius = classic ? 12 : 18;
+    ExteriaPopupSurface(_card, classic ? 12 : (ExteriaThemeIsApple() ? 26 : 18), classic ? ExteriaColorBar() : ExteriaColorCard());
     _card.layer.shadowColor = [UIColor blackColor].CGColor;
     _card.layer.shadowOpacity = 0.3f;
     _card.layer.shadowRadius = 12;
@@ -222,7 +222,7 @@
     _opened = YES;
     /* the picture of the screen is taken with the picker itself out of it, so the blur holds the chat alone */
     self.hidden = YES;
-    UIView *blur = ExteriaBlurBackdrop(self.superview, self.bounds);
+    UIView *blur = ExteriaThemeIsApple() ? nil : ExteriaBlurBackdrop(self.superview, self.bounds);
     self.hidden = NO;
     if (blur) {
         blur.userInteractionEnabled = NO;
@@ -239,7 +239,7 @@
     _card.layer.position = CGPointMake(frame.origin.x + frame.size.width * corner.x, frame.origin.y + frame.size.height * corner.y);
     _card.alpha = 0;
     _card.transform = CGAffineTransformMakeScale(ExteriaPopupScale(), ExteriaPopupScale());
-    ExteriaAnimateView(_card, CGAffineTransformIdentity, 1, ExteriaPopupCurve(YES), nil);
+    ExteriaAnimateView(_card, CGAffineTransformIdentity, 1, ExteriaThemeIsApple() ? EXTERIA_MOTION_CONTEXT_APPLE_ENTER : ExteriaPopupCurve(YES), nil);
 }
 
 - (void)dismissAnimated:(BOOL)animated {

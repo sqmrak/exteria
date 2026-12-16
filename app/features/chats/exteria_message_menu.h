@@ -14,12 +14,13 @@
 + (ExteriaMenuItem *)itemWithTitle:(NSString *)title symbol:(ExteriaSymbol)symbol tag:(NSUInteger)tag destructive:(BOOL)destructive;
 @end
 
-/* the menu of a message, laid out as exteraGram lays it out */
 @interface ExteriaMessageMenu : UIView
 
 /* the text rows, and the glyph buttons of the bottom row */
 @property (nonatomic, copy) NSArray *rows;
 @property (nonatomic, copy) NSArray *icons;
+@property (nonatomic, assign) BOOL hidesReactionTail;
+@property (nonatomic, retain) UIView *sourceView;
 /* an entry was picked; the menu has left by the time this runs */
 @property (nonatomic, copy) void (^pickHandler)(NSUInteger tag);
 /* a reaction of the pill was tapped, or the arrow after them */
