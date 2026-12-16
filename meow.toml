@@ -408,11 +408,11 @@ outputs = ["build/ios/Exteria-v${field:packaging/deb/control:Version}.ipa.sha256
 [deb.deb]
 output = "build/ios/Exteria-v${field:packaging/deb/control:Version}.deb"
 control = "packaging/deb/control"
-scripts = { postinst = "packaging/deb/postinst", postrm = "packaging/deb/postrm" }
+scripts = { preinst = "packaging/deb/preinst", postinst = "packaging/deb/postinst", postrm = "packaging/deb/postrm" }
 prefix = "var/jb"
 needs = ["version", "stage", "check-app-deb", "check-share"]
 forbid_setuid = true
-sh_check = ["DEBIAN/postinst", "DEBIAN/postrm"]
+sh_check = ["DEBIAN/preinst", "DEBIAN/postinst", "DEBIAN/postrm"]
 require = [
   "var/jb/Applications/Exteria.app/Info.plist",
   "var/jb/Applications/Exteria.app/Exteria",
@@ -422,6 +422,7 @@ require = [
 require_exec = [
   "var/jb/Applications/Exteria.app/Exteria",
   "var/jb/Applications/Exteria.app/PlugIns/ExteriaShare.appex/ExteriaShare",
+  "DEBIAN/preinst",
   "DEBIAN/postinst",
   "DEBIAN/postrm",
 ]

@@ -1,0 +1,13 @@
+#!/bin/sh
+# registering a second bundle with the same id can leave the deb unable to read the ipa's data
+case "$1" in
+  install|upgrade)
+    for APP in /var/containers/Bundle/Application/*/Exteria.app /var/mobile/Containers/Bundle/Application/*/Exteria.app /var/mobile/Applications/*/Exteria.app; do
+      if [ -f "$APP/Exteria" ] && [ -f "$APP/Info.plist" ]; then
+        echo "exteria: an IPA is already installed. Update it with the IPA to keep access to your accounts." >&2
+        exit 1
+      fi
+    done
+    ;;
+esac
+exit 0
