@@ -3,10 +3,19 @@
 #import <QuartzCore/QuartzCore.h>
 
 #include "exteria_qr.h"
+#include "exteria_qr_card.h"
+#import "exteria_apple_surface.h"
 
 #import "exteria_avatar_view.h"
 #import "exteria_classic_chrome.h"
 #import "exteria_emoji_label.h"
+#import "exteria_gift_backdrop_view.h"
+#import "exteria_link_router.h"
+#import "exteria_lottie.h"
+#import "exteria_qr_editor.h"
+#import "exteria_qr_scan_controller.h"
+#import "exteria_star_gift.h"
+#include "exteria_qr_studio.h"
 #import "exteria_platform.h"
 #import "exteria_qr_view.h"
 #import "exteria_symbol.h"
@@ -68,7 +77,6 @@ static UIColor *ExteriaQrPatternColor(CGFloat red, CGFloat green, CGFloat blue) 
     return ExteriaThemeFollowAccent([UIColor colorWithRed:red green:green blue:blue alpha:1], 286.0);
 }
 
-/* the pattern is a mask, so it stays sharp when the screen changes size */
 static UIView *ExteriaQrPatternView(CGRect frame) {
     UIView *view = [[[UIView alloc] initWithFrame:frame] autorelease];
     UIImage *pattern = [UIImage imageNamed:@"chat_pattern.png"];
@@ -93,6 +101,7 @@ static UIView *ExteriaQrPatternView(CGRect frame) {
     UIView *_backdropView;
     CAGradientLayer *_backdrop;
     UIView *_pattern;
+    UIView *_emojiPattern;
     UIScrollView *_scroll;
     UIView *_card;
     CAShapeLayer *_cardMask;
@@ -100,6 +109,11 @@ static UIView *ExteriaQrPatternView(CGRect frame) {
     ExteriaAvatarView *_photo;
     UILabel *_link;
     UILabel *_missing;
+    UIButton *_share;
+    UIButton *_save;
+    ExteriaQrEditor *_editor;
+    ExteriaGiftBackdropView *_studioBackground;
+    UIControl *_dismissEditor;
     UIView *_sheet;
     CAShapeLayer *_sheetMask;
     UILabel *_sheetTitle;
@@ -112,7 +126,7 @@ static UIView *ExteriaQrPatternView(CGRect frame) {
     BOOL _night;
     BOOL _classic;
     BOOL _apple;
-    BOOL _statusWasHidden;
+    BOOL _studioVisible;
     CGFloat _tile;
 }
 @end
@@ -133,7 +147,8 @@ static UIView *ExteriaQrPatternView(CGRect frame) {
     _night = ExteriaThemeIsDark();
     _classic = ExteriaThemeIsClassic();
     _apple = ExteriaThemeIsApple();
-    _tile = _classic ? TILE_CLASSIC : (_apple ? 52 : TILE_MODERN);
+    _tile = _classic ? TILE_CLASSIC : TILE_MODERN;
+    self.showsCloseButton = _apple;
     /* with no choice stored the screen opens on the wallpaper of the style the app wears */
     NSNumber *saved = [[NSUserDefaults standardUserDefaults] objectForKey:THEME_KEY];
     _theme = saved && saved.integerValue >= 0 && (NSUInteger)saved.integerValue < THEME_COUNT ? (NSUInteger)saved.integerValue : (_classic ? 1 : 0);
@@ -168,6 +183,7 @@ static UIView *ExteriaQrPatternView(CGRect frame) {
     [_backdropView release];
     [_backdrop release];
     [_pattern release];
+    [_emojiPattern release];
     [_scroll release];
     [_card release];
     [_cardMask release];
@@ -175,6 +191,11 @@ static UIView *ExteriaQrPatternView(CGRect frame) {
     [_photo release];
     [_link release];
     [_missing release];
+    [_share release];
+    [_save release];
+    [_editor release];
+    [_studioBackground release];
+    [_dismissEditor release];
     [_sheet release];
     [_sheetMask release];
     [_sheetTitle release];
@@ -196,16 +217,29 @@ static UILabel *ExteriaCodeLabel(UIColor *color, UIFont *font, NSInteger alignme
 }
 
 - (void)buildBodyInView:(UIView *)root {
-    _wallpaper = [[UIImageView alloc] init];
-    [root addSubview:_wallpaper];
-    _backdropView = [[UIView alloc] init];
-    _backdrop = [[CAGradientLayer layer] retain];
-    _backdrop.startPoint = CGPointMake(0.1, 0);
-    _backdrop.endPoint = CGPointMake(0.9, 1);
-    [_backdropView.layer addSublayer:_backdrop];
-    _pattern = [ExteriaQrPatternView(CGRectZero) retain];
-    [_backdropView addSubview:_pattern];
-    [root addSubview:_backdropView];
+    if (_apple) {
+        _studioBackground = [[ExteriaGiftBackdropView alloc] init];
+        _studioBackground.clipsToBounds = YES;
+        [root addSubview:_studioBackground];
+        _wallpaper = [[UIImageView alloc] initWithFrame:root.bounds];
+        [_studioBackground addSubview:_wallpaper];
+        _emojiPattern = [[UIView alloc] init];
+        _emojiPattern.userInteractionEnabled = NO;
+        [_studioBackground addSubview:_emojiPattern];
+        __block ExteriaProfileQrController *owner = self;
+        [self setActionTitle:NSLocalizedString(@"profile.qr.scan", nil) handler:^{ [owner scanProfile]; }];
+    } else {
+        _wallpaper = [[UIImageView alloc] init];
+        [root addSubview:_wallpaper];
+        _backdropView = [[UIView alloc] init];
+        _backdrop = [[CAGradientLayer layer] retain];
+        _backdrop.startPoint = CGPointMake(0.1, 0);
+        _backdrop.endPoint = CGPointMake(0.9, 1);
+        [_backdropView.layer addSublayer:_backdrop];
+        _pattern = [ExteriaQrPatternView(CGRectZero) retain];
+        [_backdropView addSubview:_pattern];
+        [root addSubview:_backdropView];
+    }
 
     /* the card and the photo scroll above the sheet, which stays at the bottom, so a small screen can still bring the whole code
        into view */
@@ -216,9 +250,11 @@ static UILabel *ExteriaCodeLabel(UIColor *color, UIFont *font, NSInteger alignme
 
     _card = [[UIView alloc] init];
     _card.backgroundColor = [UIColor whiteColor];
-    _cardMask = [[CAShapeLayer layer] retain];
-    _cardMask.fillRule = kCAFillRuleEvenOdd;
-    _card.layer.mask = _cardMask;
+    if (!_apple) {
+        _cardMask = [[CAShapeLayer layer] retain];
+        _cardMask.fillRule = kCAFillRuleEvenOdd;
+        _card.layer.mask = _cardMask;
+    }
     [_scroll addSubview:_card];
     _code = [[ExteriaQrView alloc] init];
     _code.metallic = _classic;
@@ -227,13 +263,21 @@ static UILabel *ExteriaCodeLabel(UIColor *color, UIFont *font, NSInteger alignme
     _link.adjustsFontSizeToFitWidth = YES;
     _link.minimumFontSize = 12;
     _link.text = _caption;
+    if (_apple && _url) {
+        _link.userInteractionEnabled = YES;
+        _link.accessibilityTraits = UIAccessibilityTraitButton;
+        _link.accessibilityHint = NSLocalizedString(@"profile.qr.copy", nil);
+        [_link addGestureRecognizer:[[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(copyLink)] autorelease]];
+    }
     [_card addSubview:_link];
-    _photo = [[ExteriaAvatarView alloc] init];
-    _photo.circular = YES;
-    _photo.seed = _seed;
-    _photo.initials = _initials;
-    [_photo setPhoto:_photoRef cache:self.avatars];
-    [_scroll addSubview:_photo];
+    if (!_apple) {
+        _photo = [[ExteriaAvatarView alloc] init];
+        _photo.circular = YES;
+        _photo.seed = _seed;
+        _photo.initials = _initials;
+        [_photo setPhoto:_photoRef cache:self.avatars];
+        [_scroll addSubview:_photo];
+    }
 
     _missing = ExteriaCodeLabel(ExteriaColorSecondary(), ExteriaFontRegular(15), ExteriaTextAlignmentCenter);
     _missing.numberOfLines = 0;
@@ -241,6 +285,41 @@ static UILabel *ExteriaCodeLabel(UIColor *color, UIFont *font, NSInteger alignme
     _missing.hidden = _url != nil;
     [_scroll addSubview:_missing];
 
+    if (_apple) {
+        _card.hidden = !_url;
+        _card.layer.shadowOpacity = 0.16;
+        _card.layer.shadowOffset = CGSizeMake(0, 6);
+        _card.layer.shadowRadius = 12;
+        _missing.textColor = [UIColor whiteColor];
+        if (!_url) {
+            _studioBackground.centerColor = 0x363738;
+            _studioBackground.edgeColor = 0x0e0f0f;
+            return;
+        }
+        _dismissEditor = [[UIControl alloc] init];
+        _dismissEditor.hidden = YES;
+        [root addSubview:_dismissEditor];
+        _editor = [[ExteriaQrEditor alloc] initWithSession:self.session media:self.media];
+        [_editor addTarget:self action:@selector(editorResized) forControlEvents:UIControlEventEditingDidBegin | UIControlEventEditingDidEnd];
+        [_editor addTarget:self action:@selector(updateStudio) forControlEvents:UIControlEventValueChanged];
+        [_dismissEditor addTarget:_editor action:@selector(collapse) forControlEvents:UIControlEventTouchUpInside];
+        [root addSubview:_editor];
+        _share = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+        _share.accessibilityLabel = NSLocalizedString(NSClassFromString(@"UIActivityViewController") ? @"media.share" : @"chat.msg.copy", nil);
+        [_share setImage:ExteriaSymbolImage(ExteriaSymbolShare, 24, ExteriaColorTitle()) forState:UIControlStateNormal];
+        [_share addTarget:self action:@selector(shareCard) forControlEvents:UIControlEventTouchUpInside];
+        _save = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+        _save.accessibilityLabel = NSLocalizedString(@"media.save", nil);
+        [_save setImage:ExteriaSymbolImage(ExteriaSymbolArrowDown, 24, ExteriaColorTitle()) forState:UIControlStateNormal];
+        [_save addTarget:self action:@selector(saveCard) forControlEvents:UIControlEventTouchUpInside];
+        ExteriaAppleSurface(_share, 22);
+        ExteriaAppleSurface(_save, 22);
+        [root addSubview:_share];
+        [root addSubview:_save];
+        [self updateStudio];
+        [self drawCode];
+        return;
+    }
     _sheet = [[UIView alloc] init];
     _tileViews = [[NSMutableArray alloc] init];
     _tiles = [[UIScrollView alloc] init];
@@ -257,12 +336,6 @@ static UILabel *ExteriaCodeLabel(UIColor *color, UIFont *font, NSInteger alignme
         _modeSwitch.frame = CGRectMake(0, 0, 160, SWITCH_HEIGHT);
         [_modeSwitch addTarget:self action:@selector(modeChanged:) forControlEvents:UIControlEventValueChanged];
         self.navigationItem.titleView = _modeSwitch;
-    } else if (_apple) {
-        _sheet.layer.cornerRadius = 22;
-        _sheet.clipsToBounds = YES;
-        _tiles.showsVerticalScrollIndicator = NO;
-        _link.font = ExteriaFontSemibold(17);
-        _link.adjustsFontSizeToFitWidth = YES;
     } else {
         _sheetMask = [[CAShapeLayer layer] retain];
         _sheet.layer.mask = _sheetMask;
@@ -324,6 +397,7 @@ static UILabel *ExteriaCodeLabel(UIColor *color, UIFont *font, NSInteger alignme
     [tile addSubview:chip];
     if (index >= PAPER_COUNT) {
         ExteriaEmojiLabel *emoji = [[[ExteriaEmojiLabel alloc] init] autorelease];
+        emoji.userInteractionEnabled = NO;
         emoji.font = ExteriaFontRegular(floor(_tile * 0.27));
         emoji.textAlignment = ExteriaTextAlignmentCenter;
         emoji.text = [NSString stringWithUTF8String:ExteriaQrThemes[index - PAPER_COUNT].emoji];
@@ -373,13 +447,6 @@ static NSArray *ExteriaQrPatternColors(BOOL night) {
         _modeSwitch.selectedSegmentIndex = _night ? 1 : 0;
     } else {
         _sheet.backgroundColor = ExteriaQrSheetColor(_night);
-        if (_apple && _url) {
-            _sheet.backgroundColor = [_sheet.backgroundColor colorWithAlphaComponent:0.82];
-            __block ExteriaProfileQrController *owner = self;
-            [self setActionSymbol:_night ? ExteriaSymbolSun : ExteriaSymbolMoon
-                            label:NSLocalizedString(_night ? @"profile.qr.day" : @"profile.qr.night", nil)
-                          handler:^{ [owner toggleNight]; }];
-        }
         _sheetTitle.textColor = ExteriaQrTextColor(_night);
         [_mode setImage:ExteriaSymbolImage(_night ? ExteriaSymbolSun : ExteriaSymbolMoon, 24, ExteriaColorAccent()) forState:UIControlStateNormal];
     }
@@ -428,32 +495,198 @@ static NSArray *ExteriaQrPatternColors(BOOL night) {
     const char *text = _url.UTF8String;
     if (!text || exteria_qr_encode_min_version((const uint8_t *)text, strlen(text), EXTERIA_QR_LOGO_MIN_VERSION, modules, sizeof(modules), &side, NULL) != EXTERIA_OK) {
         NSLog(@"exteria: the profile link did not encode as a QR code");
+        _missing.text = NSLocalizedString(@"media.share.failed", nil);
+        _missing.hidden = NO;
+        _sheet.hidden = _card.hidden = _photo.hidden = YES;
+        _editor.hidden = _share.hidden = _save.hidden = YES;
         return;
     }
     [_code setModules:[NSData dataWithBytes:modules length:(NSUInteger)(side * side)] side:side animated:YES];
 }
 
+- (void)copyLink {
+    [UIPasteboard generalPasteboard].string = _url;
+    ExteriaGiftAlert(self.screenTitle, NSLocalizedString(@"chat.link.copied", nil));
+}
+
+- (void)scanProfile {
+    if (![ExteriaQrScanController scanningAvailable]) {
+        ExteriaGiftAlert(self.screenTitle, NSLocalizedString(@"attach.camera.unavailable", nil));
+        return;
+    }
+    ExteriaQrScanController *scan = [[[ExteriaQrScanController alloc] init] autorelease];
+    scan.profileLinks = YES;
+    scan.closeHandler = ^{ [self dismissViewControllerAnimated:YES completion:nil]; };
+    scan.scanHandler = ^(NSString *link) {
+        [self dismissViewControllerAnimated:YES completion:^{
+            [[NSNotificationCenter defaultCenter] postNotificationName:ExteriaOpenLinkNotification object:self
+                                                              userInfo:[NSDictionary dictionaryWithObject:link forKey:@"url"]];
+        }];
+    };
+    [self presentViewController:scan animated:YES completion:nil];
+}
+
+- (void)updatePatternMotion {
+    [_emojiPattern.layer removeAnimationForKey:@"qr.drift"];
+    BOOL moving = _studioVisible && _emojiPattern.backgroundColor && !ExteriaReduceMotionEnabled();
+    CGSize period = _editor.gift ? CGSizeMake(340, 300) : CGSizeMake(258, 140);
+    CGRect frame = _studioBackground.bounds;
+    if (moving) {
+        frame.size.width += period.width;
+        frame.size.height += period.height;
+    }
+    _emojiPattern.frame = frame;
+    if (!moving) return;
+    /* one whole repeat keeps the seam out of the visible area when the animation loops */
+    CABasicAnimation *drift = [CABasicAnimation animationWithKeyPath:@"transform"];
+    drift.fromValue = [NSValue valueWithCATransform3D:CATransform3DIdentity];
+    drift.toValue = [NSValue valueWithCATransform3D:CATransform3DMakeTranslation(-period.width, -period.height, 0)];
+    drift.duration = _editor.gift ? 108 : 50;
+    drift.repeatCount = HUGE_VALF;
+    drift.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionLinear];
+    [_emojiPattern.layer addAnimation:drift forKey:@"qr.drift"];
+}
+
+- (void)updateStudio {
+    _studioBackground.centerColor = _editor.centerColor;
+    _studioBackground.edgeColor = _editor.edgeColor;
+    [_editor applyWallpaper:_wallpaper];
+    _emojiPattern.backgroundColor = _editor.pattern;
+    [self updatePatternMotion];
+    UIColor *ink = _editor.ink;
+    [_code setModuleTopColor:ink bottomColor:ink];
+    _code.paperColor = [UIColor whiteColor];
+    _link.textColor = ink;
+    ExteriaStarGift *gift = _editor.gift;
+    if (!gift) return;
+    ExteriaGiftLoadPatternSymbol(self.media, gift.patternSticker, gift.backdropPattern, ^(UIImage *symbol) {
+        if (_editor.gift != gift) return;
+        [self drawGift:gift symbol:symbol model:nil];
+        ExteriaRemoteFile *file = gift.sticker.file;
+        if (!file) return;
+        [self.media loadDataForFile:file completion:^(NSData *data) {
+            if (_editor.gift != gift) return;
+            ExteriaLottie *model = data ? [ExteriaLottie animationWithPackedData:data key:file.key] : nil;
+            if (!model) {
+                NSLog(@"exteria: QR gift model could not be loaded");
+                return;
+            }
+            [model renderStillAtSide:188 completion:^(CGImageRef image) {
+                if (_editor.gift != gift) return;
+                if (image) [self drawGift:gift symbol:symbol model:[UIImage imageWithCGImage:image]];
+                else NSLog(@"exteria: QR gift model did not render");
+            }];
+        }];
+    });
+}
+
+- (void)drawGift:(ExteriaStarGift *)gift symbol:(UIImage *)symbol model:(UIImage *)model {
+    if (_editor.gift != gift || (!symbol && !model)) return;
+    UIGraphicsBeginImageContextWithOptions(CGSizeMake(340, 300), NO, MIN(2, ExteriaScreenScale()));
+    for (NSInteger row = 0; row < 8; ++row) {
+        for (NSInteger column = 0; column < 8; ++column) {
+            CGRect frame = CGRectMake(1 + column * 42.5 + (row % 2) * 21, 8 + row * 37.5, 20, 20);
+            [symbol drawInRect:frame blendMode:kCGBlendModeNormal alpha:0.36];
+        }
+    }
+    [model drawInRect:CGRectMake(12, 28, 94, 94)];
+    [model drawInRect:CGRectMake(182, 178, 94, 94)];
+    UIImage *tile = UIGraphicsGetImageFromCurrentImageContext();
+    UIGraphicsEndImageContext();
+    if (tile) _emojiPattern.backgroundColor = [UIColor colorWithPatternImage:tile];
+    [self updatePatternMotion];
+}
+
+- (void)editorResized {
+    _dismissEditor.hidden = !_editor.expanded;
+    [UIView animateWithDuration:ExteriaReduceMotionEnabled() ? 0 : (_editor.expanded ? 0.42 : 0.34)
+                          delay:0 options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionCurveEaseInOut animations:^{
+        [self layoutBody:[self bodyFrame]];
+        [_editor layoutIfNeeded];
+    } completion:nil];
+}
+
+- (UIImage *)cardImage {
+    [_card layoutIfNeeded];
+    CGSize canvas = CGSizeMake(360, 640);
+    UIGraphicsBeginImageContextWithOptions(canvas, YES, 3);
+    CGContextRef context = UIGraphicsGetCurrentContext();
+    if (context) {
+        CGContextSaveGState(context);
+        CGFloat scale = MAX(canvas.width / MAX(1, _studioBackground.bounds.size.width), canvas.height / MAX(1, _studioBackground.bounds.size.height));
+        CGContextTranslateCTM(context, canvas.width / 2, canvas.height / 2);
+        CGContextScaleCTM(context, scale, scale);
+        CGContextTranslateCTM(context, -CGRectGetMidX(_studioBackground.bounds), -CGRectGetMidY(_studioBackground.bounds));
+        [_studioBackground.layer renderInContext:context];
+        CGContextRestoreGState(context);
+        CGContextTranslateCTM(context, (canvas.width - _card.bounds.size.width) / 2, (canvas.height - _card.bounds.size.height) / 2 - 29.5);
+        [_card.layer renderInContext:context];
+    }
+    UIImage *image = context ? UIGraphicsGetImageFromCurrentImageContext() : nil;
+    UIGraphicsEndImageContext();
+    if (!image) ExteriaGiftAlert(self.screenTitle, NSLocalizedString(@"media.share.failed", nil));
+    return image;
+}
+
+- (void)saveCard {
+    UIImage *image = [self cardImage];
+    if (!image) return;
+    _save.enabled = NO;
+    [self retain];
+    UIImageWriteToSavedPhotosAlbum(image, self, @selector(image:didFinishSavingWithError:contextInfo:), NULL);
+}
+
+- (void)image:(UIImage *)image didFinishSavingWithError:(NSError *)error contextInfo:(void *)context {
+    _save.enabled = YES;
+    if (error) NSLog(@"exteria: QR save failed: %@", error);
+    if (self.view.window) ExteriaGiftAlert(self.screenTitle, NSLocalizedString(error ? @"media.save.failed" : @"media.saved", nil));
+    [self release];
+}
+
+- (void)shareCard {
+    UIImage *image = [self cardImage];
+    if (!image) return;
+    Class activityClass = NSClassFromString(@"UIActivityViewController");
+    if (!activityClass) {
+        /* ios 5 has no activity sheet */
+        [UIPasteboard generalPasteboard].image = image;
+        ExteriaGiftAlert(self.screenTitle, NSLocalizedString(@"profile.copied", nil));
+        return;
+    }
+    id activity = [[[activityClass alloc] initWithActivityItems:[NSArray arrayWithObject:image] applicationActivities:nil] autorelease];
+    SEL selector = NSSelectorFromString(@"popoverPresentationController");
+    if ([activity respondsToSelector:selector]) {
+        id popover = [activity performSelector:selector];
+        [popover setValue:_share forKey:@"sourceView"];
+        [popover setValue:[NSValue valueWithCGRect:_share.bounds] forKey:@"sourceRect"];
+    }
+    [self presentViewController:activity animated:YES completion:nil];
+}
+
 - (CGRect)layoutAppleTray:(CGRect)body {
-    BOOL vertical = body.size.width > body.size.height && body.size.height < 400;
-    CGFloat cross = _tile + 20;
-    CGFloat span = MIN(440, (vertical ? body.size.height : body.size.width) - 20);
-    if (vertical) {
-        _sheet.frame = CGRectMake(CGRectGetMaxX(body) - cross - 10, CGRectGetMidY(body) - span / 2, cross, span);
-        body.size.width -= cross + 20;
+    CGFloat width = body.size.width;
+    BOOL compact = body.size.height < 330 && width >= 440;
+    CGFloat inset = MIN(34, MAX(4, (width - 256) / 2));
+    CGFloat y = CGRectGetMaxY(body) - 44 - MIN(34, body.size.height * 0.06);
+    _share.frame = CGRectMake(body.origin.x + inset, y, 44, 44);
+    _save.frame = CGRectMake(CGRectGetMaxX(body) - inset - 44, y, 44, 44);
+    _share.alpha = _save.alpha = _editor.expanded ? 0 : 1;
+    _dismissEditor.frame = body;
+    if (compact && _editor.expanded) {
+        CGFloat panel = MIN(360, width - 212);
+        _editor.frame = CGRectMake(CGRectGetMaxX(body) - panel, body.origin.y, panel, body.size.height);
+        body.size.width -= panel;
+        return body;
+    }
+    if (_editor.expanded) {
+        CGFloat height = exteria_qr_sheet_height(self.view.bounds.size.height, body.size.height);
+        CGFloat span = MIN(width, 480);
+        y = CGRectGetMaxY(body) - height;
+        _editor.frame = CGRectMake(CGRectGetMidX(body) - span / 2, y, span, height);
     } else {
-        _sheet.frame = CGRectMake(CGRectGetMidX(body) - span / 2, CGRectGetMaxY(body) - cross - 10, span, cross);
-        body.size.height -= cross + 10;
+        _editor.frame = CGRectMake(floor(CGRectGetMidX(body) - 76), y, 152, 44);
     }
-    _tiles.frame = _sheet.bounds;
-    CGFloat length = 20 + (_tile + TILE_GAP) * _tileViews.count - TILE_GAP;
-    _tiles.contentSize = vertical ? CGSizeMake(cross, length) : CGSizeMake(length, cross);
-    CGFloat pos = MAX(10, floor((span - length) / 2) + 10);
-    for (UIView *tile in _tileViews) {
-        tile.frame = CGRectMake(vertical ? 10 : pos, vertical ? pos : 10, _tile, _tile);
-        pos += _tile + TILE_GAP;
-    }
-    UIView *selected = [_tileViews objectAtIndex:_theme];
-    [_tiles scrollRectToVisible:CGRectInset(selected.frame, -8, -8) animated:NO];
+    body.size.height = MAX(0, y - body.origin.y);
     return body;
 }
 
@@ -463,6 +696,10 @@ static NSArray *ExteriaQrPatternColors(BOOL night) {
     CGRect whole = self.view.bounds;
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
+    if (_apple && !CGSizeEqualToSize(_studioBackground.bounds.size, whole.size)) {
+        _studioBackground.frame = whole;
+        [self updatePatternMotion];
+    }
     _wallpaper.frame = whole;
     _backdropView.frame = whole;
     _backdrop.frame = _backdropView.bounds;
@@ -473,7 +710,7 @@ static NSArray *ExteriaQrPatternColors(BOOL night) {
 
     CGSize missing = [_missing sizeThatFits:CGSizeMake(width - 64, 200)];
     _missing.frame = CGRectMake(32, 40, width - 64, missing.height);
-    if (!_url) {
+    if (!_missing.hidden) {
         _scroll.contentSize = body.size;
         return;
     }
@@ -482,8 +719,21 @@ static NSArray *ExteriaQrPatternColors(BOOL night) {
     if (_apple) {
         body = [self layoutAppleTray:body];
         _scroll.frame = body;
-        width = body.size.width;
-        height = body.size.height;
+        exteria_qr_card card = exteria_qr_card_fit(body.size.width, body.size.height);
+        CGFloat x = floor((body.size.width - card.width) / 2);
+        CGFloat target = CGRectGetMidY(whole) - 29.5 - body.origin.y - card.height / 2;
+        CGFloat gap = _editor.expanded ? 35 : 10;
+        CGFloat y = MAX(10, floor(MIN(target, body.size.height - card.height - gap)));
+        _card.bounds = CGRectMake(0, 0, 300, 319);
+        _card.center = CGPointMake(x + card.width / 2, y + card.height / 2);
+        _card.transform = CGAffineTransformMakeScale(card.width / 300, card.width / 300);
+        _card.layer.cornerRadius = 40;
+        _card.layer.shadowPath = [UIBezierPath bezierPathWithRoundedRect:_card.bounds cornerRadius:_card.layer.cornerRadius].CGPath;
+        _code.frame = CGRectMake(50, 50, 200, 200);
+        _link.font = ExteriaFontBold(24);
+        _link.frame = CGRectMake(20, 250, 260, 69);
+        _scroll.contentSize = CGSizeMake(body.size.width, MAX(body.size.height, y + card.height + 10));
+        return;
     } else {
         /* the sheet: a row of tiles; the modern one has a title and the day or night switch over them, the classic one has the switch in
            the navigation bar */
@@ -513,7 +763,7 @@ static NSArray *ExteriaQrPatternColors(BOOL night) {
 
     /* the whole card with the photo over its top edge has to show above the sheet, so the code takes the side the
        room allows */
-    CGFloat avatar = _apple ? (height < 300 ? 48 : 68) : AVATAR;
+    CGFloat avatar = AVATAR;
     CGFloat cut = avatar / 2 + PHOTO_GAP;
     CGFloat around = cut + 6 + 4 + LABEL_HEIGHT + 12;
     CGFloat room = height - sheetHeight;
@@ -554,13 +804,23 @@ static NSArray *ExteriaQrPatternColors(BOOL night) {
    the modern screen hides the bar like the story viewer does */
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
-    if (_classic || _apple) return;
+    if (_apple) {
+        _studioVisible = YES;
+        [self updatePatternMotion];
+        return;
+    }
+    if (_classic) return;
     ExteriaStatusBarHide(self, UIStatusBarAnimationFade);
 }
 
 - (void)viewWillDisappear:(BOOL)animated {
     [super viewWillDisappear:animated];
-    if (_classic || _apple) return;
+    if (_apple) {
+        _studioVisible = NO;
+        [_emojiPattern.layer removeAnimationForKey:@"qr.drift"];
+        return;
+    }
+    if (_classic) return;
     ExteriaStatusBarShow(self, UIStatusBarAnimationFade);
 }
 

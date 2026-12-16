@@ -6,6 +6,7 @@
 #import <QuartzCore/QuartzCore.h>
 #import <objc/message.h>
 
+#include "exteria_qr_studio.h"
 #include <stdlib.h>
 #include <string.h>
 #include <zbar.h>
@@ -43,6 +44,7 @@
 
 @implementation ExteriaQrScanController
 
+@synthesize profileLinks = _profileLinks;
 @synthesize scanHandler = _scanHandler;
 @synthesize closeHandler = _closeHandler;
 
@@ -97,7 +99,7 @@
     _hint.textAlignment = ExteriaTextAlignmentCenter;
     _hint.numberOfLines = 0;
     _hint.font = ExteriaFontRegular(16);
-    _hint.text = NSLocalizedString(@"devices.scan.hint", nil);
+    _hint.text = NSLocalizedString(_profileLinks ? @"profile.qr.hint" : @"devices.scan.hint", nil);
     _back = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
     [_back setImage:ExteriaSymbolImage(ExteriaSymbolBack, 24, [UIColor whiteColor]) forState:UIControlStateNormal];
     if (ExteriaThemeIsApple()) {
@@ -183,7 +185,7 @@
     UIInterfaceOrientation orientation = self.interfaceOrientation;
     /* the values of UIInterfaceOrientation and AVCaptureVideoOrientation are the same four numbers */
     if ([_preview respondsToSelector:@selector(connection)]) {
-        AVCaptureConnection *connection = _preview.connection;
+        AVCaptureConnection *connection = [_preview performSelector:@selector(connection)];
         if (connection.supportsVideoOrientation) connection.videoOrientation = (AVCaptureVideoOrientation)orientation;
     } else if ([_preview respondsToSelector:NSSelectorFromString(@"setOrientation:")]) {
         ((void (*)(id, SEL, NSInteger))objc_msgSend)(_preview, NSSelectorFromString(@"setOrientation:"), (NSInteger)orientation);
@@ -193,7 +195,7 @@
 - (void)viewDidAppear:(BOOL)animated {
     [super viewDidAppear:animated];
     _closed = NO;
-    [self performSelector:@selector(showTimeout) withObject:nil afterDelay:TIMEOUT_SECONDS];
+    if (!_profileLinks) [self performSelector:@selector(showTimeout) withObject:nil afterDelay:TIMEOUT_SECONDS];
     if (!_started) [self startCapture];
     else [self resume];
 }
@@ -385,7 +387,7 @@ static void ExteriaFocusForScanning(AVCaptureDevice *camera) {
         for (const zbar_symbol_t *symbol = zbar_image_first_symbol(_image); symbol; symbol = zbar_symbol_next(symbol)) {
             if (zbar_symbol_get_type(symbol) != ZBAR_QRCODE) continue;
             NSString *text = [[[NSString alloc] initWithBytes:zbar_symbol_get_data(symbol) length:zbar_symbol_get_data_length(symbol) encoding:NSUTF8StringEncoding] autorelease];
-            if ([text hasPrefix:LINK_PREFIX]) {
+            if (_profileLinks ? exteria_qr_profile_link(zbar_symbol_get_data(symbol), zbar_symbol_get_data_length(symbol)) : [text hasPrefix:LINK_PREFIX]) {
                 [self performSelectorOnMainThread:@selector(accept:) withObject:text waitUntilDone:NO];
                 break;
             }
