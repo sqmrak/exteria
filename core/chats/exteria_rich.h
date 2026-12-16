@@ -36,6 +36,8 @@ typedef enum exteria_rich_kind {
 } exteria_rich_kind;
 
 enum {
+    /* another picture in the slideshow immediately before it */
+    EXTERIA_RICH_NEXT_SLIDE = 1,
     /* a list item */
     EXTERIA_RICH_CHECKBOX = 1,
     EXTERIA_RICH_CHECKED = 2,

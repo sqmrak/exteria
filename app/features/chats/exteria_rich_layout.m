@@ -1,7 +1,9 @@
 #import "exteria_rich_layout.h"
+#import <QuartzCore/QuartzCore.h>
 
 #import "exteria_chat_item.h"
 #import "exteria_message.h"
+#import "exteria_media_cache.h"
 #import "exteria_platform.h"
 #import "exteria_rich_document.h"
 #import "exteria_symbol.h"
@@ -36,6 +38,8 @@ typedef enum {
     ExteriaTextLayout *layout;
     UIColor *color;
     NSUInteger media;
+    NSUInteger slides;
+    NSUInteger current;
     CGFloat radius;
 }
 @end
@@ -46,6 +50,10 @@ typedef enum {
     [color release];
     [super dealloc];
 }
+@end
+
+@interface ExteriaRichSlideshow : UIScrollView
+- (id)initWithPiece:(ExteriaRichPiece *)piece layout:(ExteriaRichLayout *)layout cache:(ExteriaMediaCache *)cache;
 @end
 
 @implementation ExteriaRichLayout
@@ -190,12 +198,23 @@ static NSArray *ExteriaRichEntities(ExteriaRichBlock *block) {
                 [self addText:title at:CGPointMake(x + 46, top)];
                 [self addText:size at:CGPointMake(x + 46, top + title.size.height)];
             }
-            [_media addObject:media];
-            [_zooms addObject:[NSNumber numberWithInt:media.kind == EXTERIA_PREVIEW_LOCATION ? block.level : 0]];
+            NSUInteger first = i;
+            while (i + 1 < count) {
+                ExteriaRichBlock *next = [blocks objectAtIndex:i + 1];
+                if (next.kind != EXTERIA_RICH_MEDIA || !(next.flags & EXTERIA_RICH_NEXT_SLIDE) || !next.media) break;
+                ++i;
+            }
+            piece->slides = i - first + 1;
+
             /* the captions that follow a picture are its words in the viewer */
             NSMutableArray *words = [NSMutableArray array];
             for (NSUInteger k = i + 1; k < count && ((ExteriaRichBlock *)[blocks objectAtIndex:k]).kind == EXTERIA_RICH_CAPTION; ++k) [words addObject:((ExteriaRichBlock *)[blocks objectAtIndex:k]).text];
-            [_captions addObject:[words componentsJoinedByString:@"\n"]];
+            NSString *caption = [words componentsJoinedByString:@"\n"];
+            for (NSUInteger k = first; k <= i; ++k) {
+                [_media addObject:((ExteriaRichBlock *)[blocks objectAtIndex:k]).media];
+                [_zooms addObject:[NSNumber numberWithInt:media.kind == EXTERIA_PREVIEW_LOCATION ? block.level : 0]];
+                [_captions addObject:caption];
+            }
             y += height;
             right = MAX(right, width);
             break;
@@ -347,10 +366,10 @@ static CGRect ExteriaAspectFill(CGSize image, CGRect box) {
     return CGRectMake(box.origin.x + (box.size.width - size.width) / 2, box.origin.y + (box.size.height - size.height) / 2, size.width, size.height);
 }
 
-- (void)drawMedia:(ExteriaRichPiece *)piece frame:(CGRect)frame image:(UIImage *)image context:(CGContextRef)context {
-    ExteriaMedia *media = [_media objectAtIndex:piece->media];
+- (void)drawMedia:(NSUInteger)index frame:(CGRect)frame image:(UIImage *)image context:(CGContextRef)context {
+    ExteriaMedia *media = [_media objectAtIndex:index];
     CGContextSaveGState(context);
-    [[UIBezierPath bezierPathWithRoundedRect:frame cornerRadius:piece->radius] addClip];
+    [[UIBezierPath bezierPathWithRoundedRect:frame cornerRadius:RICH_MEDIA_RADIUS] addClip];
     [_placeholder setFill];
     CGContextFillRect(context, frame);
     if (media.kind == EXTERIA_PREVIEW_FILE) {
@@ -401,7 +420,8 @@ static CGRect ExteriaAspectFill(CGSize image, CGRect box) {
             break;
         }
         case ExteriaRichPieceMedia:
-            [self drawMedia:piece frame:frame image:[images objectForKey:[NSNumber numberWithUnsignedInteger:piece->media]] context:context];
+            if (piece->slides > 1) break;
+            [self drawMedia:piece->media frame:frame image:[images objectForKey:[NSNumber numberWithUnsignedInteger:piece->media]] context:context];
             break;
         case ExteriaRichPieceText:
             [piece->layout drawAtPoint:frame.origin];
@@ -427,8 +447,21 @@ static CGRect ExteriaAspectFill(CGSize image, CGRect box) {
     return index < _media.count ? [_media objectAtIndex:index] : nil;
 }
 
+- (NSUInteger)slideCountAtIndex:(NSUInteger)index {
+    for (ExteriaRichPiece *piece in _pieces) if (piece->kind == ExteriaRichPieceMedia && piece->media == index) return piece->slides;
+    return 0;
+}
+
+- (UIScrollView *)slideshowAtIndex:(NSUInteger)index cache:(ExteriaMediaCache *)cache {
+    for (ExteriaRichPiece *piece in _pieces) {
+        if (piece->kind == ExteriaRichPieceMedia && piece->media == index && piece->slides > 1)
+            return [[[ExteriaRichSlideshow alloc] initWithPiece:piece layout:self cache:cache] autorelease];
+    }
+    return nil;
+}
+
 - (CGRect)frameOfMediaAtIndex:(NSUInteger)index {
-    for (ExteriaRichPiece *piece in _pieces) if (piece->kind == ExteriaRichPieceMedia && piece->media == index) return piece->frame;
+    for (ExteriaRichPiece *piece in _pieces) if (piece->kind == ExteriaRichPieceMedia && index >= piece->media && index - piece->media < piece->slides) return piece->frame;
     return CGRectZero;
 }
 
@@ -448,8 +481,110 @@ static CGRect ExteriaAspectFill(CGSize image, CGRect box) {
 }
 
 - (NSUInteger)mediaIndexAtPoint:(CGPoint)point {
-    for (ExteriaRichPiece *piece in _pieces) if (piece->kind == ExteriaRichPieceMedia && CGRectContainsPoint(piece->frame, point)) return piece->media;
+    for (ExteriaRichPiece *piece in _pieces) if (piece->kind == ExteriaRichPieceMedia && CGRectContainsPoint(piece->frame, point)) return piece->media + piece->current;
     return NSNotFound;
+}
+
+@end
+
+@interface ExteriaRichSlide : UIView
+@property (nonatomic, retain) ExteriaRichLayout *article;
+@property (nonatomic, retain) UIImage *image;
+@end
+
+@implementation ExteriaRichSlide
+
+- (void)dealloc {
+    [_article release];
+    [_image release];
+    [super dealloc];
+}
+
+- (void)drawRect:(CGRect)rect {
+    [_article drawMedia:(NSUInteger)self.tag frame:self.bounds image:_image context:UIGraphicsGetCurrentContext()];
+}
+
+@end
+
+@implementation ExteriaRichSlideshow {
+    ExteriaRichPiece *_piece;
+    ExteriaRichLayout *_article;
+    ExteriaMediaCache *_cache;
+    UILabel *_counter;
+    NSMutableArray *_pages;
+}
+
+- (id)initWithPiece:(ExteriaRichPiece *)piece layout:(ExteriaRichLayout *)layout cache:(ExteriaMediaCache *)cache {
+    self = [super initWithFrame:piece->frame];
+    if (!self) return nil;
+    _piece = piece;
+    _article = [layout retain];
+    _cache = [cache retain];
+    _pages = [[NSMutableArray alloc] init];
+    self.pagingEnabled = YES;
+    self.scrollsToTop = NO;
+    self.showsHorizontalScrollIndicator = NO;
+    self.layer.cornerRadius = RICH_MEDIA_RADIUS;
+    self.contentSize = CGSizeMake(piece->frame.size.width * piece->slides, piece->frame.size.height);
+    self.contentOffset = CGPointMake(piece->current * piece->frame.size.width, 0);
+    _counter = [[UILabel alloc] init];
+    _counter.font = ExteriaFontSemibold(12);
+    _counter.textColor = [UIColor whiteColor];
+    _counter.textAlignment = ExteriaTextAlignmentCenter;
+    _counter.backgroundColor = [UIColor colorWithWhite:0 alpha:0.5];
+    _counter.layer.cornerRadius = 10;
+    _counter.clipsToBounds = YES;
+    [self addSubview:_counter];
+    return self;
+}
+
+- (void)dealloc {
+    [_pages release];
+    [_counter release];
+    [_article release];
+    [_cache release];
+    [super dealloc];
+}
+
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    if (!_counter || self.bounds.size.width <= 0) return;
+    CGFloat width = self.bounds.size.width;
+    NSInteger current = MIN((NSInteger)_piece->slides - 1, MAX(0, (NSInteger)round(self.contentOffset.x / width)));
+    _piece->current = (NSUInteger)current;
+    _counter.frame = CGRectMake(CGRectGetMaxX(self.bounds) - 56, 8, 48, 20);
+    if (_counter.tag == current + 1) return;
+    _counter.tag = current + 1;
+    _counter.text = [NSString stringWithFormat:@"%ld / %lu", (long)current + 1, (unsigned long)_piece->slides];
+    /* keep only the visible page and its neighbours decoded */
+    NSInteger center = (NSInteger)_piece->media + current;
+    for (ExteriaRichSlide *page in [[_pages copy] autorelease]) {
+        if (labs(page.tag - center) <= 1) continue;
+        [page removeFromSuperview];
+        [_pages removeObject:page];
+    }
+    for (NSInteger i = MAX(0, current - 1); i <= current + 1 && i < (NSInteger)_piece->slides; ++i) {
+        NSUInteger index = _piece->media + (NSUInteger)i;
+        BOOL found = NO;
+        for (ExteriaRichSlide *page in _pages) if ((NSUInteger)page.tag == index) found = YES;
+        if (found) continue;
+        ExteriaRichSlide *page = [[[ExteriaRichSlide alloc] initWithFrame:CGRectMake(i * width, 0, width, self.bounds.size.height)] autorelease];
+        page.opaque = NO;
+        page.tag = (NSInteger)index;
+        page.article = _article;
+        [_pages addObject:page];
+        [self insertSubview:page belowSubview:_counter];
+        ExteriaMedia *media = [_article mediaAtIndex:index];
+        ExteriaRemoteFile *file = media.kind == EXTERIA_PREVIEW_PHOTO ? media.file : media.previewFile;
+        if (!file) continue;
+        CGFloat side = MAX(width, self.bounds.size.height) * ExteriaScreenScale();
+        page.image = [_cache cachedImageForFile:file maxSide:side];
+        if (!page.image) [_cache loadImageForFile:file maxSide:side completion:^(UIImage *image) {
+            if (!page.superview || !image) return;
+            page.image = image;
+            [page setNeedsDisplay];
+        }];
+    }
 }
 
 @end

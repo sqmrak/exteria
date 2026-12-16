@@ -585,7 +585,21 @@ static void rich_block(rich_ctx *c, const exteria_tl_value *b, unsigned depth) {
         else rich_audio_line(c, document);
         rich_caption(c, exteria_tl_get(b, "caption"));
     } else if (exteria_tl_is(b, EXTERIA_TL_ID_pageBlockCollage) || exteria_tl_is(b, EXTERIA_TL_ID_pageBlockSlideshow)) {
+        uint16_t start = c->doc->block_count;
         rich_blocks(c, exteria_tl_get(b, "items"), depth + 1);
+        if (exteria_tl_is(b, EXTERIA_TL_ID_pageBlockSlideshow)) {
+            int previous = 0;
+            for (uint16_t i = start; i < c->doc->block_count; ++i) {
+                exteria_rich_block *item = &c->doc->blocks[i];
+                int picture = 0;
+                if (item->kind == EXTERIA_RICH_MEDIA) {
+                    int kind = c->doc->media[item->media].kind;
+                    picture = kind == EXTERIA_PREVIEW_PHOTO || kind == EXTERIA_PREVIEW_VIDEO || kind == EXTERIA_PREVIEW_GIF;
+                }
+                if (picture && previous) item->flags |= EXTERIA_RICH_NEXT_SLIDE;
+                previous = picture;
+            }
+        }
         rich_caption(c, exteria_tl_get(b, "caption"));
     } else if (exteria_tl_is(b, EXTERIA_TL_ID_pageBlockCover)) {
         rich_block(c, exteria_tl_get(b, "cover"), depth + 1);

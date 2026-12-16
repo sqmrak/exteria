@@ -5694,6 +5694,8 @@ static void ExteriaRedrawTree(UIView *view) {
         [_media noteMessages:[NSArray arrayWithObject:message] ofDialog:_dialog];
         ExteriaWeakReference *weak = _weak;
         NSInteger messageId = message.messageId;
+        /* the rich layout can be rebuilt while the file comes, so its media is not read after the wait */
+        NSString *name = [[tapped.name copy] autorelease];
         ExteriaWeakReference *source = [ExteriaWeakReference referenceTo:cell];
         NSUInteger request = [_media loadPathForFile:tapped.file size:tapped.size progress:nil completion:^(NSString *path) {
             ExteriaChatController *chat = weak.target;
@@ -5706,7 +5708,7 @@ static void ExteriaRedrawTree(UIView *view) {
             }
             ExteriaMessageCell *anchor = source.target;
             if (anchor.item.message.messageId != messageId || !anchor.window) anchor = nil;
-            [chat messageCell:anchor didOpenFileAtPath:path name:tapped.name];
+            [chat messageCell:anchor didOpenFileAtPath:path name:name];
         }];
         if (request) [self toast:NSLocalizedString(@"notif.chat.loading", nil)];
         return;

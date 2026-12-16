@@ -948,6 +948,7 @@ static float ExteriaSpoilerRandom(void) {
     ExteriaMapView *_map;
     /* the maps of an article in the bubble, over the boxes the article leaves for them */
     NSMutableArray *_richMaps;
+    NSMutableArray *_slideshows;
     /* the plate of the transcript under a video message, and its words */
     UIView *_transcriptPlate;
     ExteriaEmojiLabel *_transcriptLabel;
@@ -1239,6 +1240,7 @@ static float ExteriaSpoilerRandom(void) {
     [_picture release];
     [_map release];
     [_richMaps release];
+    [_slideshows release];
     [_transcriptPlate release];
     [_transcriptLabel release];
     [_gifLabel release];
@@ -2877,6 +2879,9 @@ static CGRect ExteriaAlbumRingFrame(CGRect tile) {
     }
     if (recognizer == _handlePan) return [self handleNear:[recognizer locationInView:_body]] != 0;
     if (recognizer != _swipe) return YES;
+    for (UIView *pager in _slideshows) {
+        if (CGRectContainsPoint(pager.frame, [recognizer locationInView:self.contentView])) return NO;
+    }
     if (_selecting || _pick.length || !_item.message || _item.kind == ExteriaChatItemPill || ![_delegate messageCellCanSwipeReply:self]) return NO;
     UITableView *table = [self replyTable];
     CGPoint velocity = [_swipe velocityInView:self];
@@ -3222,12 +3227,24 @@ static void ExteriaSwipeTick(void) {
 /* the pictures of an article come from the cache at the size their boxes have; one that is not in memory yet loads and redraws the bubble when it is in */
 - (void)loadRichImagesForItem:(ExteriaChatItem *)item {
     ExteriaRichLayout *rich = item.richLayout;
+    for (UIView *pager in _slideshows) [pager removeFromSuperview];
+    [_slideshows removeAllObjects];
     [_body.richImages removeAllObjects];
     NSUInteger token = _token;
     ExteriaWeakReference *weak = _weak;
     for (NSUInteger i = 0; i < rich.mediaCount; ++i) {
         ExteriaMedia *media = [rich mediaAtIndex:i];
         if (media.kind == EXTERIA_PREVIEW_FILE) continue;
+        NSUInteger slides = [rich slideCountAtIndex:i];
+        if (slides > 1) {
+            UIScrollView *pager = [rich slideshowAtIndex:i cache:_media];
+            pager.frame = CGRectOffset(pager.frame, item.bubbleFrame.origin.x + item.richOrigin.x, item.bubbleFrame.origin.y + item.richOrigin.y);
+            [self.contentView insertSubview:pager aboveSubview:_overlay];
+            if (!_slideshows) _slideshows = [[NSMutableArray alloc] init];
+            [_slideshows addObject:pager];
+            i += slides - 1;
+            continue;
+        }
         ExteriaRemoteFile *file = media.kind == EXTERIA_PREVIEW_PHOTO ? media.file : media.previewFile;
         if (!file) continue;
         CGRect frame = [rich frameOfMediaAtIndex:i];
@@ -3460,6 +3477,7 @@ static void ExteriaSwipeTick(void) {
         message.spoilersRevealed = YES;
         _item.textLayout.spoilersRevealed = YES;
         _item.richLayout.spoilersRevealed = YES;
+        for (UIView *pager in _slideshows) for (UIView *page in pager.subviews) [page setNeedsDisplay];
         [_body setNeedsDisplay];
         return;
     }

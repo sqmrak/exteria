@@ -368,9 +368,30 @@ static void test_document(void) {
     free(doc);
 }
 
+static void test_slideshow(void) {
+    exteria_rich_doc *doc = calloc(1, sizeof(*doc));
+    exteria_tl_value *photos[] = {photo(40), photo(42)};
+    exteria_tl_value *items[3], *blocks[3];
+    for (int i = 0; i < 3; ++i) {
+        items[i] = obj("pageBlockPhoto");
+        set_i64(items[i], "photo_id", 40 + i);
+        blocks[i] = obj(i == 2 ? "pageBlockCollage" : "pageBlockSlideshow");
+    }
+    for (int i = 0; i < 3; ++i) set(blocks[i], "items", vec_of(items, 3));
+    set(blocks[1], "caption", caption("album"));
+    CHECK_EQ_INT(exteria_rich_read(rich_message_of(blocks, 3, photos, 2), doc), EXTERIA_OK);
+    CHECK_EQ_INT(doc->block_count, 7);
+    CHECK_EQ_INT(doc->media_count, 6);
+    for (int i = 0; i < 7; ++i) CHECK_EQ_INT(doc->blocks[i].flags, i == 1 || i == 3 ? EXTERIA_RICH_NEXT_SLIDE : 0);
+    CHECK(block_text_is(doc, &doc->blocks[4], "album"));
+    CHECK(doc->media[1].ref.id == 42);
+    free(doc);
+}
+
 int main(void) {
     exteria_arena_init(&arena, 8u << 20);
     test_article();
+    test_slideshow();
     test_document();
     test_extras();
     test_bounds();

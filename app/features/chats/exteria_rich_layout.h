@@ -1,6 +1,7 @@
 #import <UIKit/UIKit.h>
 
 @class ExteriaMedia;
+@class ExteriaMediaCache;
 @class ExteriaRichDocument;
 
 /* an article laid out in a column: headings, paragraphs, lists, quotes, code, tables, dividers and pictures, top to bottom, in the coordinates of its own top left corner */
@@ -32,6 +33,8 @@
 - (NSString *)linkAtPoint:(CGPoint)point;
 
 - (NSUInteger)mediaCount;
+- (NSUInteger)slideCountAtIndex:(NSUInteger)index;
+- (UIScrollView *)slideshowAtIndex:(NSUInteger)index cache:(ExteriaMediaCache *)cache;
 - (ExteriaMedia *)mediaAtIndex:(NSUInteger)index;
 - (CGRect)frameOfMediaAtIndex:(NSUInteger)index;
 /* NSNotFound when the point is over no picture */
