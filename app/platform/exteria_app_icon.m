@@ -121,6 +121,57 @@ static NSError *ExteriaRefreshHomeScreen(void) {
     return killall ? ExteriaRunProgram(killall, restart, NO) : ExteriaIconFailure(4, @"SpringBoard cannot be restarted");
 }
 
+/* restoring the chosen icon at the start of the app would have to restart SpringBoard at once, which closes the app while
+   it opens; the cache is filled now and SpringBoard starts again after the app goes to the background instead */
+@interface ExteriaIconHomeRestarter : NSObject
+- (void)schedule;
+@end
+
+static ExteriaIconHomeRestarter *ExteriaRestarter = nil;
+
+static void ExteriaRestartHomeScreenNow(void) {
+    char *restart[] = {"killall", "SpringBoard", NULL};
+    const char *killall = ExteriaKillallPath();
+    if (killall) ExteriaRunProgram(killall, restart, NO);
+    else NSLog(@"exteria: SpringBoard cannot be restarted to show the chosen icon");
+}
+
+@implementation ExteriaIconHomeRestarter
+
+- (void)schedule {
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(background:) name:UIApplicationDidEnterBackgroundNotification object:nil];
+}
+
+- (void)background:(NSNotification *)note {
+    (void)note;
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+    if (ExteriaRestarter == self) {
+        ExteriaRestarter = nil;
+        [self release];
+    }
+    ExteriaRestartHomeScreenNow();
+}
+
+@end
+
+static void ExteriaScheduleHomeScreenRefresh(void) {
+    char *cache[] = {"uicache", NULL};
+    NSError *error = ExteriaRunProgram("/usr/bin/uicache", cache, YES);
+    if (error) {
+        NSLog(@"exteria: the home screen cache was not rebuilt: %@", error);
+        return;
+    }
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if ([UIApplication sharedApplication].applicationState == UIApplicationStateBackground) {
+            ExteriaRestartHomeScreenNow();
+            return;
+        }
+        if (ExteriaRestarter) return;
+        ExteriaRestarter = [[ExteriaIconHomeRestarter alloc] init];
+        [ExteriaRestarter schedule];
+    });
+}
+
 /* the icon entries a plist keeps: the iphone and ipad dictionaries and the flat list of the oldest systems */
 static NSArray *ExteriaIconEntryKeys(void) {
     return [NSArray arrayWithObjects:@"CFBundleIcons", @"CFBundleIcons~ipad", @"CFBundleIconFiles", @"CFBundleIconFiles~ipad", nil];
@@ -455,10 +506,31 @@ void ExteriaAppIconRestore(void) {
             }
             ExteriaSyncLaunchImages(wanted, screen);
             if (!plistWrong) return;
-            NSError *error = ExteriaRefreshHomeScreen();
-            if (error) NSLog(@"exteria: the home screen did not read the icon again: %@", error);
+            ExteriaScheduleHomeScreenRefresh();
         }
     });
+}
+
+/* an update replaces the bundle, and with it the Info.plist whose chosen icon lives; the choice is written into the
+   new bundle before the next launch, so opening the app does not have to restart the home screen */
+void ExteriaAppIconPrepareAfterUpdate(void) {
+    if (ExteriaAppIconCurrentMode() != ExteriaAppIconRewrite) return;
+    NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+    id kept = [defaults objectForKey:ExteriaIconChoiceKey];
+    if (![kept isKindOfClass:[NSString class]] || ![(NSString *)kept length]) return;
+    NSString *wanted = kept;
+    if (![ExteriaAlternateIconNames() containsObject:wanted]) {
+        [defaults removeObjectForKey:ExteriaIconChoiceKey];
+        [defaults synchronize];
+        return;
+    }
+    if ([wanted isEqualToString:ExteriaAlternateIconName()]) return;
+    NSError *error = ExteriaRewriteSelectedIcon(wanted);
+    if (error) {
+        NSLog(@"exteria: the chosen icon was not carried into the update: %@", error);
+        return;
+    }
+    ExteriaSyncLaunchImages(wanted, ExteriaColorScreen());
 }
 
 UIImage *ExteriaSplashIconImage(void) {

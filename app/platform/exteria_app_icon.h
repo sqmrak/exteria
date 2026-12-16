@@ -24,8 +24,12 @@ void ExteriaRewriteAppIcon(NSString *name, void (^completion)(NSError *error));
 NSArray *ExteriaAlternateIconNames(void);
 
 /* the icon the person chose is kept in the user defaults as well, since a new install of the app brings its own
-   Info.plist and with it the icon of the app */
+   Info.plist and with it the icon of the app; the icon is put back at the start and the home screen is refreshed after
+   the app goes to the background, so the restore does not close it while it opens */
 void ExteriaAppIconRestore(void);
+/* the bundle files were replaced by an update: put the chosen icon back before the next launch, so the restored icon
+   does not restart the home screen when the app opens */
+void ExteriaAppIconPrepareAfterUpdate(void);
 /* the picture the splash shows: the one of the icon chosen, or the splash picture of the app's own icon */
 UIImage *ExteriaSplashIconImage(void);
 /* the launch images carry the icon and the color of the screen of the theme, so the system's first picture is the

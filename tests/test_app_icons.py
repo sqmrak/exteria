@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from tools import make_assets
+from tools import make_apple_glyphs, make_assets
 
 
 ROUNDED_LEGACY_SIDES = set(make_assets.LEGACY_ICON_SIDES) - set(make_assets.OPAQUE_ICON_SIDES)
@@ -33,9 +33,21 @@ class AppIconTests(unittest.TestCase):
                 with self.subTest(path=path.name), Image.open(path) as icon:
                     self.assertIsNotNone(icon.convert("RGBA").getchannel("A").getbbox())
 
+    def test_apple_list_icons_keep_their_source_canvas(self):
+        root = Path(make_assets.ROOT)
+        icons = root / "resources/icons"
+        for name, (_, side) in make_apple_glyphs.LIST_ICONS.items():
+            for scale, suffix in ((1, ""), (2, "@2x"), (3, "@3x")):
+                path = icons / f"apple-{name}{suffix}.png"
+                with self.subTest(path=path.name), Image.open(path) as icon:
+                    self.assertEqual(icon.size, (side * scale, side * scale))
+                    low, high = icon.getchannel("A").getextrema()
+                    self.assertEqual(low, 0)
+                    self.assertGreaterEqual(high, 240)
+
     def test_apple_profile_actions_share_an_ink_size(self):
         icons = Path(make_assets.ROOT) / "resources/icons"
-        for action in ("message", "call", "video", "mute", "unmute"):
+        for action in ("message", "call", "video", "mute", "unmute", "add", "share"):
             for scale, suffix in ((1, ""), (2, "@2x"), (3, "@3x")):
                 path = icons / f"apple-profile-{action}{suffix}.png"
                 with self.subTest(path=path.name), Image.open(path) as icon:
