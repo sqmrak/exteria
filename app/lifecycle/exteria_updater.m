@@ -9,6 +9,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#import "exteria_app_icon.h"
 #import "exteria_shiro_network.h"
 #import "exteria_system_notifications.h"
 #include "exteria_crypto.h"
@@ -472,6 +473,7 @@ static void refresh_home_screen(void) {
         if (status == EXTERIA_OK) {
             /* the new Info.plist comes from the ipa and has no internal tag, so ios 5 and 6 would stop giving the app banners; the tag goes back before the cache is rebuilt */
             if (ExteriaSystemNotificationsRun("on") != 0) NSLog(@"exteria: the notification setup for /Applications failed after the update, banners will not show on ios 5 and 6");
+            ExteriaAppIconPrepareAfterUpdate();
             refresh_home_screen();
         }
     }
