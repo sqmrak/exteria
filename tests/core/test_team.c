@@ -5,11 +5,11 @@
 
 int main(void) {
     static const int64_t expected[] = {
-        INT64_C(558269829), INT64_C(8796163695), INT64_C(5561372449), INT64_C(6198068395),
-        INT64_C(8510741400), INT64_C(6392973712), INT64_C(5191291829), INT64_C(5586697397),
-        INT64_C(7118797604), INT64_C(8256044236), INT64_C(1415625115), INT64_C(588487063),
-        INT64_C(8190976381), INT64_C(749971450), INT64_C(8386200629), INT64_C(5780958694), INT64_C(8822867512),
-        INT64_C(1971667839)
+        INT64_C(558269829), INT64_C(5561372449), INT64_C(6198068395), INT64_C(8510741400),
+        INT64_C(6392973712), INT64_C(5191291829), INT64_C(5586697397), INT64_C(7118797604),
+        INT64_C(1415625115), INT64_C(588487063), INT64_C(8190976381), INT64_C(749971450),
+        INT64_C(5780958694), INT64_C(8822867512), INT64_C(1971667839), INT64_C(564935517),
+        INT64_C(7061345548), INT64_C(7801631734)
     };
     size_t official = 0;
     CHECK(exteria_team_member_for_id(0) == NULL);
@@ -25,7 +25,12 @@ int main(void) {
     /* the testers who came back or joined wear the plain official mark */
     CHECK_EQ_INT(exteria_team_marks(INT64_C(8190976381)), ExteriaMarkOfficialTester);
     CHECK_EQ_INT(exteria_team_marks(INT64_C(749971450)), ExteriaMarkOfficialTester);
-    CHECK_EQ_INT(exteria_team_marks(INT64_C(8386200629)), ExteriaMarkOfficialTester);
+    CHECK_EQ_INT(exteria_team_marks(INT64_C(8386200629)), 0);
+    CHECK_EQ_INT(exteria_team_marks(INT64_C(8256044236)), 0);
+    CHECK_EQ_INT(exteria_team_marks(INT64_C(8796163695)), ExteriaMarkDeveloper);
+    CHECK_EQ_INT(exteria_team_marks(INT64_C(564935517)), ExteriaMarkOfficialTester);
+    CHECK_EQ_INT(exteria_team_marks(INT64_C(7061345548)), ExteriaMarkOfficialTester);
+    CHECK_EQ_INT(exteria_team_marks(INT64_C(7801631734)), ExteriaMarkOfficialTester);
     CHECK_EQ_INT(exteria_team_marks(INT64_C(5780958694)), ExteriaMarkOfficialTester);
     CHECK_EQ_INT(exteria_team_marks(INT64_C(8822867512)), ExteriaMarkOfficialTester);
     CHECK_EQ_INT(exteria_team_marks(INT64_C(1971667839)), ExteriaMarkOfficialTester);
