@@ -1,4 +1,5 @@
 #import "exteria_sticker_pack_sheet.h"
+#import "exteria_apple_surface.h"
 
 #import <QuartzCore/QuartzCore.h>
 
@@ -79,8 +80,7 @@
     [_dim addGestureRecognizer:[[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(close)] autorelease]];
     [self addSubview:_dim];
     _card = [[UIView alloc] init];
-    _card.backgroundColor = ExteriaColorCard();
-    _card.layer.cornerRadius = CARD_RADIUS;
+    ExteriaPopupSurface(_card, CARD_RADIUS, ExteriaColorCard());
     _card.clipsToBounds = YES;
     [self addSubview:_card];
     ExteriaAddDismissPan(_card, self, @selector(close));
@@ -100,8 +100,12 @@
     _name.textColor = ExteriaColorAccent();
     [_card addSubview:_name];
     _more = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
-    _more.backgroundColor = ExteriaColorField();
-    _more.layer.cornerRadius = ROUND_BUTTON / 2;
+    if (ExteriaThemeIsApple()) {
+        ExteriaAppleSurface(_more, ROUND_BUTTON / 2);
+    } else {
+        _more.backgroundColor = ExteriaColorField();
+        _more.layer.cornerRadius = ROUND_BUTTON / 2;
+    }
     [_more setImage:ExteriaSymbolImage(ExteriaSymbolEllipsisVertical, 22, ExteriaColorTitle()) forState:UIControlStateNormal];
     [_more addTarget:self action:@selector(showMenu) forControlEvents:UIControlEventTouchUpInside];
     _more.accessibilityLabel = NSLocalizedString(@"attach.more", nil);
@@ -190,7 +194,7 @@
     _card.transform = CGAffineTransformMakeScale(ExteriaPopupScale(), ExteriaPopupScale());
     _card.alpha = 0;
     ExteriaAnimateView(_dim, CGAffineTransformIdentity, DIM_ALPHA, ExteriaPopupCurve(YES), nil);
-    ExteriaAnimateView(_card, CGAffineTransformIdentity, 1, ExteriaPopupCurve(YES), nil);
+    ExteriaAnimateView(_card, CGAffineTransformIdentity, 1, ExteriaThemeIsApple() ? EXTERIA_MOTION_CONTEXT_APPLE_ENTER : ExteriaPopupCurve(YES), nil);
     _spinner.hidden = NO;
     [_spinner startAnimating];
 }

@@ -19,6 +19,10 @@
 @interface ExteriaSheet () {
     UIView *_dim;
     UIView *_stack;
+    UIScrollView *_options;
+    UILabel *_heading;
+    UILabel *_message;
+    UIView *_cancelCard;
     void (^_handler)(NSUInteger index);
     BOOL _closing;
     CGFloat _bottomInset;
@@ -40,7 +44,8 @@ static UIView *ExteriaSheetCard(void) {
     UIView *card = [[[UIView alloc] init] autorelease];
     /* the classic card is a plate of polished metal, which is put on once the card has its size, and its shadow must not be clipped */
     if (ExteriaThemeIsClassic()) return card;
-    ExteriaPopupSurface(card, CARD_RADIUS, ExteriaColorCard());
+    if (ExteriaThemeIsApple()) ExteriaAppleSurfaceWithAlpha(card, 28, 0.96);
+    else ExteriaPopupSurface(card, CARD_RADIUS, ExteriaColorCard());
     card.layer.masksToBounds = YES;
     return card;
 }
@@ -64,6 +69,11 @@ static UILabel *ExteriaSheetLabel(UIFont *font, UIColor *color) {
     button.titleLabel.font = font;
     button.titleLabel.adjustsFontSizeToFitWidth = YES;
     button.tag = tag;
+    if (ExteriaThemeIsApple()) {
+        button.layer.cornerRadius = 24;
+        [button addTarget:self action:@selector(rowDown:) forControlEvents:UIControlEventTouchDragEnter];
+        [button addTarget:self action:@selector(rowUp:) forControlEvents:UIControlEventTouchDragExit];
+    }
     [button addTarget:self action:@selector(rowDown:) forControlEvents:UIControlEventTouchDown];
     [button addTarget:self action:@selector(rowUp:) forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside | UIControlEventTouchCancel];
     return button;
@@ -75,7 +85,7 @@ static UILabel *ExteriaSheetLabel(UIFont *font, UIColor *color) {
         if (row.tag >= 0) row.backgroundColor = ExteriaClassicMenuPressColor();
         return;
     }
-    row.backgroundColor = ExteriaColorField();
+    row.backgroundColor = ExteriaThemeIsApple() ? [ExteriaColorTitle() colorWithAlphaComponent:0.11] : ExteriaColorField();
 }
 - (void)rowUp:(UIButton *)row { row.backgroundColor = [UIColor clearColor]; }
 
@@ -90,6 +100,7 @@ static UILabel *ExteriaSheetLabel(UIFont *font, UIColor *color) {
     sheet->_bottomInset = ExteriaSafeInsets(host).bottom;
     [sheet buildWithTitle:title message:message options:options destructive:destructive cancelTitle:cancelTitle];
     [host addSubview:sheet];
+    [sheet layoutIfNeeded];
     [sheet enter];
 }
 
@@ -109,6 +120,7 @@ static UILabel *ExteriaSheetLabel(UIFont *font, UIColor *color) {
     CGFloat textWidth = width - 2 * TEXT_PAD;
     if (title.length) {
         UILabel *label = ExteriaSheetLabel(classic ? [UIFont boldSystemFontOfSize:16] : ExteriaFontSemibold(16), ExteriaSheetText());
+        _heading = label;
         label.text = title;
         CGSize fit = [label sizeThatFits:CGSizeMake(textWidth, 200)];
         label.frame = CGRectMake(TEXT_PAD, y + 16, textWidth, fit.height);
@@ -117,6 +129,7 @@ static UILabel *ExteriaSheetLabel(UIFont *font, UIColor *color) {
     }
     if (message.length) {
         UILabel *label = ExteriaSheetLabel(classic ? [UIFont systemFontOfSize:14] : ExteriaFontRegular(14.5), classic ? [ExteriaClassicMenuTextColor() colorWithAlphaComponent:0.7] : ExteriaColorSecondary());
+        _message = label;
         label.text = message;
         CGSize fit = [label sizeThatFits:CGSizeMake(textWidth, 300)];
         label.frame = CGRectMake(TEXT_PAD, y + (title.length ? 0 : 16), textWidth, fit.height);
@@ -126,12 +139,19 @@ static UILabel *ExteriaSheetLabel(UIFont *font, UIColor *color) {
     CGFloat head = y;
     /* a long list scrolls inside the card, which keeps its room above the cancel card */
     BOOL apple = ExteriaThemeIsApple();
-    CGFloat rowHeight = apple ? 57 : ROW_HEIGHT;
-    CGFloat cancelHeight = rowHeight;
+    CGFloat rowHeight = apple ? 48 : ROW_HEIGHT;
+    CGFloat cancelHeight = apple ? 56 : rowHeight;
     CGFloat limit = MAX(rowHeight * 2, size.height - 120 - cancelHeight - GAP);
     CGFloat rows = rowHeight * (CGFloat)options.count;
     CGFloat cardHeight = MIN(head + rows, limit);
-    UIScrollView *list = [[[UIScrollView alloc] initWithFrame:CGRectMake(0, head, width, cardHeight - head)] autorelease];
+    UIScrollView *list = [[[UIScrollView alloc] initWithFrame:CGRectMake(0, head, width, MAX(0, cardHeight - head))] autorelease];
+    if (apple) {
+        _options = list;
+        list.scrollsToTop = NO;
+        ExteriaScrollViewOwnsInsets(list);
+        if (_heading) [list addSubview:_heading];
+        if (_message) [list addSubview:_message];
+    }
     list.contentSize = CGSizeMake(width, rows);
     list.showsVerticalScrollIndicator = NO;
     list.bounces = rows > list.bounds.size.height;
@@ -141,8 +161,8 @@ static UILabel *ExteriaSheetLabel(UIFont *font, UIColor *color) {
         list.layer.masksToBounds = YES;
     }
     for (NSUInteger i = 0; i < options.count; ++i) {
-        UIColor *color = [destructive containsIndex:i] ? (classic ? ExteriaClassicMenuRedColor() : ExteriaColorBadgeRed()) : (apple ? ExteriaColorAccent() : ExteriaSheetText());
-        UIButton *button = [self buttonWithTitle:[options objectAtIndex:i] color:color font:classic ? [UIFont boldSystemFontOfSize:17] : (apple ? [UIFont systemFontOfSize:20] : ExteriaFontMedium(17)) tag:(NSInteger)i];
+        UIColor *color = [destructive containsIndex:i] ? (classic ? ExteriaClassicMenuRedColor() : ExteriaColorBadgeRed()) : ExteriaSheetText();
+        UIButton *button = [self buttonWithTitle:[options objectAtIndex:i] color:color font:classic ? [UIFont boldSystemFontOfSize:17] : (apple ? ExteriaFontRegular(17) : ExteriaFontMedium(17)) tag:(NSInteger)i];
         button.frame = CGRectMake(0, rowHeight * (CGFloat)i, width, rowHeight);
         [button addTarget:self action:@selector(picked:) forControlEvents:UIControlEventTouchUpInside];
         if (classic) {
@@ -156,7 +176,7 @@ static UILabel *ExteriaSheetLabel(UIFont *font, UIColor *color) {
             lit.backgroundColor = [UIColor colorWithWhite:1 alpha:charcoal ? 0.08 : 0.85];
             lit.userInteractionEnabled = NO;
             [button addSubview:lit];
-        } else {
+        } else if (!apple) {
             UIView *line = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, width, 1.0 / ExteriaScreenScale())] autorelease];
             line.backgroundColor = ExteriaColorHairline();
             [button addSubview:line];
@@ -168,9 +188,11 @@ static UILabel *ExteriaSheetLabel(UIFont *font, UIColor *color) {
     if (classic) ExteriaClassicApplyMenuPlate(card, CLASSIC_RADIUS);
 
     UIView *cancel = ExteriaSheetCard();
+    _cancelCard = cancel;
     cancel.frame = CGRectMake(0, cardHeight + GAP, width, cancelHeight);
-    UIButton *cancelButton = [self buttonWithTitle:cancelTitle color:classic ? [UIColor whiteColor] : ExteriaColorAccent() font:classic ? [UIFont boldSystemFontOfSize:17] : ExteriaFontSemibold(apple ? 20 : 17) tag:-1];
+    UIButton *cancelButton = [self buttonWithTitle:cancelTitle color:classic ? [UIColor whiteColor] : ExteriaColorAccent() font:classic ? [UIFont boldSystemFontOfSize:17] : ExteriaFontSemibold(17) tag:-1];
     cancelButton.frame = cancel.bounds;
+    cancelButton.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     if (classic) {
         /* the cancel key is a glossy slate key of its own, apart from the plate, as on the old action sheets */
         [cancelButton setBackgroundImage:ExteriaClassicGlossButtonImage(ExteriaClassicGlossSlate, NO) forState:UIControlStateNormal];
@@ -190,15 +212,44 @@ static UILabel *ExteriaSheetLabel(UIFont *font, UIColor *color) {
     [self addSubview:_stack];
 }
 
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    if (!_options || _closing) return;
+    UIEdgeInsets safe = ExteriaSafeInsets(self);
+    CGSize size = self.bounds.size;
+    CGFloat width = MIN(420, size.width - safe.left - safe.right - 24);
+    CGFloat bottom = size.height - MAX(12, safe.bottom + GAP);
+    CGFloat y = 10;
+    for (UIView *view in _options.subviews) {
+        if (view == _heading || view == _message) {
+            CGFloat h = ceil([view sizeThatFits:CGSizeMake(width - 36, CGFLOAT_MAX)].height);
+            view.frame = CGRectMake(18, y + 6, width - 36, h);
+            y += h + 10;
+        } else if ([view isKindOfClass:[UIButton class]]) {
+            view.frame = CGRectMake(10, y, width - 20, 48);
+            y += 48;
+        }
+    }
+    y += 10;
+    CGFloat height = MIN(y, MAX(48, bottom - safe.top - 12 - GAP - 56));
+    _stack.bounds = CGRectMake(0, 0, width, height + GAP + 56);
+    _stack.center = CGPointMake((size.width + safe.left - safe.right) / 2, bottom - _stack.bounds.size.height / 2);
+    _options.superview.frame = CGRectMake(0, 0, width, height);
+    _options.frame = _options.superview.bounds;
+    _options.contentSize = CGSizeMake(width, y);
+    _options.bounces = y > height;
+    _cancelCard.frame = CGRectMake(0, height + GAP, width, 56);
+}
+
 - (void)enter {
     CGFloat shift = _stack.frame.size.height + 40;
     _stack.transform = CGAffineTransformMakeTranslation(0, shift);
     /* the two cards clip their rows with rounded corners, which is drawn off screen on every frame of the slide; as a bitmap it slides as a picture */
     ExteriaCacheForMotion(_stack);
     UIView *stack = _stack;
-    ExteriaAnimateView(_dim, CGAffineTransformIdentity, 0.42, ExteriaPopupCurve(YES), nil);
+    ExteriaAnimateView(_dim, CGAffineTransformIdentity, 0.42, ExteriaThemeIsApple() ? EXTERIA_MOTION_APPLE_COMPONENT : ExteriaPopupCurve(YES), nil);
     ExteriaAnimateView(_stack, CGAffineTransformIdentity, 1,
-                       ExteriaThemeIsApple() ? EXTERIA_MOTION_CONTEXT_APPLE_ENTER : ExteriaPopupCurve(YES), ^(BOOL finished) {
+                       ExteriaThemeIsApple() ? EXTERIA_MOTION_APPLE_ACTION_ENTER : ExteriaPopupCurve(YES), ^(BOOL finished) {
         (void)finished;
         ExteriaUncacheAfterMotion(stack);
     });
@@ -211,8 +262,8 @@ static UILabel *ExteriaSheetLabel(UIFont *font, UIColor *color) {
     void (^next)(void) = [after copy];
     [self retain];
     ExteriaCacheForMotion(_stack);
-    ExteriaAnimateView(_dim, CGAffineTransformIdentity, 0, ExteriaPopupCurve(NO), nil);
-    ExteriaAnimateView(_stack, CGAffineTransformMakeTranslation(0, _stack.frame.size.height + 40), 1, ExteriaPopupCurve(NO), ^(BOOL finished) {
+    ExteriaAnimateView(_dim, CGAffineTransformIdentity, 0, ExteriaThemeIsApple() ? EXTERIA_MOTION_APPLE_DIM : ExteriaPopupCurve(NO), nil);
+    ExteriaAnimateView(_stack, CGAffineTransformMakeTranslation(0, _stack.frame.size.height + 40), 1, ExteriaThemeIsApple() ? EXTERIA_MOTION_APPLE_ACTION_EXIT : ExteriaPopupCurve(NO), ^(BOOL finished) {
         (void)finished;
         [self removeFromSuperview];
         if (next) next();

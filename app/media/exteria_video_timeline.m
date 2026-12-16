@@ -79,7 +79,7 @@ NSString *ExteriaVideoTimeText(double seconds) {
     UILabel *label = [[[UILabel alloc] init] autorelease];
     label.backgroundColor = [UIColor colorWithWhite:0.1 alpha:0.92];
     label.textColor = [UIColor whiteColor]; label.font = ExteriaFontSemibold(ExteriaIsPad() ? 14 : 12);
-    label.textAlignment = (NSTextAlignment)ExteriaTextAlignmentCenter;
+    label.textAlignment = ExteriaTextAlignmentCenter;
     label.layer.cornerRadius = BUBBLE_HEIGHT / 2; label.layer.masksToBounds = YES;
     label.alpha = 0; label.userInteractionEnabled = NO;
     [self addSubview:label];

@@ -1,4 +1,5 @@
 #import "exteria_login_prompt.h"
+#import "exteria_apple_surface.h"
 
 #import <QuartzCore/QuartzCore.h>
 
@@ -52,8 +53,7 @@
         _plate = [[UIImageView alloc] initWithImage:ExteriaClassicPlateImage()];
         [_view addSubview:_plate];
     } else {
-        _view.backgroundColor = ExteriaColorCard();
-        _view.layer.cornerRadius = 14;
+        ExteriaPopupSurface(_view, ExteriaThemeIsApple() ? 22 : 14, ExteriaColorCard());
     }
     _title = [[UILabel alloc] init];
     _title.backgroundColor = [UIColor clearColor];

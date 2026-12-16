@@ -8,6 +8,7 @@
 #include "exteria_links.h"
 #import "exteria_symbol.h"
 #import "exteria_theme.h"
+#import "exteria_platform.h"
 
 #define ROW_MIN 62.0
 #define STARS_ROW 56.0
@@ -37,7 +38,7 @@
         ExteriaClassicApplyMenuPlate(self, 10);
     } else {
         self.backgroundColor = ExteriaColorCard();
-        self.layer.cornerRadius = 14;
+        self.layer.cornerRadius = ExteriaThemeIsApple() ? 24 : 14;
     }
     _rows = [[NSMutableArray alloc] init];
     self.hidden = YES;
@@ -100,6 +101,13 @@ NSArray *ExteriaInfoMentions(NSString *text) {
         [row addSubview:value];
         [row addSubview:small];
         [row addTarget:self action:@selector(copyRow:event:) forControlEvents:UIControlEventTouchUpInside];
+        if (ExteriaThemeIsApple() && _rows.count) {
+            UIView *line = [[[UIView alloc] init] autorelease];
+            line.tag = 13;
+            line.userInteractionEnabled = NO;
+            line.backgroundColor = [ExteriaColorTitle() colorWithAlphaComponent:0.14];
+            [row addSubview:line];
+        }
         if (ExteriaThemeIsClassic() && _rows.count) {
             BOOL charcoal = ExteriaThemeIsDark();
             UIView *groove = [[[UIView alloc] init] autorelease];
@@ -156,7 +164,7 @@ NSArray *ExteriaInfoMentions(NSString *text) {
 - (CGFloat)rowHeight:(UIView *)row width:(CGFloat)width {
     ExteriaEmojiLabel *value = (ExteriaEmojiLabel *)[row viewWithTag:1];
     CGSize fit = [value sizeThatFits:CGSizeMake([self textWidthOfRow:row card:width], 400)];
-    return MAX(ROW_MIN, fit.height + 38);
+    return MAX(ExteriaThemeIsApple() ? 64 : ROW_MIN, fit.height + 38);
 }
 
 - (CGFloat)heightForWidth:(CGFloat)width {
@@ -176,8 +184,10 @@ NSArray *ExteriaInfoMentions(NSString *text) {
         CGSize fit = [value sizeThatFits:CGSizeMake(textWidth, 400)];
         CGFloat height = [self rowHeight:row width:width];
         row.frame = CGRectMake(0, y, width, height);
-        value.frame = CGRectMake(16, 10, textWidth, fit.height);
-        caption.frame = CGRectMake(16, 10 + fit.height + 2, textWidth, 16);
+        BOOL apple = ExteriaThemeIsApple();
+        value.frame = CGRectMake(16, apple ? 30 : 10, textWidth, fit.height);
+        caption.frame = CGRectMake(16, apple ? 11 : 10 + fit.height + 2, textWidth, 16);
+        if (apple) [row viewWithTag:13].frame = CGRectMake(16, 0, width - 16, 1 / ExteriaScreenScale());
         [row viewWithTag:3].frame = CGRectMake(width - CODE_SIDE - 4, (height - CODE_SIDE) / 2, CODE_SIDE, CODE_SIDE);
         [row viewWithTag:11].frame = CGRectMake(0, 0, width, 1);
         [row viewWithTag:12].frame = CGRectMake(0, 1, width, 1);

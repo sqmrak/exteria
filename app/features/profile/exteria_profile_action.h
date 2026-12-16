@@ -1,6 +1,7 @@
 #import <UIKit/UIKit.h>
 
 #import "exteria_symbol.h"
+#include "exteria_profile_layout.h"
 
 /* a card with a symbol over a caption, as on the profile of the signed in person; dims when it cannot be used */
 @interface ExteriaUserAction : UIControl {
@@ -8,6 +9,7 @@
     UILabel *_caption;
     ExteriaSymbol _symbol;
     UIColor *_ink;
+    UIView *_circle;
     UIView *_blur;
     UIImageView *_plate;
     UIColor *_ground;
@@ -27,6 +29,5 @@
 @property (nonatomic, readonly) NSString *captionText;
 @end
 
-/* puts the cards in rows of equal width: at most four to a row, and the rows as even as they can be (five make
-   three and two), so a caption keeps room on a 320 point screen */
+/* the apple circles share a row while they fit, other cards wrap after four */
 CGFloat ExteriaLayoutActions(NSArray *actions, CGFloat x, CGFloat y, CGFloat width, CGFloat height, CGFloat gap);

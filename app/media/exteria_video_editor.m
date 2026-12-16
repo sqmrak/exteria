@@ -1,4 +1,5 @@
 #import "exteria_video_editor.h"
+#import "exteria_apple_surface.h"
 #import "exteria_alert_view.h"
 
 #import <AVFoundation/AVFoundation.h>
@@ -130,7 +131,12 @@
     /* the mark of a paused picture, which comes back when the video stops and goes when it plays */
     _playBadge = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 72, 72)];
     _playBadge.userInteractionEnabled = NO;
-    _playBadge.backgroundColor = [UIColor colorWithWhite:0 alpha:0.45]; _playBadge.layer.cornerRadius = 36;
+    if (ExteriaThemeIsApple()) {
+        ExteriaAppleMediaSurface(_playBadge, 36);
+    } else {
+        _playBadge.backgroundColor = [UIColor colorWithWhite:0 alpha:0.45];
+        _playBadge.layer.cornerRadius = 36;
+    }
     UIImageView *glyph = [[[UIImageView alloc] initWithImage:ExteriaSymbolImage(ExteriaSymbolPlay, 30, [UIColor whiteColor])] autorelease];
     glyph.contentMode = UIViewContentModeCenter; glyph.frame = CGRectMake(4, 0, 72, 72);
     [_playBadge addSubview:glyph];
@@ -140,7 +146,7 @@
     _cancel = [self barButton:@"attach.cancel" symbol:ExteriaSymbolCross style:classic ? ExteriaEditorButtonPill : ExteriaEditorButtonRound action:@selector(cancel)];
     _done = [self barButton:@"media.done" symbol:ExteriaSymbolCheck style:ExteriaEditorButtonAccent action:@selector(done)]; _done.enabled = NO;
     _length = [[UILabel alloc] init]; _length.backgroundColor = [UIColor clearColor]; _length.textColor = [UIColor colorWithWhite:1 alpha:0.92];
-    _length.font = ExteriaFontSemibold(15); _length.textAlignment = (NSTextAlignment)ExteriaTextAlignmentCenter;
+    _length.font = ExteriaFontSemibold(15); _length.textAlignment = ExteriaTextAlignmentCenter;
     [_top.content addSubview:_length];
 
     _bottom = [[ExteriaEditorPanel alloc] init]; [self.view addSubview:_bottom];

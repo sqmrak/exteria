@@ -34,7 +34,7 @@ static BOOL ExteriaRowCompact(void) {
 #define RING_OUTSET 4.0
 #define ONLINE_SIDE 14.0
 #define ONLINE_BORDER 2.0
-#define SIDE_MARGIN (ExteriaThemeIsApple() ? 10.0 : 14.0)
+#define SIDE_MARGIN (ExteriaThemeIsApple() ? 16.0 : 14.0)
 #define BADGE_HEIGHT SCALED(ExteriaThemeIsApple() ? 20.0 : 18.0)
 #define ICON_SIZE 11.0
 #define FORWARD_SIDE 14.0
@@ -103,8 +103,8 @@ static BOOL ExteriaRowCompact(void) {
     /* the arrow before the preview of a forwarded message */
     UIImageView *_forwardIcon;
     UILabel *_badge;
-    UILabel *_mention;
-    UILabel *_reaction;
+    UIImageView *_mention;
+    UIImageView *_reaction;
     UIImageView *_pin;
     UIView *_line;
 }
@@ -280,9 +280,9 @@ static UILabel *ExteriaCellLabel(UIFont *font, UIColor *color, NSInteger alignme
     _markHit = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
     [_markHit addTarget:self action:@selector(markTapped:event:) forControlEvents:UIControlEventTouchUpInside];
     [_slider addSubview:_markHit];
-    _mutedIcon = [[UIImageView alloc] initWithImage:ExteriaSymbolImage(ExteriaSymbolBellSlash, 13, ExteriaColorMuted())];
+    _mutedIcon = [[UIImageView alloc] initWithImage:ExteriaThemeIsApple() ? ExteriaTintedAssetImage(@"apple-list-muted", 24, ExteriaColorMuted()) : ExteriaSymbolImage(ExteriaSymbolBellSlash, 13, ExteriaColorMuted())];
     [_slider addSubview:_mutedIcon];
-    _time = [ExteriaCellLabel(ExteriaFontRegular(ExteriaThemeIsApple() ? 13 : 12.5), ExteriaImportedThemeColor("chatList.dateText") ?: ExteriaColorSecondary(), ExteriaTextAlignmentRight) retain];
+    _time = [ExteriaCellLabel(ExteriaFontRegular(ExteriaThemeIsApple() ? 14 : 12.5), ExteriaImportedThemeColor("chatList.dateText") ?: ExteriaColorSecondary(), ExteriaTextAlignmentRight) retain];
     [_slider addSubview:_time];
     _checks = [[UIImageView alloc] init];
     [_slider addSubview:_checks];
@@ -300,29 +300,30 @@ static UILabel *ExteriaCellLabel(UIFont *font, UIColor *color, NSInteger alignme
     _forwardIcon = [[UIImageView alloc] init];
     _forwardIcon.hidden = YES;
     [_slider addSubview:_forwardIcon];
-    _badge = [ExteriaCellPill(ExteriaFontSemibold(ExteriaThemeIsApple() ? 13 : 11.5), [UIColor whiteColor], ExteriaTextAlignmentCenter) retain];
+    _badge = [ExteriaCellPill(ExteriaFontSemibold(ExteriaThemeIsApple() ? 12 : 11.5), [UIColor whiteColor], ExteriaTextAlignmentCenter) retain];
     _badge.layer.cornerRadius = BADGE_HEIGHT / 2;
     /* a label's own background is not cut by the corner radius on its own, which left the count in a square */
     _badge.layer.masksToBounds = YES;
     [_slider addSubview:_badge];
-    _mention = [ExteriaCellPill(ExteriaFontSemibold(ExteriaThemeIsApple() ? 13 : 11.5), [UIColor whiteColor], ExteriaTextAlignmentCenter) retain];
-    _mention.layer.cornerRadius = BADGE_HEIGHT / 2;
-    _mention.layer.masksToBounds = YES;
-    _mention.backgroundColor = ExteriaColorAccent();
-    /* the at sign is a picture set on the middle of the disc: the glyph of a font sits low and to the left in a label, whatever the alignment says */
-    UIImageView *atMark = [[[UIImageView alloc] initWithImage:ExteriaSymbolImage(ExteriaSymbolAt, 12, [UIColor whiteColor])] autorelease];
-    atMark.center = CGPointMake(BADGE_HEIGHT / 2, BADGE_HEIGHT / 2);
-    [_mention addSubview:atMark];
+    _mention = [[UIImageView alloc] init];
+    _reaction = [[UIImageView alloc] init];
+    if (ExteriaThemeIsApple()) {
+        _pin = [[UIImageView alloc] initWithImage:ExteriaTintedAssetImage(@"apple-list-pin", 20, ExteriaColorMuted())];
+    } else {
+        _mention.layer.cornerRadius = BADGE_HEIGHT / 2;
+        _mention.backgroundColor = ExteriaColorAccent();
+        UIImageView *atMark = [[[UIImageView alloc] initWithImage:ExteriaSymbolImage(ExteriaSymbolAt, 12, [UIColor whiteColor])] autorelease];
+        atMark.center = CGPointMake(BADGE_HEIGHT / 2, BADGE_HEIGHT / 2);
+        [_mention addSubview:atMark];
+        _reaction.layer.cornerRadius = BADGE_HEIGHT / 2;
+        _reaction.backgroundColor = [UIColor colorWithRed:230.0 / 255 green:62.0 / 255 blue:72.0 / 255 alpha:1];
+        UIImageView *heartMark = [[[UIImageView alloc] initWithImage:ExteriaSymbolImage(ExteriaSymbolHeart, 11, [UIColor whiteColor])] autorelease];
+        heartMark.center = CGPointMake(BADGE_HEIGHT / 2, BADGE_HEIGHT / 2);
+        [_reaction addSubview:heartMark];
+        _pin = [[UIImageView alloc] initWithImage:ExteriaSymbolImage(ExteriaSymbolPin, 14, ExteriaColorMuted())];
+    }
     [_slider addSubview:_mention];
-    _reaction = [ExteriaCellPill(ExteriaFontSemibold(ExteriaThemeIsApple() ? 13 : 11.5), [UIColor whiteColor], ExteriaTextAlignmentCenter) retain];
-    _reaction.layer.cornerRadius = BADGE_HEIGHT / 2;
-    _reaction.layer.masksToBounds = YES;
-    _reaction.backgroundColor = [UIColor colorWithRed:230.0 / 255 green:62.0 / 255 blue:72.0 / 255 alpha:1];
-    UIImageView *heartMark = [[[UIImageView alloc] initWithImage:ExteriaSymbolImage(ExteriaSymbolHeart, 11, [UIColor whiteColor])] autorelease];
-    heartMark.center = CGPointMake(BADGE_HEIGHT / 2, BADGE_HEIGHT / 2);
-    [_reaction addSubview:heartMark];
     [_slider addSubview:_reaction];
-    _pin = [[UIImageView alloc] initWithImage:ExteriaSymbolImage(ExteriaSymbolPin, 14, ExteriaColorMuted())];
     [_slider addSubview:_pin];
     _line = [[UIView alloc] init];
     _line.backgroundColor = ExteriaImportedThemeColor("chatList.itemSeparator") ?: ExteriaColorHairline();
@@ -444,7 +445,7 @@ static UILabel *ExteriaCellLabel(UIFont *font, UIColor *color, NSInteger alignme
     /* the chats of the archive are mostly muted, so their grey badge hardly says that something is unread: the name goes bold and the preview takes the color of the name.
        the archive row of the list, which counts the unread chats inside it, is dressed the same */
     BOOL archivedUnread = dialog.folderId == 1 && (dialog.unreadCount > 0 || dialog.unread);
-    CGFloat titleSize = ExteriaThemeIsApple() ? 17 : 15.5;
+    CGFloat titleSize = ExteriaThemeIsApple() ? 16 : 15.5;
     CGFloat previewSize = ExteriaThemeIsApple() ? 15 : 14;
     _title.font = archivedUnread ? ExteriaFontBold(titleSize) : ExteriaFontSemibold(titleSize);
     _preview.font = archivedUnread ? ExteriaFontSemibold(previewSize) : ExteriaFontRegular(previewSize);
@@ -466,7 +467,10 @@ static UILabel *ExteriaCellLabel(UIFont *font, UIColor *color, NSInteger alignme
     _typing.hidden = YES;
     [_thumb showFile:dialog.previewFile cache:_media];
     _forwardIcon.hidden = !dialog.forwarded;
-    if (dialog.forwarded) _forwardIcon.image = ExteriaSymbolImage(ExteriaSymbolForward, FORWARD_SIDE, ExteriaColorSecondary());
+    if (dialog.forwarded) {
+        _forwardIcon.image = ExteriaThemeIsApple() ? ExteriaTintedAssetImage(@"apple-list-forward", FORWARD_SIDE, ExteriaColorSecondary())
+                                                   : ExteriaSymbolImage(ExteriaSymbolForward, FORWARD_SIDE, ExteriaColorSecondary());
+    }
     if (dialog.outgoing && dialog.date > 0) {
         _checks.image = ExteriaCheckImage(dialog.read, ICON_SIZE, ExteriaImportedThemeColor("chatList.checkmark") ?: ExteriaColorAccent());
         _checks.hidden = NO;
@@ -481,6 +485,13 @@ static UILabel *ExteriaCellLabel(UIFont *font, UIColor *color, NSInteger alignme
     _badge.textColor = ExteriaImportedThemeColor(dialog.muted ? "chatList.unreadBadgeInactiveText" : "chatList.unreadBadgeActiveText") ?: [UIColor whiteColor];
     _mention.hidden = dialog.mentions <= 0;
     _reaction.hidden = dialog.reactions <= 0;
+    if (ExteriaThemeIsApple()) {
+        if (!_mention.hidden) _mention.image = ExteriaTintedAssetImage(@"apple-list-mention", BADGE_HEIGHT, _badge.backgroundColor);
+        if (!_reaction.hidden) {
+            UIColor *ink = dialog.muted ? _badge.backgroundColor : ExteriaColorBadgeRed();
+            _reaction.image = ExteriaTintedAssetImage(@"apple-list-reaction", BADGE_HEIGHT, ink);
+        }
+    }
     _pin.hidden = !dialog.pinned || showsBadge || !_mention.hidden || !_reaction.hidden;
     self.accessibilityLabel = forumTopic ? [NSString stringWithFormat:@"%@, %@, %@", dialog.title, dialog.forumTopicTitle, dialog.preview]
                                          : [NSString stringWithFormat:@"%@, %@", dialog.title, dialog.preview];
@@ -710,9 +721,11 @@ NSString *ExteriaDialogActionText(ExteriaDialogAction action) {
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGFloat width = self.contentView.bounds.size.width;
-    CGFloat textX = SIDE_MARGIN * 2 + AVATAR_SIZE;
+    BOOL apple = ExteriaThemeIsApple();
+    CGFloat avatarX = apple && _communityCapsules ? 10 : SIDE_MARGIN;
+    CGFloat textX = avatarX + AVATAR_SIZE + (apple ? 10 : SIDE_MARGIN);
     CGFloat hairline = 1.0 / ExteriaScreenScale();
-    _avatar.frame = CGRectMake(SIDE_MARGIN, _rowHeight > ROW_HEIGHT ? SCALED(10) : (ROW_HEIGHT - AVATAR_SIZE) / 2, AVATAR_SIZE, AVATAR_SIZE);
+    _avatar.frame = CGRectMake(avatarX, _rowHeight > ROW_HEIGHT ? SCALED(10) : (ROW_HEIGHT - AVATAR_SIZE) / 2, AVATAR_SIZE, AVATAR_SIZE);
     _topicIcon.frame = _avatar.frame;
     _storyRing.frame = CGRectInset(_avatar.frame, -RING_OUTSET, -RING_OUTSET);
     _onlineDot.frame = CGRectMake(CGRectGetMaxX(_avatar.frame) - ONLINE_SIDE + 1, CGRectGetMaxY(_avatar.frame) - ONLINE_SIDE + 1, ONLINE_SIDE, ONLINE_SIDE);
@@ -767,7 +780,7 @@ NSString *ExteriaDialogActionText(ExteriaDialogAction action) {
 
     CGSize timeSize = [_time sizeThatFits:CGSizeMake(120, SCALED(20))];
     CGFloat timeX = width - SIDE_MARGIN - timeSize.width;
-    _time.frame = CGRectMake(timeX, titleY + 1, timeSize.width, SCALED(18));
+    _time.frame = CGRectMake(timeX, titleY + (apple ? 2 : 1), timeSize.width, SCALED(18));
     CGFloat titleRight = timeX - 6;
     if (!_checks.hidden) {
         CGSize checkSize = _checks.image.size;
@@ -775,7 +788,9 @@ NSString *ExteriaDialogActionText(ExteriaDialogAction action) {
         _checks.frame = CGRectMake(checkX, titleY + 1 + (SCALED(18) - checkSize.height) / 2, checkSize.width, checkSize.height);
         titleRight = checkX - 6;
     }
-    CGFloat iconSpace = _mutedIcon.hidden ? 0 : _mutedIcon.image.size.width + 4;
+    /* the list mute mask includes its own left padding */
+    CGFloat muteGap = apple ? -1 : 4;
+    CGFloat iconSpace = _mutedIcon.hidden ? 0 : _mutedIcon.image.size.width + muteGap;
     CGFloat titleMax = MAX(0, titleRight - textX - iconSpace);
     CGSize titleSize = [_title sizeThatFits:CGSizeMake(titleMax, SCALED(20))];
     CGFloat titleWidth = MIN(titleSize.width, titleMax);
@@ -786,7 +801,7 @@ NSString *ExteriaDialogActionText(ExteriaDialogAction action) {
     CGFloat markWidth = markCount * 30.0;
     _markHit.hidden = !markCount || fullTitleWidth > titleMax;
     _markHit.frame = CGRectMake(textX + MAX(0, titleWidth - markWidth), titleY - 4, MIN(titleWidth, markWidth), 28);
-    _mutedIcon.frame = CGRectMake(textX + titleWidth + 4, titleY + (SCALED(20) - _mutedIcon.image.size.height) / 2,
+    _mutedIcon.frame = CGRectMake(textX + titleWidth + muteGap, titleY + (SCALED(20) - _mutedIcon.image.size.height) / 2,
                                   _mutedIcon.image.size.width, _mutedIcon.image.size.height);
 
     /* the topic of the last message stands in a capsule, and the topic before it follows in plain words as far as the row reaches */
@@ -816,7 +831,7 @@ NSString *ExteriaDialogActionText(ExteriaDialogAction action) {
     _pillChevron.frame = CGRectMake(messageRight - PILL_PAD - 12, pillY + (PILL_HEIGHT - 12) / 2, 12, 12);
 
     CGFloat markCenter = topicLine ? pillY + PILL_HEIGHT / 2 : previewY + (wraps ? SCALED(16) : SCALED(9));
-    if (ExteriaThemeIsApple() && !singleLine) markCenter = _rowHeight - SCALED(20);
+    if (apple && !singleLine) markCenter = _rowHeight - SCALED(17) - BADGE_HEIGHT / 2;
     CGFloat badgesRight = width - SIDE_MARGIN - (_badge.hidden ? 0 : badgeSize.width + 4);
     if (!_mention.hidden) {
         _mention.frame = CGRectMake(badgesRight - BADGE_HEIGHT, markCenter - BADGE_HEIGHT / 2, BADGE_HEIGHT, BADGE_HEIGHT);
@@ -835,7 +850,7 @@ NSString *ExteriaDialogActionText(ExteriaDialogAction action) {
     _forwardIcon.frame = CGRectMake(previewX + miniRoom, previewY + (ceil(_preview.font.lineHeight) + 1 - FORWARD_SIDE) / 2, FORWARD_SIDE, FORWARD_SIDE);
     _thumb.frame = CGRectMake(previewX + miniRoom + forwardRoom, previewY + (ceil(_preview.font.lineHeight) + 1 - [ExteriaPreviewThumb side]) / 2, [ExteriaPreviewThumb side], [ExteriaPreviewThumb side]);
     _mini.frame = CGRectMake(previewX, previewY + (ceil(_preview.font.lineHeight) + 1 - MINI_SIDE) / 2, MINI_SIDE, MINI_SIDE);
-    _line.frame = CGRectMake(textX, _rowHeight - hairline, width - textX, hairline);
+    _line.frame = CGRectMake(textX, _rowHeight - hairline, MAX(0, width - textX - (apple ? 16 : 0)), hairline);
     [self layoutSwipe];
 }
 

@@ -5,4 +5,5 @@
 @interface ExteriaSearchField : UITextField
 /* a field with the colors, the font and the magnifier of the modern style, as tall as height */
 + (ExteriaSearchField *)fieldWithPlaceholder:(NSString *)placeholder height:(CGFloat)height;
++ (UITextField *)listFieldWithPlaceholder:(NSString *)placeholder;
 @end

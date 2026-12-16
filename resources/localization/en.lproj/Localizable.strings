@@ -69,6 +69,7 @@
 "tab.contacts" = "Contacts";
 "tab.calls" = "Calls";
 "tab.settings" = "Settings";
+"chats.compose" = "New Message";
 "chats.search" = "Search chats";
 "chats.title" = "Exteria";
 "connecting.title" = "Connecting";
@@ -400,6 +401,8 @@
 "gifts.soldout.notice" = "This gift is sold out";
 "gifts.auction" = "This gift is sold by auction, which this app cannot do yet";
 "gifts.left" = "%d of %d left";
+"gifts.filter.stock" = "In Stock";
+"gifts.filter.limited" = "Limited";
 "gifts.limited" = "Limited";
 "gifts.send" = "Send a gift";
 "gifts.gift" = "Gift";
@@ -512,6 +515,9 @@
 "profile.channel.followers" = "%d followers";
 "profile.qr.nousername" = "Choose a username in the profile to get a QR code.";
 "profile.qr.copy" = "Copy link";
+"profile.qr.scan" = "Scan";
+"profile.qr.colors" = "Colors";
+"profile.qr.hint" = "Point the camera at a Telegram profile QR code";
 "profile.qr.day" = "Day";
 "profile.qr.night" = "Night";
 "emoji.premium.loading" = "Loading custom emoji…";
@@ -2142,6 +2148,7 @@
 "chat.saved.readonly" = "Only your own notes can be written to";
 "shiro.fail.title" = "Oops… the tunnel did not open ;(";
 "shiro.fail.retry" = "Try again";
+"shiro.fail.renew" = "New WARP account";
 "shiro.fail.copy" = "Copy logs";
 "shiro.fail.copied" = "Logs copied";
 "shiro.fail.off" = "Turn Shiro off";
@@ -2150,6 +2157,7 @@
 "shiro.why.account.refused" = "Cloudflare refused to create a Shiro account (code %d) ;( This usually passes: try later, or register once through an outside VPN.";
 "shiro.why.account.answer" = "Cloudflare answered the registration in a way the app did not expect, so no Shiro account was made :( Tap “Try again”; if it does not help, copy the logs and send them to the developer.";
 "shiro.why.account.roots" = "The app did not find the certificates to check Cloudflare with, so no Shiro account was made ;( Reinstall Exteria, and if that does not help, send the logs to the developer.";
+"shiro.why.account.storage" = "Exteria cannot read or save the Shiro account. Check free space and make sure the IPA and DEB are not both installed.";
 "shiro.why.account.other" = "The Shiro account was not made, and the reason is unclear :( Tap “Try again”, try another network, or register once through an outside VPN. If it keeps failing, copy the logs and send them to the developer.";
 "shiro.why.server" = "Could not connect to Cloudflare ;( It looks like your network blocks its address. Tap “Try again”, and if that does not help, try another network (Wi‑Fi or mobile) or an outside VPN.";
 "shiro.why.key" = "Cloudflare answered, but the key of the Shiro account did not fit :( Tap “Try again”: the account will be made anew.";

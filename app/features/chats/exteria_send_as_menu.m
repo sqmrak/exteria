@@ -72,7 +72,7 @@
     }
     [self addSubview:_card]; [host addSubview:self];
     _card.transform = CGAffineTransformMakeScale(ExteriaPopupScale(), ExteriaPopupScale()); _card.alpha = 0;
-    ExteriaAnimateView(_card, CGAffineTransformIdentity, 1, ExteriaPopupCurve(YES), nil);
+    ExteriaAnimateView(_card, CGAffineTransformIdentity, 1, ExteriaThemeIsApple() ? EXTERIA_MOTION_CONTEXT_APPLE_ENTER : ExteriaPopupCurve(YES), nil);
 }
 - (void)leave:(NSInteger)index {
     if (_closing) return;

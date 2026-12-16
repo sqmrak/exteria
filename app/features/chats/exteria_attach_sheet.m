@@ -1,4 +1,6 @@
 #import "exteria_attach_sheet.h"
+#import "exteria_apple_surface.h"
+#import "exteria_animation.h"
 #import "exteria_caption_view.h"
 #import "exteria_chat_settings.h"
 
@@ -27,7 +29,7 @@
 #define HEADER_HEIGHT 56.0
 #define HEADER_TAG 9201
 
-#define PANEL_RADIUS 14.0
+#define PANEL_RADIUS (ExteriaThemeIsApple() ? 28.0 : 14.0)
 /* the sheet comes and goes like the card of the Shiro screen: the same time, the same curves, the same throw that sends it away */
 #define SLIDE_SECONDS 0.3
 #define SETTLE_SECONDS 0.2
@@ -138,13 +140,18 @@ static UIImageView *ExteriaAttachClassicBackdrop(UIView *strip) {
     _title = [[UILabel alloc] init];
     _title.backgroundColor = [UIColor clearColor];
     _title.font = ExteriaThemeIsClassic() ? [UIFont boldSystemFontOfSize:19] : ExteriaFontBold(20);
+    if (ExteriaThemeIsApple()) {
+        _title.font = ExteriaFontSemibold(17);
+        _title.textAlignment = ExteriaTextAlignmentCenter;
+    }
     _title.textColor = ExteriaThemeIsClassic() ? [UIColor whiteColor] : ExteriaColorTitle();
     if (ExteriaThemeIsClassic()) {
         _title.shadowColor = [UIColor colorWithWhite:0 alpha:0.5];
         _title.shadowOffset = CGSizeMake(0, -1);
     }
     _more = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
-    [_more setImage:ExteriaSymbolImage(ExteriaSymbolEllipsisVertical, 24, ExteriaThemeIsClassic() ? [UIColor whiteColor] : ExteriaColorTitle()) forState:UIControlStateNormal];
+    if (ExteriaThemeIsApple()) ExteriaAppleSurface(_more, 22);
+    [_more setImage:ExteriaSymbolImage(ExteriaThemeIsApple() ? ExteriaSymbolEllipsis : ExteriaSymbolEllipsisVertical, 24, ExteriaThemeIsClassic() ? [UIColor whiteColor] : ExteriaColorTitle()) forState:UIControlStateNormal];
     [_more addTarget:self action:@selector(showMenu) forControlEvents:UIControlEventTouchUpInside];
     _more.accessibilityLabel = NSLocalizedString(@"attach.more", nil);
     _more.hidden = YES;
@@ -233,8 +240,9 @@ static UIImageView *ExteriaAttachClassicBackdrop(UIView *strip) {
         [_send setImage:ExteriaClassicRoundButtonImage(ExteriaSymbolSendArrow, SEND_SIDE, NO) forState:UIControlStateNormal];
         [_send setImage:ExteriaClassicRoundButtonImage(ExteriaSymbolSendArrow, SEND_SIDE, YES) forState:UIControlStateHighlighted];
     } else {
-        _send.backgroundColor = ExteriaColorAccent();
         _send.layer.cornerRadius = SEND_SIDE / 2;
+        if (ExteriaThemeIsApple()) ExteriaAppleSendFill(_send, YES);
+        else _send.backgroundColor = ExteriaColorAccent();
         [_send setImage:ExteriaSymbolImage(ExteriaSymbolSendArrow, 20, [UIColor whiteColor]) forState:UIControlStateNormal];
     }
     _send.accessibilityLabel = NSLocalizedString(@"attach.send", nil);
@@ -377,7 +385,8 @@ static UIImageView *ExteriaAttachClassicBackdrop(UIView *strip) {
     }
     _grabber.frame = CGRectMake(floor((width - GRABBER_WIDTH) / 2), 7, GRABBER_WIDTH, GRABBER_HEIGHT);
     _more.frame = CGRectMake(width - 52, 14, 44, 44);
-    _title.frame = CGRectMake(20, ExteriaThemeIsClassic() ? 8 : 16, width - 20 - 56, 40);
+    CGFloat titleLeft = ExteriaThemeIsApple() ? 56 : 20;
+    _title.frame = CGRectMake(titleLeft, ExteriaThemeIsClassic() ? 8 : 16, width - titleLeft - 56, 40);
     CGFloat bottom = _keyboard > 0 ? 0 : safe.bottom;
     BOOL picking = _selected.count > 0;
     /* the field grows with its lines up to five, and the bar with it */
@@ -710,8 +719,14 @@ static NSString *ExteriaAttachClockText(NSTimeInterval length) {
     [host addSubview:self]; [self layoutIfNeeded];
     _dim.alpha = 0;
     CGRect rest = _panel.frame;
-    _panel.frame = CGRectOffset(rest, 0, self.bounds.size.height - rest.origin.y);
-    [UIView animateWithDuration:ExteriaReduceMotionEnabled() ? 0 : SLIDE_SECONDS delay:0 options:UIViewAnimationOptionCurveEaseOut animations:^{ _dim.alpha = DIM_ALPHA; _panel.frame = rest; } completion:nil];
+    if (ExteriaThemeIsApple()) {
+        ExteriaAnimateView(_dim, CGAffineTransformIdentity, DIM_ALPHA, ExteriaSheetDimCurve(YES), nil);
+        _panel.transform = CGAffineTransformMakeTranslation(0, self.bounds.size.height - rest.origin.y);
+        ExteriaAnimateView(_panel, CGAffineTransformIdentity, 1, ExteriaSheetCurve(YES), nil);
+    } else {
+        _panel.frame = CGRectOffset(rest, 0, self.bounds.size.height - rest.origin.y);
+        [UIView animateWithDuration:ExteriaReduceMotionEnabled() ? 0 : SLIDE_SECONDS delay:0 options:UIViewAnimationOptionCurveEaseOut animations:^{ _dim.alpha = DIM_ALPHA; _panel.frame = rest; } completion:nil];
+    }
     [self loadGallery];
 }
 
@@ -719,6 +734,16 @@ static NSString *ExteriaAttachClockText(NSTimeInterval length) {
     if (_leaving) return;
     _leaving = YES; self.userInteractionEnabled = NO;
     [_caption resignFirstResponder];
+    if (ExteriaThemeIsApple()) {
+        CGFloat shift = self.bounds.size.height - CGRectGetMinY(_panel.frame);
+        ExteriaAnimateView(_dim, CGAffineTransformIdentity, 0, ExteriaSheetDimCurve(NO), nil);
+        ExteriaAnimateView(_panel, CGAffineTransformMakeTranslation(0, shift), 1, ExteriaSheetCurve(NO), ^(BOOL finished) {
+            (void)finished;
+            [self removeFromSuperview];
+            if (after) after();
+        });
+        return;
+    }
     /* from wherever the sheet is, so a throw does not snap back before it goes */
     [UIView animateWithDuration:ExteriaReduceMotionEnabled() ? 0 : SLIDE_SECONDS delay:0 options:UIViewAnimationOptionCurveEaseIn | UIViewAnimationOptionBeginFromCurrentState animations:^{
         _dim.alpha = 0;

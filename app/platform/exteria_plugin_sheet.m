@@ -1,4 +1,5 @@
 #import "exteria_plugin_sheet.h"
+#import "exteria_apple_surface.h"
 
 #import <QuartzCore/QuartzCore.h>
 #import "exteria_animation.h"
@@ -174,8 +175,7 @@ void ExteriaPluginSheetCloseAll(void) {
     [_dim addGestureRecognizer:[[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(close)] autorelease]];
     [root addSubview:_dim];
     _card = [[UIView alloc] init];
-    _card.backgroundColor = ExteriaColorCard();
-    _card.layer.cornerRadius = 28;
+    ExteriaPopupSurface(_card, 28, ExteriaColorCard());
     _card.clipsToBounds = NO;
     [root addSubview:_card];
     ExteriaAddDismissPan(_card, self, @selector(close));
@@ -187,11 +187,12 @@ void ExteriaPluginSheetCloseAll(void) {
     [_close setImage:ExteriaSymbolImage(ExteriaSymbolClose, 20, ExteriaColorAccent()) forState:UIControlStateNormal];
     _close.accessibilityLabel = NSLocalizedString(@"shiro.close", nil);
     [_close addTarget:self action:@selector(close) forControlEvents:UIControlEventTouchUpInside];
+    if (ExteriaThemeIsApple()) ExteriaAppleSurface(_close, 20);
     [_card addSubview:_close];
     _titleLabel = [[UILabel alloc] init];
     _titleLabel.backgroundColor = [UIColor clearColor];
     _titleLabel.textColor = ExteriaColorTitle();
-    _titleLabel.font = ExteriaFontSemibold(15);
+    _titleLabel.font = ExteriaFontSemibold(ExteriaThemeIsApple() ? 17 : 15);
     _titleLabel.textAlignment = ExteriaTextAlignmentCenter;
     _titleLabel.text = _sheetTitle;
     [_card addSubview:_titleLabel];
@@ -213,7 +214,7 @@ void ExteriaPluginSheetCloseAll(void) {
         BOOL circle = [key->slot isEqualToString:@"a"] || [key->slot isEqualToString:@"b"];
         /* the longer words of the small keys shrink to the key instead of ending in three dots */
         key.titleLabel.font = ExteriaFontSemibold(circle ? 16 : 12);
-        key.titleLabel.lineBreakMode = NSLineBreakByClipping;
+        key.titleLabel.lineBreakMode = UILineBreakModeClip;
         key.titleEdgeInsets = UIEdgeInsetsMake(0, 4, 0, 4);
         BOOL primary = [key->slot isEqualToString:@"a"];
         key.backgroundColor = primary ? ExteriaColorAccent() : ExteriaColorField();
@@ -270,7 +271,7 @@ void ExteriaPluginSheetCloseAll(void) {
     _dim.frame = self.view.bounds;
     ExteriaPlaceView(_card, CGRectMake(floor((size.width - width) / 2), top, width, size.height - top + 32));
     _handle.frame = CGRectMake(floor((width - 36) / 2), 6, 36, 4);
-    _close.frame = CGRectMake(4, 12, 44, 40);
+    _close.frame = ExteriaThemeIsApple() ? CGRectMake(10, 12, 40, 40) : CGRectMake(4, 12, 44, 40);
     _titleLabel.frame = CGRectMake(56, 12, width - 112, 40);
     CGFloat picture_h = floor(width * _aspect.height / _aspect.width);
     _screen.frame = CGRectMake(0, 56, width, picture_h);
@@ -287,8 +288,8 @@ void ExteriaPluginSheetCloseAll(void) {
     [self.view layoutIfNeeded];
     _card.transform = CGAffineTransformMakeTranslation(0, [self cardTravel]);
     _dim.alpha = 0;
-    ExteriaAnimateView(_card, CGAffineTransformIdentity, 1, ExteriaPopupCurve(YES), nil);
-    ExteriaAnimateView(_dim, CGAffineTransformIdentity, 0.45, ExteriaPopupCurve(YES), nil);
+    ExteriaAnimateView(_card, CGAffineTransformIdentity, 1, ExteriaSheetCurve(YES), nil);
+    ExteriaAnimateView(_dim, CGAffineTransformIdentity, 0.45, ExteriaSheetDimCurve(YES), nil);
 }
 
 #pragma mark frames
@@ -364,8 +365,8 @@ void ExteriaPluginSheetCloseAll(void) {
     [self releaseKeys];
     NSNumber *number = [NSNumber numberWithInteger:_number];
     ExteriaPluginsCallHost(@"sheet_closed", [NSArray arrayWithObject:number]);
-    ExteriaAnimateView(_dim, CGAffineTransformIdentity, 0, ExteriaPopupCurve(NO), nil);
-    ExteriaAnimateView(_card, CGAffineTransformMakeTranslation(0, [self cardTravel]), 1, ExteriaPopupCurve(NO), ^(BOOL finished) {
+    ExteriaAnimateView(_dim, CGAffineTransformIdentity, 0, ExteriaSheetDimCurve(NO), nil);
+    ExteriaAnimateView(_card, CGAffineTransformMakeTranslation(0, [self cardTravel]), 1, ExteriaSheetCurve(NO), ^(BOOL finished) {
         (void)finished;
         [self willMoveToParentViewController:nil];
         [self.view removeFromSuperview];

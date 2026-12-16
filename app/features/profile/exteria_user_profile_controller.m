@@ -191,6 +191,7 @@ static UILabel *ExteriaUserLabel(UIColor *color, UIFont *font, NSInteger alignme
 }
 
 - (void)buildBodyInView:(UIView *)root {
+    [self setProfileTitleProgress:0];
     _grid = [[ExteriaGiftGridView alloc] initWithMedia:self.media];
     _grid.avatars = self.avatars;
     _grid.delegate = self;
@@ -730,8 +731,8 @@ static UIColor *ExteriaDarkenedBackdrop(uint32_t rgb) {
     CGFloat contentWidth = MIN(width - 32, 460);
     CGFloat x = (width - contentWidth) / 2;
     BOOL apple = ExteriaThemeIsApple();
-    CGFloat avatarSide = apple ? 100 : AVATAR;
-    CGFloat actionHeight = apple ? 58 : ACTION_HEIGHT;
+    CGFloat avatarSide = apple ? EXTERIA_PROFILE_AVATAR : AVATAR;
+    CGFloat actionHeight = apple ? EXTERIA_PROFILE_ACTION_HEIGHT : ACTION_HEIGHT;
     CGFloat actionGap = apple ? 8 : 10;
     CGFloat y = apple ? 12 : 16;
     CGFloat wideHeight = _heroOpen ? _heroHeight : 0;
@@ -745,14 +746,18 @@ static UIColor *ExteriaDarkenedBackdrop(uint32_t rgb) {
     _storyRing.frame = CGRectInset(_avatar.frame, -outset, -outset);
     y += avatarSide + (apple ? 8 : 12);
     _name.font = apple ? ExteriaFontMedium(28) : ExteriaFontBold(22);
-    CGFloat nameHeight = MAX(apple ? 34 : 28, ceil([_name sizeThatFits:CGSizeMake(contentWidth, 200)].height));
-    _name.frame = CGRectMake(x, y, contentWidth, nameHeight);
-    [self placeStatusAnimation];
+    CGFloat nameWidth = apple ? MIN(width - 48, 460) : contentWidth;
+    CGFloat nameHeight = MAX(28, ceil([_name sizeThatFits:CGSizeMake(nameWidth, 200)].height));
+    if (apple) {
+        _name.numberOfLines = 2;
+        nameHeight = MIN(68, MAX(34, ceil([_name sizeThatFits:CGSizeMake(nameWidth, 68)].height)));
+    }
+    _name.frame = CGRectMake((width - nameWidth) / 2, y, nameWidth, nameHeight);
     CGFloat statusWidth = MIN(contentWidth - (_ratingBadge.hidden ? 0 : 28), ceil([_status sizeThatFits:CGSizeMake(contentWidth, 20)].width) + 8);
     CGFloat statusStart = (width - statusWidth - (_ratingBadge.hidden ? 0 : 28)) / 2;
-    _ratingBadge.frame = CGRectMake(statusStart, y + nameHeight + 2, 22, 20);
-    _status.frame = CGRectMake(statusStart + (_ratingBadge.hidden ? 0 : 28), y + nameHeight + 2, statusWidth, 20);
-    y += nameHeight + 22 + GAP + 4;
+    _ratingBadge.frame = CGRectMake(statusStart, y + nameHeight + (apple ? 1 : 2), apple ? 24 : 22, apple ? 24 : 20);
+    _status.frame = CGRectMake(statusStart + (_ratingBadge.hidden ? 0 : 28), y + nameHeight + (apple ? 3 : 2), statusWidth, 20);
+    y += nameHeight + (apple ? 40 : 22 + GAP + 4);
     NSMutableArray *actions = [NSMutableArray array];
     /* message, sound, call and video stand in one row; the gift is in the menu behind the dots */
     ExteriaUserAction *order[4] = {_messageAction, _soundAction, _callAction, _videoAction};
@@ -770,7 +775,7 @@ static UIColor *ExteriaDarkenedBackdrop(uint32_t rgb) {
     } else if (_heroOpen) {
         y = wideHeight + GAP;
     } else {
-        y += actionsHeight + GAP;
+        y += actionsHeight + (apple && actionsHeight > 0 ? 26 : GAP);
     }
     if (_backdrop) {
         /* the ground runs up under the bar and down behind the action cards */
@@ -816,16 +821,21 @@ static UIColor *ExteriaDarkenedBackdrop(uint32_t rgb) {
 - (void)layoutBody:(CGRect)body {
     /* the list runs under the bar when the head has a ground of its own, which then shows through the clear bar; the bar's height is the list's top inset */
     BOOL underBar = (_backdrop && !ExteriaThemeIsClassic()) || _heroUnderBar;
-    [_grid setFrame:underBar ? CGRectMake(body.origin.x, 0, body.size.width, CGRectGetMaxY(body)) : body topInset:underBar ? body.origin.y : 0];
+    BOOL apple = ExteriaThemeIsApple();
+    CGFloat inset = apple ? ExteriaLayoutInsets(self).top : (underBar ? body.origin.y : 0);
+    [_grid setFrame:(apple || underBar) ? CGRectMake(body.origin.x, 0, body.size.width, CGRectGetMaxY(body)) : body topInset:inset];
     _toast.frame = CGRectMake(CGRectGetMidX(body) - 80, body.origin.y + 12, 160, 28);
     [self layoutHead];
 }
 
 /* the bar fills once the head has moved a little under it, and clears again at the top */
 - (void)giftGrid:(ExteriaGiftGridView *)grid didScrollToOffset:(CGFloat)offset {
-    (void)grid;
     [_tabs hostDidScroll];
     [self heroFollowsPull:-(offset + _grid.topInset)];
+    if (ExteriaThemeIsApple()) {
+        [self setProfileTitleProgress:(offset + grid.topInset - 99) / 36];
+        return;
+    }
     if (!_backdrop || ExteriaThemeIsClassic()) return;
     [self setBarShaded:offset > -_grid.topInset + BAR_SHADE_AFTER animated:YES];
 }

@@ -345,7 +345,7 @@ static void ExteriaChartScale(int64_t maximum, int64_t *top, int64_t *step) {
             CGContextStrokePath(g);
         }
         NSString *name = [NSString stringWithUTF8String:chart->lines[i].name];
-        [name drawInRect:CGRectMake(chip.origin.x + 26, chip.origin.y + 6, chip.size.width - 32, 18) withFont:font lineBreakMode:NSLineBreakByTruncatingTail];
+        [name drawInRect:CGRectMake(chip.origin.x + 26, chip.origin.y + 6, chip.size.width - 32, 18) withFont:font lineBreakMode:UILineBreakModeTailTruncation];
     }
 }
 

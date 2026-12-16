@@ -11,7 +11,7 @@
 
 #define ROW_HEIGHT (ExteriaThemeIsApple() ? 56.0 : 64.0)
 #define AVATAR_SIZE (ExteriaThemeIsApple() ? 40.0 : 44.0)
-#define SIDE_MARGIN (ExteriaThemeIsApple() ? 12.0 : 14.0)
+#define SIDE_MARGIN (ExteriaThemeIsApple() ? 15.0 : 14.0)
 #define TAG_HEIGHT 26.0
 #define TAG_PADDING 12.0
 
@@ -73,10 +73,10 @@ static UILabel *ExteriaPersonLabel(UIFont *font, NSInteger alignment) {
     _avatar = [[ExteriaAvatarView alloc] init];
     if (ExteriaThemeIsApple()) _avatar.circular = YES;
     [self.contentView addSubview:_avatar];
-    _name = [ExteriaPersonEmojiLabel(ExteriaFontSemibold(ExteriaThemeIsApple() ? 17 : 16.5), ExteriaTextAlignmentLeft) retain];
+    _name = [ExteriaPersonEmojiLabel(ExteriaThemeIsApple() ? ExteriaFontMedium(17) : ExteriaFontSemibold(16.5), ExteriaTextAlignmentLeft) retain];
     _name.dropsUndrawable = YES;
     [self.contentView addSubview:_name];
-    _subtitle = [ExteriaPersonEmojiLabel(ExteriaFontRegular(14), ExteriaTextAlignmentLeft) retain];
+    _subtitle = [ExteriaPersonEmojiLabel(ExteriaFontRegular(ExteriaThemeIsApple() ? 13 : 14), ExteriaTextAlignmentLeft) retain];
     [self.contentView addSubview:_subtitle];
     _trailing = [ExteriaPersonLabel(ExteriaFontRegular(13.5), ExteriaTextAlignmentRight) retain];
     _trailing.textColor = ExteriaColorSecondary();
@@ -162,7 +162,7 @@ static UILabel *ExteriaPersonLabel(UIFont *font, NSInteger alignment) {
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGFloat width = self.contentView.bounds.size.width;
-    CGFloat textX = SIDE_MARGIN * 2 + AVATAR_SIZE - 2;
+    CGFloat textX = ExteriaThemeIsApple() ? 65 : SIDE_MARGIN * 2 + AVATAR_SIZE - 2;
     CGFloat hairline = 1.0 / ExteriaScreenScale();
     _avatar.frame = CGRectMake(SIDE_MARGIN, (ROW_HEIGHT - AVATAR_SIZE) / 2, AVATAR_SIZE, AVATAR_SIZE);
     CGFloat right = width - SIDE_MARGIN;

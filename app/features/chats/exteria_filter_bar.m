@@ -8,6 +8,8 @@
 #import "exteria_animation.h"
 #import "exteria_classic_chrome.h"
 #import "exteria_folder_icon.h"
+#import "exteria_platform.h"
+#include "exteria_tab_width.h"
 
 #define CHIP_HEIGHT 32.0
 #define CHIP_GAP (ExteriaThemeIsApple() ? 0.0 : 8.0)
@@ -53,6 +55,7 @@
     self.accessibilityTraits = UIAccessibilityTraitButton;
     _title = [[ExteriaEmojiLabel alloc] init];
     _title.backgroundColor = [UIColor clearColor];
+    _title.userInteractionEnabled = NO;
     _title.text = title;
     _title.font = ExteriaThemeIsApple() ? ExteriaFontSemibold(15) : ExteriaFontMedium(15);
     [self addSubview:_title];
@@ -136,14 +139,15 @@
 
 - (void)setCount:(NSInteger)count {
     _badge.hidden = count <= 0;
+    self.accessibilityValue = count > 0 ? [NSString stringWithFormat:@"%ld", (long)count] : nil;
     _badge.text = count > 99 ? @"99+" : [NSString stringWithFormat:@"%ld", (long)count];
     [self setNeedsLayout];
 }
 
 - (CGFloat)badgeWidth {
     if (_badge.hidden) return 0;
-    [_badge sizeToFit];
-    return MAX(CHIP_BADGE_HEIGHT, _badge.frame.size.width + 10);
+    CGSize size = [_badge sizeThatFits:CGSizeMake(2048, CHIP_BADGE_HEIGHT)];
+    return MAX(CHIP_BADGE_HEIGHT, ceil(size.width) + 10);
 }
 
 - (CGFloat)fittingWidth {
@@ -165,6 +169,7 @@
     CGFloat badge = [self badgeWidth];
     BOOL icon = [self showsIcon], title = [self showsTitle];
     CGFloat x = icon && !title ? CHIP_ICON_ONLY_PADDING : CHIP_PADDING;
+    if (ExteriaThemeIsApple()) x += floor((self.bounds.size.width - [self fittingWidth]) / 2);
     _icon.frame = CGRectMake(x, (CHIP_HEIGHT - CHIP_ICON_SIDE) / 2, CHIP_ICON_SIDE, CHIP_ICON_SIDE);
     if (icon) x += CHIP_ICON_SIDE + (title ? CHIP_ICON_GAP : 0);
     _title.frame = CGRectMake(x, (CHIP_HEIGHT - titleSize.height) / 2, ceil(titleSize.width), titleSize.height);
@@ -178,7 +183,7 @@
     UIScrollView *_scroll;
     NSMutableArray *_chips;
     BOOL _revealSelection;
-    UIView *_underline;
+    UIView *_selection;
     ExteriaFolderTabStyle _tabStyle;
 }
 @end
@@ -199,11 +204,11 @@
     _scroll.scrollsToTop = NO;
     [self addSubview:_scroll];
     if (ExteriaThemeIsApple()) {
-        _underline = [[UIView alloc] init];
-        _underline.backgroundColor = ExteriaColorAccent();
-        _underline.layer.cornerRadius = 1.5;
-        _underline.userInteractionEnabled = NO;
-        [_scroll addSubview:_underline];
+        _selection = [[UIView alloc] init];
+        _selection.backgroundColor = [ExteriaColorAccent() colorWithAlphaComponent:ExteriaThemeIsDark() ? 0.22 : 0.12];
+        _selection.layer.cornerRadius = CHIP_HEIGHT / 2;
+        _selection.userInteractionEnabled = NO;
+        [_scroll addSubview:_selection];
     }
     _chips = [[NSMutableArray alloc] init];
     _tabStyle = ExteriaFolderTabStyleStored();
@@ -219,7 +224,7 @@
 }
 
 - (void)dealloc {
-    [_underline release];
+    [_selection release];
     [_scroll release];
     [_chips release];
     [super dealloc];
@@ -280,38 +285,64 @@
     NSInteger index = (NSInteger)[_chips indexOfObject:chip];
     if (index == _selectedIndex) return;
     [self setSelectedIndex:index];
-    chip.transform = CGAffineTransformMakeScale(0.94, 0.94);
-    ExteriaAnimateView(chip, CGAffineTransformIdentity, 1, EXTERIA_MOTION_SPRING, nil);
+    if (!_selection) {
+        chip.transform = CGAffineTransformMakeScale(0.94, 0.94);
+        ExteriaAnimateView(chip, CGAffineTransformIdentity, 1, EXTERIA_MOTION_SPRING, nil);
+    }
     [_delegate filterBar:self didSelectIndex:index];
 }
 
 - (void)layoutSubviews {
     [super layoutSubviews];
+    if (_selection && _scroll.bounds.size.width != self.bounds.size.width) _revealSelection = YES;
     _scroll.frame = self.bounds;
-    CGFloat inset = _underline ? 6 : 16;
+    CGFloat inset = _selection ? 10 : 16;
     CGFloat x = inset;
     CGFloat y = (self.bounds.size.height - CHIP_HEIGHT) / 2;
-    for (ExteriaChip *chip in _chips) {
-        CGFloat width = [chip fittingWidth];
-        chip.frame = CGRectMake(x, y, width, CHIP_HEIGHT);
+    /* overflowing strips keep their natural widths and scroll */
+    double widths[128];
+    double common = 0;
+    if (_selection && _chips.count <= sizeof(widths) / sizeof(widths[0])) {
+        for (NSUInteger i = 0; i < _chips.count; ++i) widths[i] = [[_chips objectAtIndex:i] fittingWidth];
+        CGFloat room = self.bounds.size.width - 2 * inset;
+        CGFloat span = MIN(room, 160 * (CGFloat)_chips.count);
+        common = exteria_tab_common_width(widths, _chips.count, span);
+        if (common > 0) x += floor((room - span) / 2);
+    }
+    for (NSUInteger i = 0; i < _chips.count; ++i) {
+        ExteriaChip *chip = [_chips objectAtIndex:i];
+        CGFloat width = common > 0 ? MAX(widths[i], common) : [chip fittingWidth];
+        CGFloat edge = _selection ? round(x) : x;
+        CGFloat right = _selection ? round(x + width) : x + width;
+        chip.frame = CGRectMake(edge, y, right - edge, CHIP_HEIGHT);
         x += width + CHIP_GAP;
     }
     _scroll.contentSize = CGSizeMake(MAX(0, x - CHIP_GAP + inset), self.bounds.size.height);
-    if (_underline) {
-        _underline.hidden = _selectedIndex < 0 || (NSUInteger)_selectedIndex >= _chips.count;
-        if (!_underline.hidden) {
+    if (_selection) {
+        _selection.hidden = _selectedIndex < 0 || (NSUInteger)_selectedIndex >= _chips.count;
+        if (!_selection.hidden) {
             UIView *chip = [_chips objectAtIndex:(NSUInteger)_selectedIndex];
-            BOOL slide = _revealSelection && _underline.bounds.size.width > 0;
-            _underline.bounds = CGRectMake(0, 0, MAX(16, chip.bounds.size.width - 16), 3);
-            CGPoint center = CGPointMake(chip.center.x, self.bounds.size.height - 1.5);
-            if (slide) ExteriaAnimatePosition(_underline, center, EXTERIA_MOTION_APPLE_PEEK);
-            else _underline.center = center;
+            BOOL slide = _revealSelection && _selection.bounds.size.width > 0 && self.window && !ExteriaReduceMotionEnabled();
+            if (slide && [UIView areAnimationsEnabled]) {
+                CALayer *layer = _selection.layer;
+                CALayer *shown = [layer presentationLayer] ?: layer;
+                CABasicAnimation *width = [CABasicAnimation animationWithKeyPath:@"bounds.size.width"];
+                width.fromValue = [NSNumber numberWithDouble:shown.bounds.size.width];
+                width.toValue = [NSNumber numberWithDouble:chip.bounds.size.width];
+                width.duration = exteria_motion_duration(EXTERIA_MOTION_APPLE_COMPONENT);
+                width.timingFunction = [CAMediaTimingFunction functionWithControlPoints:0.38f:0.7f:0.125f:1];
+                _selection.bounds = chip.bounds;
+                [layer addAnimation:width forKey:@"exteria.tab.width"];
+                ExteriaAnimatePosition(_selection, chip.center, EXTERIA_MOTION_APPLE_COMPONENT);
+            } else {
+                _selection.frame = chip.frame;
+            }
         }
     }
     if (_revealSelection && self.bounds.size.width > 0 && _selectedIndex >= 0 && (NSUInteger)_selectedIndex < _chips.count) {
         _revealSelection = NO;
         UIView *selected = [_chips objectAtIndex:(NSUInteger)_selectedIndex];
-        [_scroll scrollRectToVisible:CGRectInset(selected.frame, -16, 0) animated:self.window != nil];
+        [_scroll scrollRectToVisible:CGRectInset(selected.frame, -16, 0) animated:self.window != nil && !ExteriaReduceMotionEnabled()];
     }
 }
 

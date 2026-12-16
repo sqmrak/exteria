@@ -7,5 +7,6 @@
 
 /* the swipe back from the left edge of the screen */
 @interface ExteriaBackSwipe : NSObject
++ (id)animationFrom:(UIViewController *)from to:(UIViewController *)to popping:(BOOL)popping;
 - (id)initWithNavigationController:(UINavigationController *)navigation;
 @end

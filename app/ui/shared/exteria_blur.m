@@ -63,6 +63,7 @@ UIView *ExteriaSystemBlur(BOOL dark) {
 }
 
 UIView *ExteriaBlurBackdrop(UIView *host, CGRect bounds) {
+    if (ExteriaThemeIsApple() && ExteriaThemeAppleOpaque()) return nil;
     UIView *blur = ExteriaSystemBlur(ExteriaThemeIsDark());
     if (blur) {
         blur.frame = bounds;

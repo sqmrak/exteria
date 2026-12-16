@@ -1,6 +1,7 @@
 #import "exteria_logs_controller.h"
 
 #import <QuartzCore/QuartzCore.h>
+#import <dlfcn.h>
 
 #include "exteria_zipw.h"
 
@@ -184,17 +185,21 @@ static UIColor *ExteriaLogLineColor(NSString *line) {
         [_card addSubview:_text];
     }
     _card.backgroundColor = ExteriaColorCard();
-    if (!plain && [_text respondsToSelector:@selector(setAttributedText:)]) {
+    /* ios 5 only supports plain text in UITextView */
+    NSString **fontKey = dlsym(RTLD_DEFAULT, "NSFontAttributeName");
+    NSString **colorKey = dlsym(RTLD_DEFAULT, "NSForegroundColorAttributeName");
+    SEL setter = NSSelectorFromString(@"setAttributedText:");
+    if (!plain && fontKey && *fontKey && colorKey && *colorKey && [_text respondsToSelector:setter]) {
         NSMutableAttributedString *styled = [[[NSMutableAttributedString alloc] init] autorelease];
-        NSDictionary *dim = [NSDictionary dictionaryWithObjectsAndKeys:font, NSFontAttributeName, ExteriaColorSecondary(), NSForegroundColorAttributeName, nil];
+        NSDictionary *dim = [NSDictionary dictionaryWithObjectsAndKeys:font, *fontKey, ExteriaColorSecondary(), *colorKey, nil];
         for (NSString *line in [text componentsSeparatedByString:@"\n"]) {
-            NSDictionary *attributes = [NSDictionary dictionaryWithObjectsAndKeys:font, NSFontAttributeName, ExteriaLogLineColor(line), NSForegroundColorAttributeName, nil];
+            NSDictionary *attributes = [NSDictionary dictionaryWithObjectsAndKeys:font, *fontKey, ExteriaLogLineColor(line), *colorKey, nil];
             /* the "exteria:" lead that every line of the app carries is quieter than what follows it */
             NSRange lead = [line hasPrefix:@"exteria:"] ? NSMakeRange(0, 8) : NSMakeRange(0, 0);
             [styled appendAttributedString:[[[NSAttributedString alloc] initWithString:[line substringToIndex:lead.length] attributes:dim] autorelease]];
             [styled appendAttributedString:[[[NSAttributedString alloc] initWithString:[[line substringFromIndex:lead.length] stringByAppendingString:@"\n"] attributes:attributes] autorelease]];
         }
-        _text.attributedText = styled;
+        [_text performSelector:setter withObject:styled];
     } else {
         _text.font = font;
         _text.textColor = plain ? ExteriaColorSecondary() : ExteriaColorTitle();

@@ -12,6 +12,7 @@
 #import "exteria_name_badge.h"
 #import "exteria_platform.h"
 #import "exteria_theme.h"
+#include "exteria_motion.h"
 
 #define CARD_MAX_WIDTH 420.0
 #define CARD_SIDE 8.0
@@ -113,6 +114,8 @@ static ExteriaInAppBanner *ExteriaShownBanner;
     ExteriaShownBanner = [banner retain];
     if (classic && !ExteriaReduceMotionEnabled()) {
         [banner dropWithBounce];
+    } else if (ExteriaThemeIsApple()) {
+        [banner animateBannerIn:YES];
     } else if (!classic) {
         banner.transform = CGAffineTransformMakeTranslation(0, -(top + height + 20));
         [UIView animateWithDuration:ExteriaReduceMotionEnabled() ? 0 : SLIDE_SECONDS delay:0 options:UIViewAnimationOptionCurveEaseOut
@@ -256,6 +259,34 @@ static ExteriaInAppBanner *ExteriaShownBanner;
     _body.frame = CGRectMake(left, textTop + (classic ? 18 : 20), width, _picture ? 40 : (classic ? 32 : 28));
 }
 
+- (void)animateBannerIn:(BOOL)entering {
+    if (ExteriaReduceMotionEnabled() || ![UIView areAnimationsEnabled]) {
+        if (!entering) [self removeNow];
+        return;
+    }
+    CALayer *shown = [self.layer presentationLayer] ?: self.layer;
+    CGAffineTransform from = CATransform3DGetAffineTransform(shown.transform);
+    CGFloat height = self.bounds.size.height;
+    if (entering) from = CGAffineTransformMake(0.19, 0, 0, 0.19, 0, -self.center.y - height / 2);
+    CGAffineTransform to = entering ? CGAffineTransformIdentity : CGAffineTransformMake(0.19, 0, 0, 0.19, 0, -self.center.y - height);
+    NSMutableArray *values = [NSMutableArray arrayWithCapacity:73];
+    for (int i = 0; i <= 72; ++i) {
+        exteria_banner_motion step = exteria_motion_banner(i / 60.0);
+        CGAffineTransform frame = CGAffineTransformMake(from.a + (to.a - from.a) * step.width, 0, 0,
+            from.d + (to.d - from.d) * step.height, from.tx * (1 - step.position), from.ty + (to.ty - from.ty) * step.position);
+        [values addObject:[NSValue valueWithCATransform3D:CATransform3DMakeAffineTransform(frame)]];
+    }
+    CAKeyframeAnimation *animation = [CAKeyframeAnimation animationWithKeyPath:@"transform"];
+    animation.values = values;
+    animation.duration = 1.2;
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    if (!entering) [CATransaction setCompletionBlock:^{ [self removeNow]; }];
+    self.transform = to;
+    [self.layer addAnimation:animation forKey:@"exteria.banner"];
+    [CATransaction commit];
+}
+
 /* the classic bar falls from the top edge, sinks a little past its place and rises back, then the picture pops and a sheen runs over the bar */
 - (void)dropWithBounce {
     CGFloat height = self.bounds.size.height;
@@ -322,6 +353,11 @@ static ExteriaInAppBanner *ExteriaShownBanner;
     if (_leaving) return;
     _leaving = YES;
     [NSObject cancelPreviousPerformRequestsWithTarget:self];
+    if (ExteriaThemeIsApple()) {
+        self.userInteractionEnabled = NO;
+        [self animateBannerIn:NO];
+        return;
+    }
     [UIView animateWithDuration:ExteriaReduceMotionEnabled() ? 0 : SLIDE_SECONDS delay:0 options:UIViewAnimationOptionCurveEaseIn
                      animations:^{ self.transform = CGAffineTransformMakeTranslation(0, -(self.frame.origin.y + self.bounds.size.height + 20)); }
                      completion:^(BOOL finished) {
@@ -347,6 +383,7 @@ static ExteriaInAppBanner *ExteriaShownBanner;
     CGFloat width = MAX(1, self.bounds.size.width);
     switch (pan.state) {
     case UIGestureRecognizerStateBegan:
+        [self.layer removeAnimationForKey:@"exteria.banner"];
         /* the timer must not take the card from under the finger */
         [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(leave) object:nil];
         break;

@@ -4,7 +4,7 @@
 #import "exteria_string_drawing.h"
 #import "exteria_lite_mode.h"
 #import "exteria_animation.h"
-#import "exteria_apple_surface.h"
+#import "exteria_search_field.h"
 
 #import <QuartzCore/QuartzCore.h>
 
@@ -25,7 +25,7 @@
 #import "exteria_weak_reference.h"
 
 #define BAR_HEIGHT 44.0
-#define FIELD_HEIGHT 38.0
+#define FIELD_HEIGHT (ExteriaThemeIsApple() ? 36.0 : 38.0)
 #define CHIPS_HEIGHT 44.0
 #define ROW_HEIGHT (ExteriaThemeIsApple() ? 56.0 : 64.0)
 #define PEERS_HEIGHT 104.0
@@ -93,11 +93,11 @@ static exteria_search_kind ExteriaServerKindOfTab(NSInteger tab) {
     _avatar = [[ExteriaAvatarView alloc] init];
     [self.contentView addSubview:_avatar];
     _title = [[ExteriaEmojiLabel alloc] init];
-    _title.font = ExteriaFontSemibold(ExteriaThemeIsApple() ? 17 : 16);
+    _title.font = ExteriaThemeIsApple() ? ExteriaFontMedium(17) : ExteriaFontSemibold(16);
     _title.textColor = ExteriaColorTitle();
     [self.contentView addSubview:_title];
     _subtitle = [[ExteriaEmojiLabel alloc] init];
-    _subtitle.font = ExteriaFontRegular(14);
+    _subtitle.font = ExteriaFontRegular(ExteriaThemeIsApple() ? 13 : 14);
     _subtitle.textColor = ExteriaColorSecondary();
     [self.contentView addSubview:_subtitle];
     _date = [[UILabel alloc] init];
@@ -161,8 +161,8 @@ static NSArray *ExteriaSearchMarks(NSString *text, NSString *words) {
     BOOL apple = ExteriaThemeIsApple();
     CGFloat side = apple ? 40 : 48;
     CGFloat top = (ROW_HEIGHT - 42) / 2;
-    _avatar.frame = CGRectMake(apple ? 12 : 14, (ROW_HEIGHT - side) / 2, side, side);
-    CGFloat textX = apple ? 62 : 76;
+    _avatar.frame = CGRectMake(apple ? 15 : 14, (ROW_HEIGHT - side) / 2, side, side);
+    CGFloat textX = apple ? 65 : 76;
     CGFloat dateWidth = _date.text.length ? 64 : 0;
     _date.frame = CGRectMake(width - 14 - dateWidth, top + 2, dateWidth, 18);
     _title.frame = CGRectMake(textX, top, MAX(0, width - textX - 14 - (dateWidth ? dateWidth + 6 : 0)), 21);
@@ -338,26 +338,27 @@ static NSArray *ExteriaSearchMarks(NSString *text, NSString *words) {
     root.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     self.view = root;
 
-    _field = [[UITextField alloc] init];
-    if (ExteriaThemeIsApple()) ExteriaAppleSurface(_field, 10);
-    else {
+    if (ExteriaThemeIsApple()) {
+        _field = [[ExteriaSearchField fieldWithPlaceholder:NSLocalizedString(@"chats.search", nil) height:FIELD_HEIGHT] retain];
+    } else {
+        _field = [[UITextField alloc] init];
         _field.backgroundColor = ExteriaColorField();
         _field.layer.cornerRadius = FIELD_HEIGHT / 2;
+        _field.placeholder = NSLocalizedString(@"chats.search", nil);
+        _field.font = ExteriaFontRegular(16);
+        _field.textColor = ExteriaColorTitle();
+        _field.autocorrectionType = UITextAutocorrectionTypeNo;
+        _field.keyboardAppearance = ExteriaThemeIsDark() ? UIKeyboardAppearanceAlert : UIKeyboardAppearanceDefault;
+        _field.clearButtonMode = UITextFieldViewModeWhileEditing;
+        _field.contentVerticalAlignment = UIControlContentVerticalAlignmentCenter;
+        UIImageView *glass = [[[UIImageView alloc] initWithImage:ExteriaSymbolImage(ExteriaSymbolMagnifier, 16, ExteriaColorMuted())] autorelease];
+        glass.contentMode = UIViewContentModeCenter;
+        glass.frame = CGRectMake(0, 0, 38, FIELD_HEIGHT);
+        _field.leftView = glass;
+        _field.leftViewMode = UITextFieldViewModeAlways;
     }
     _field.delegate = self;
-    _field.placeholder = NSLocalizedString(@"chats.search", nil);
-    _field.font = ExteriaFontRegular(16);
-    _field.textColor = ExteriaColorTitle();
-    _field.autocorrectionType = UITextAutocorrectionTypeNo;
     _field.returnKeyType = UIReturnKeySearch;
-    _field.keyboardAppearance = ExteriaThemeIsDark() ? UIKeyboardAppearanceAlert : UIKeyboardAppearanceDefault;
-    _field.clearButtonMode = UITextFieldViewModeWhileEditing;
-    _field.contentVerticalAlignment = UIControlContentVerticalAlignmentCenter;
-    UIImageView *glass = [[[UIImageView alloc] initWithImage:ExteriaSymbolImage(ExteriaSymbolMagnifier, 16, ExteriaColorMuted())] autorelease];
-    glass.contentMode = UIViewContentModeCenter;
-    glass.frame = CGRectMake(0, 0, 38, FIELD_HEIGHT);
-    _field.leftView = glass;
-    _field.leftViewMode = UITextFieldViewModeAlways;
     [_field addTarget:self action:@selector(textChanged) forControlEvents:UIControlEventEditingChanged];
     [root addSubview:_field];
 
@@ -453,7 +454,7 @@ static NSArray *ExteriaSearchMarks(NSString *text, NSString *words) {
     CGRect column = ExteriaContentColumn(size, insets, EXTERIA_COLUMN_LIST);
     CGFloat left = column.origin.x, width = column.size.width, edge = CGRectGetMaxX(column);
     CGFloat top = insets.top + 6;
-    CGFloat margin = ExteriaThemeIsApple() ? 10 : 14;
+    CGFloat margin = ExteriaThemeIsApple() ? 16 : 14;
     _field.frame = CGRectMake(left + margin, top, MAX(0, width - margin - 90), FIELD_HEIGHT);
     /* the cancel stands on the line of the field; the button keeps 14 points of padding at its right end, the margin the field has on the left */
     _cancel.frame = CGRectMake(CGRectGetMaxX(_field.frame), top, edge - CGRectGetMaxX(_field.frame), FIELD_HEIGHT);

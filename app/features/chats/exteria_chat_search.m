@@ -32,7 +32,6 @@
         [_cancel addTarget:self action:@selector(cancelPressed) forControlEvents:UIControlEventTouchUpInside];
         if (ExteriaThemeIsApple()) {
             self.backgroundColor = [UIColor clearColor];
-            ExteriaAppleSurface(_field, BAR_FIELD_HEIGHT / 2);
             ExteriaAppleSurface(_cancel, BAR_FIELD_HEIGHT / 2);
         }
         [self addSubview:_cancel];

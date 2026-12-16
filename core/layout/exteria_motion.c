@@ -20,6 +20,14 @@ static double bezier(double time, double x1, double y1, double x2, double y2) {
 
 double exteria_motion_duration(exteria_motion_curve curve) {
     switch (curve) {
+    case EXTERIA_MOTION_APPLE_COMPONENT:
+    case EXTERIA_MOTION_APPLE_ALERT: return 0.4;
+    case EXTERIA_MOTION_APPLE_LINEAR: return 0.2;
+    case EXTERIA_MOTION_APPLE_SHEET_EXIT: return 0.25;
+    case EXTERIA_MOTION_APPLE_DIM: return 0.3;
+    case EXTERIA_MOTION_APPLE_ACTION_ENTER: return 0.5;
+    case EXTERIA_MOTION_APPLE_ACTION_EXIT: return 0.35;
+    case EXTERIA_MOTION_APPLE_NAVIGATION: return 0.55;
     case EXTERIA_MOTION_ENTER: return 0.32;
     case EXTERIA_MOTION_EXIT: return 0.18;
     case EXTERIA_MOTION_SPRING: return 0.48;
@@ -49,6 +57,18 @@ static double spring(double seconds, double stiffness, double damping) {
         (cos(oscillation * seconds) + decay / oscillation * sin(oscillation * seconds));
 }
 
+exteria_banner_motion exteria_motion_banner(double seconds) {
+    if (!isfinite(seconds) || seconds <= 0) return (exteria_banner_motion){0, 0, 0};
+    if (seconds >= 1.2) return (exteria_banner_motion){1, 1, 1};
+    double turn = 2 * acos(-1.0);
+    double x = turn / 0.728, y = turn / 0.48669, position = turn / 0.62832;
+    return (exteria_banner_motion){
+        spring(seconds, x * x, 0.69762),
+        spring(seconds, y * y, 0.62275),
+        spring(seconds, position * position, 0.63333)
+    };
+}
+
 double exteria_motion_progress(exteria_motion_curve curve, double time) {
     if (exteria_motion_duration(curve) == 0.0) return 0.0;
     if (!isfinite(time) || time <= 0.0) return 0.0;
@@ -68,6 +88,22 @@ double exteria_motion_progress(exteria_motion_curve curve, double time) {
         double duration = exteria_motion_duration(curve);
         return spring(time * duration, 650.0, 0.85) / spring(duration, 650.0, 0.85);
     }
+    case EXTERIA_MOTION_APPLE_COMPONENT:
+    case EXTERIA_MOTION_APPLE_ALERT:
+        return bezier(time, 0.38, 0.7, 0.125, 1.0);
+    case EXTERIA_MOTION_APPLE_LINEAR: return time;
+    case EXTERIA_MOTION_APPLE_NAVIGATION: {
+        double phase = (2 * acos(-1.0) / 0.3) * time * exteria_motion_duration(curve);
+        return 1 - (1 + phase) * exp(-phase);
+    }
+    case EXTERIA_MOTION_APPLE_ACTION_ENTER: {
+        /* core animation caps the damping ratio at one for the half-second spring */
+        double phase = sqrt(1000.0 / 3.0) * 0.5;
+        return (1 - (1 + phase * time) * exp(-phase * time)) / (1 - (1 + phase) * exp(-phase));
+    }
+    case EXTERIA_MOTION_APPLE_ACTION_EXIT: return bezier(time, 0, 0, 0.58, 1);
+    case EXTERIA_MOTION_APPLE_DIM:
+    case EXTERIA_MOTION_APPLE_SHEET_EXIT:
     case EXTERIA_MOTION_POPUP_APPLE_FADE: return bezier(time, 0.42, 0.0, 0.58, 1.0);
     case EXTERIA_MOTION_WOBBLE:
         return spring(time * exteria_motion_duration(curve), 420.0, 0.5) / spring(exteria_motion_duration(curve), 420.0, 0.5);
@@ -94,6 +130,22 @@ double exteria_motion_progress(exteria_motion_curve curve, double time) {
     case EXTERIA_MOTION_POPUP_CLASSIC_EXIT: return bezier(time, 0.42, 0.0, 1.0, 1.0);
     }
     return 0.0;
+}
+
+/* navigation velocity is measured in screen widths per second */
+double exteria_motion_apple_release(double start, double target, double velocity, double seconds) {
+    if (!isfinite(start) || !isfinite(target)) return 0;
+    if (!isfinite(seconds) || seconds <= 0) return start;
+    if (seconds >= 0.4) return target;
+    if (!isfinite(velocity)) velocity = 0;
+    double omega = 2 * acos(-1.0) / 0.3;
+    double decay = omega * 0.85;
+    double frequency = omega * sqrt(1 - 0.85 * 0.85);
+    double offset = start - target;
+    double speed = (velocity + decay * offset) / frequency;
+    double value = target + exp(-decay * seconds) *
+        (offset * cos(frequency * seconds) + speed * sin(frequency * seconds));
+    return fmax(0, fmin(1, value));
 }
 
 double exteria_motion_elapsed(double elapsed, double previous, double now, int paused) {

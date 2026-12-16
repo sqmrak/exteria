@@ -12,6 +12,7 @@
 #import "exteria_text_filter.h"
 #import "exteria_profile_controller.h"
 #import "exteria_profile_identity_view.h"
+#import "exteria_profile_action.h"
 #import "exteria_chat_settings.h"
 #import "exteria_name_badge.h"
 
@@ -54,101 +55,11 @@
 #import "exteria_weak_reference.h"
 
 #define BAR_HEIGHT 44.0
-#define ACTION_HEIGHT (ExteriaThemeIsApple() ? 60.0 : 70.0)
+#define ACTION_HEIGHT (ExteriaThemeIsApple() ? EXTERIA_PROFILE_ACTION_HEIGHT : 70.0)
 #define ACTION_GAP 8.0
 #define INFO_ROW 62.0
 #define GAP 14.0
 #define SEND_HEIGHT 48.0
-
-/* the edit action under the profile */
-@interface ExteriaProfileAction : UIControl {
-    UIImageView *_icon;
-    UILabel *_caption;
-    ExteriaSymbol _symbol;
-    BOOL _onPhoto;
-    UIColor *_ink;
-}
-- (id)initWithSymbol:(ExteriaSymbol)symbol title:(NSString *)title;
-/* the card stands on the wide photo: a dark veil for its plate and white for the symbol and the word; NO puts the colors of the screen back */
-- (void)setOnPhoto:(BOOL)onPhoto;
-/* the card on the colored ground of a collectible profile: a dark veil for the plate and the ink of the profile for the symbol and the word; nil puts the colors of the screen back */
-- (void)setInk:(UIColor *)ink;
-@end
-
-@implementation ExteriaProfileAction
-
-- (id)initWithSymbol:(ExteriaSymbol)symbol title:(NSString *)title {
-    self = [super initWithFrame:CGRectZero];
-    if (!self) return nil;
-    ExteriaAttachBounce(self, 0.06);
-    self.backgroundColor = ExteriaColorCard();
-    self.layer.cornerRadius = ExteriaThemeIsApple() ? 11 : 14;
-    _symbol = symbol;
-    _icon = [[UIImageView alloc] initWithImage:ExteriaSymbolImage(symbol, 24, ExteriaColorAccent())];
-    _icon.contentMode = UIViewContentModeCenter;
-    [self addSubview:_icon];
-    _caption = [[UILabel alloc] init];
-    _caption.backgroundColor = [UIColor clearColor];
-    _caption.textAlignment = ExteriaTextAlignmentCenter;
-    _caption.font = ExteriaThemeIsApple() ? ExteriaFontRegular(12) : ExteriaFontMedium(13);
-    _caption.textColor = ExteriaThemeIsApple() ? ExteriaColorAccent() : ExteriaColorTitle();
-    _caption.adjustsFontSizeToFitWidth = YES;
-    _caption.text = title;
-    [self addSubview:_caption];
-    self.accessibilityLabel = title;
-    return self;
-}
-
-- (void)setOnPhoto:(BOOL)onPhoto {
-    if (onPhoto == _onPhoto) return;
-    _onPhoto = onPhoto;
-    [self applyColors];
-}
-
-- (void)setInk:(UIColor *)ink {
-    if (ink == _ink) return;
-    [_ink release];
-    _ink = [ink retain];
-    [self applyColors];
-}
-
-/* the wide photo and the colored ground both want a veil and light ink, the plain screen the card colors */
-- (void)applyColors {
-    UIColor *ink = _onPhoto ? [UIColor whiteColor] : _ink;
-    self.backgroundColor = ink ? [UIColor colorWithWhite:0 alpha:0.32f] : ExteriaColorCard();
-    _icon.image = ExteriaSymbolImage(_symbol, 24, ink ? ink : ExteriaColorAccent());
-    _caption.textColor = ink ?: (ExteriaThemeIsApple() ? ExteriaColorAccent() : ExteriaColorTitle());
-}
-
-- (void)dealloc {
-    [_ink release];
-    [_icon release];
-    [_caption release];
-    [super dealloc];
-}
-
-- (void)layoutSubviews {
-    [super layoutSubviews];
-    CGSize size = self.bounds.size;
-    /* a tall button, the icon over its word, as the three buttons under the photo are */
-    if (size.height >= 60) {
-        CGFloat top = floor((size.height - 46) / 2);
-        _icon.frame = CGRectMake(floor((size.width - 28) / 2), top, 28, 28);
-        _caption.frame = CGRectMake(4, size.height - 26, size.width - 8, 18);
-        return;
-    }
-    CGFloat text = MIN(MAX(0, size.width - 52), ceil([_caption sizeThatFits:CGSizeMake(size.width, 24)].width));
-    CGFloat left = floor((size.width - text - 28) / 2);
-    _icon.frame = CGRectMake(left, (size.height - 22) / 2, 22, 22);
-    _caption.frame = CGRectMake(left + 28, 0, text, size.height);
-}
-
-- (void)setHighlighted:(BOOL)highlighted {
-    [super setHighlighted:highlighted];
-    self.alpha = highlighted ? 0.6 : 1;
-}
-
-@end
 
 @interface ExteriaProfileController () <ExteriaGiftGridDelegate, ExteriaGiftFolderBarDelegate> {
     ExteriaGiftFolderBar *_folderBar;
@@ -176,10 +87,10 @@
     ExteriaEmojiLabel *_name;
     UILabel *_status;
     ExteriaRatingBadge *_ratingBadge;
-    ExteriaProfileAction *_editAction;
-    ExteriaProfileAction *_photoAction;
+    ExteriaUserAction *_editAction;
+    ExteriaUserAction *_photoAction;
     ExteriaProfileHeroView *_hero;
-    ExteriaProfileAction *_settingsAction;
+    ExteriaUserAction *_settingsAction;
     ExteriaInfoCardView *_info;
     UIActivityIndicatorView *_spinner;
     ExteriaPillTabsView *_tabs;
@@ -243,6 +154,7 @@
     _heroCircle = [_identity convertRect:_avatar.frame toView:_head];
     _heroHeight = [ExteriaProfileHeroView heightForWidth:_grid.bounds.size.width screenHeight:self.view.bounds.size.height];
     hero.frame = _heroCircle;
+    if (ExteriaThemeIsApple()) hero.bottomRoom = EXTERIA_PROFILE_ACTION_HEIGHT + 18;
     hero.stripTop = ExteriaLayoutInsets(self).top + 8;
     hero.layer.cornerRadius = _heroCircle.size.width / 2;
     [hero beginMove];
@@ -253,7 +165,10 @@
     BOOL motion = !ExteriaReduceMotionEnabled();
     [hero animateCornerTo:0 duration:motion ? 0.38 : 0];
     [UIView animateWithDuration:motion ? 0.38 : 0 delay:0 options:UIViewAnimationOptionCurveEaseInOut animations:^{
-        for (ExteriaProfileAction *action in [NSArray arrayWithObjects:_photoAction, _editAction, _settingsAction, nil]) [action setOnPhoto:YES];
+        for (ExteriaUserAction *action in [NSArray arrayWithObjects:_photoAction, _editAction, _settingsAction, nil]) {
+            [action setInk:[UIColor whiteColor]];
+            [action setBlurred:YES];
+        }
         _identity.alpha = 0;
         _statusAnimation.alpha = 0;
         _titleLabel.alpha = 0;
@@ -314,7 +229,10 @@
     BOOL motion = !ExteriaReduceMotionEnabled();
     [_hero animateCornerTo:_heroCircle.size.width / 2 duration:motion ? 0.38 : 0];
     [UIView animateWithDuration:motion ? 0.38 : 0 delay:0 options:UIViewAnimationOptionCurveEaseInOut animations:^{
-        for (ExteriaProfileAction *action in [NSArray arrayWithObjects:_photoAction, _editAction, _settingsAction, nil]) [action setOnPhoto:NO];
+        for (ExteriaUserAction *action in [NSArray arrayWithObjects:_photoAction, _editAction, _settingsAction, nil]) {
+            [action setInk:_groundInk];
+            [action setBlurred:NO];
+        }
         _identity.alpha = 1;
         _statusAnimation.alpha = 1;
         _titleLabel.alpha = 1;
@@ -419,13 +337,13 @@ static UILabel *ExteriaProfileLabel(UIColor *color, UIFont *font, NSInteger alig
 
     /* the photo is picked here, so the camera on the picture that the settings screen keeps is not drawn on this one */
     _identity.badge.hidden = YES;
-    _photoAction = [[ExteriaProfileAction alloc] initWithSymbol:ExteriaSymbolCameraPlus title:NSLocalizedString(@"profile.choosephoto", nil)];
+    _photoAction = [[ExteriaUserAction alloc] initWithSymbol:ExteriaSymbolCameraPlus title:NSLocalizedString(@"profile.choosephoto", nil)];
     [_photoAction addTarget:self action:@selector(choosePhoto) forControlEvents:UIControlEventTouchUpInside];
     [_head addSubview:_photoAction];
-    _editAction = [[ExteriaProfileAction alloc] initWithSymbol:ExteriaSymbolCompose title:NSLocalizedString(@"profile.edit", nil)];
+    _editAction = [[ExteriaUserAction alloc] initWithSymbol:ExteriaSymbolCompose title:NSLocalizedString(@"profile.edit", nil)];
     [_editAction addTarget:self action:@selector(editProfile) forControlEvents:UIControlEventTouchUpInside];
     [_head addSubview:_editAction];
-    _settingsAction = [[ExteriaProfileAction alloc] initWithSymbol:ExteriaSymbolGear title:NSLocalizedString(@"tab.settings", nil)];
+    _settingsAction = [[ExteriaUserAction alloc] initWithSymbol:ExteriaSymbolGear title:NSLocalizedString(@"tab.settings", nil)];
     [_settingsAction addTarget:self action:@selector(openSettings) forControlEvents:UIControlEventTouchUpInside];
     [_head addSubview:_settingsAction];
 
@@ -489,7 +407,8 @@ static UILabel *ExteriaProfileLabel(UIColor *color, UIFont *font, NSInteger alig
     [root addSubview:_moreButton];
     if (ExteriaThemeIsApple()) {
         ExteriaAppleSurface(_bar, 20);
-        _titleLabel.font = ExteriaFontSemibold(17);
+        _titleLabel.hidden = YES;
+        _bar.userInteractionEnabled = NO;
         ExteriaAppleSurface(_qrButton, 20);
         ExteriaAppleSurface(_moreButton, 20);
     }
@@ -755,7 +674,7 @@ static UILabel *ExteriaProfileLabel(UIColor *color, UIFont *font, NSInteger alig
     _name.textColor = ExteriaColorTitle();
     _status.textColor = ExteriaColorSecondary();
     _identity.sheenEnabled = YES;
-    for (ExteriaProfileAction *action in [NSArray arrayWithObjects:_photoAction, _editAction, _settingsAction, nil]) [action setInk:nil];
+    for (ExteriaUserAction *action in [NSArray arrayWithObjects:_photoAction, _editAction, _settingsAction, nil]) [action setInk:_heroOpen ? [UIColor whiteColor] : nil];
     _music.patternColor = nil;
     _music.patternImage = nil;
     [self.view setNeedsLayout];
@@ -782,7 +701,7 @@ static UILabel *ExteriaProfileLabel(UIColor *color, UIFont *font, NSInteger alig
     /* the accent band over a name in the ink of a backdrop would be a stripe of the wrong color */
     _identity.sheenEnabled = NO;
     _status.textColor = [ink colorWithAlphaComponent:0.78f];
-    for (ExteriaProfileAction *action in [NSArray arrayWithObjects:_photoAction, _editAction, _settingsAction, nil]) [action setInk:ink];
+    for (ExteriaUserAction *action in [NSArray arrayWithObjects:_photoAction, _editAction, _settingsAction, nil]) [action setInk:_heroOpen ? [UIColor whiteColor] : ink];
     if (document > 0) {
         ExteriaWeakReference *weak = _weak;
         ExteriaLoadBadgePictures([NSArray arrayWithObject:[NSNumber numberWithLongLong:document]], _session, _media, ^{
@@ -933,9 +852,11 @@ static UILabel *ExteriaProfileLabel(UIColor *color, UIFont *font, NSInteger alig
     if (width <= 0) return;
     CGFloat contentWidth = MIN(width - 32, 460);
     CGFloat x = (width - contentWidth) / 2;
-    CGFloat y = EXTERIA_IDENTITY_TOP;
+    BOOL apple = ExteriaThemeIsApple();
+    CGFloat y = apple ? 12 : EXTERIA_IDENTITY_TOP;
     CGFloat identityExtra = [_identity extraHeightForWidth:width];
     _identity.frame = CGRectMake(0, y, width, EXTERIA_IDENTITY_HEIGHT + identityExtra);
+    [_identity setNeedsLayout];
     [_identity layoutIfNeeded];
     CGFloat wideHeight = _heroOpen ? _heroHeight : 0;
     /* the photo reaches up under the bar and the status bar: its frame begins above the head by the inset of the list */
@@ -943,14 +864,18 @@ static UILabel *ExteriaProfileLabel(UIColor *color, UIFont *font, NSInteger alig
     [self placeStatusAnimation];
     CGFloat statusWidth = MIN(width - 70, ceil([_status sizeThatFits:CGSizeMake(width - 70, 22)].width));
     _ratingBadge.frame = CGRectMake(floor((width - statusWidth) / 2) - 26, _status.frame.origin.y + 1, 22, 20);
-    y += EXTERIA_IDENTITY_HEIGHT + identityExtra + GAP + 4;
+    if (apple && !_ratingBadge.hidden) {
+        CGRect line = _status.frame;
+        line.origin.x = (width - statusWidth) / 2 + 14;
+        line.size.width = statusWidth;
+        _status.frame = line;
+        _ratingBadge.frame = CGRectMake(line.origin.x - 28, CGRectGetMidY(line) - 12, 24, 24);
+    }
+    y += EXTERIA_IDENTITY_HEIGHT + identityExtra + (apple ? 10 : GAP + 4);
     /* open wide, the buttons stand over the lower edge of the photo and the rest of the head starts under it */
     if (_heroOpen) y = wideHeight - ACTION_HEIGHT - 12;
-    CGFloat slot = floor((contentWidth - 2 * ACTION_GAP) / 3);
-    _photoAction.frame = CGRectMake(x, y, slot, ACTION_HEIGHT);
-    _editAction.frame = CGRectMake(x + slot + ACTION_GAP, y, slot, ACTION_HEIGHT);
-    _settingsAction.frame = CGRectMake(x + 2 * (slot + ACTION_GAP), y, contentWidth - 2 * (slot + ACTION_GAP), ACTION_HEIGHT);
-    y += ACTION_HEIGHT + GAP;
+    NSArray *actions = [NSArray arrayWithObjects:_photoAction, _editAction, _settingsAction, nil];
+    y += ExteriaLayoutActions(actions, x, y, contentWidth, ACTION_HEIGHT, ACTION_GAP) + (apple ? 26 : GAP);
     if (_ground) {
         /* the ground runs up under the bar and down behind the buttons; the wide photo ends the head itself, so the ground shows no strip under it */
         CGFloat above = 600;
@@ -1006,7 +931,7 @@ static UILabel *ExteriaProfileLabel(UIColor *color, UIFont *font, NSInteger alig
     _barName.frame = CGRectMake(left + 60, insets.top + 3, width - 120, 22);
     _barStatus.frame = CGRectMake(left + 60, insets.top + 24, width - 120, 16);
     /* the list runs under the status bar and the bar, so a photo opened wide in its head can reach the top of the screen; its first row starts under the bar all the same */
-    [_grid setFrame:CGRectMake(left, 0, width, size.height) topInset:insets.top + BAR_HEIGHT];
+    [_grid setFrame:CGRectMake(left, 0, width, size.height) topInset:insets.top + (ExteriaThemeIsApple() ? 0 : BAR_HEIGHT)];
     _grid.bottomInset = _bottomInset + (_tab == 2 ? SEND_HEIGHT + 24 : 0);
     CGFloat sendWidth = MIN(width - 64, 280);
     _send.frame = CGRectMake(CGRectGetMidX(column) - sendWidth / 2, size.height - _bottomInset - SEND_HEIGHT - 16, sendWidth, SEND_HEIGHT);
@@ -1032,6 +957,12 @@ static UILabel *ExteriaProfileLabel(UIColor *color, UIFont *font, NSInteger alig
     CGFloat limit = 140;
     offset += _grid.topInset;
     CGFloat mix = MAX(0, MIN(1, (offset - limit + 40) / 40));
+    if (ExteriaThemeIsApple()) {
+        CGFloat end = CGRectGetMidY(_name.frame) + _identity.frame.origin.y - BAR_HEIGHT / 2;
+        CGFloat progress = _heroOpen ? 0 : MAX(0, MIN(1, (offset - end + 36) / 36));
+        _bar.alpha = _barName.alpha = _barStatus.alpha = progress;
+        return;
+    }
     BOOL filled = offset > 0.5;
     if (filled != _barFilled) {
         _barFilled = filled;

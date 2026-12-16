@@ -6,6 +6,7 @@
 #import <QuartzCore/QuartzCore.h>
 
 #import "exteria_chat_controller.h"
+#import "exteria_chats_menu.h"
 #import "exteria_name_badge.h"
 #import "exteria_weak_reference.h"
 #import "exteria_session_bots.h"
@@ -19,6 +20,7 @@
 #import "exteria_sheet.h"
 #import "exteria_theme.h"
 #import "exteria_apple_surface.h"
+#import "exteria_search_field.h"
 #import "exteria_time.h"
 
 #define SEARCH_HEIGHT 52.0
@@ -51,6 +53,8 @@ static const CGFloat ExteriaContactsSearchClear = 30.0;
 
 @interface ExteriaContactsController () <UITextFieldDelegate> {
     ExteriaContactList *_list;
+    ExteriaChatsMenu *_creationMenu;
+    UIView *_creationActions;
     BOOL _apple;
     ExteriaMediaCache *_media;
     ExteriaStickerLibrary *_stickerLibrary;
@@ -76,7 +80,18 @@ static const CGFloat ExteriaContactsSearchClear = 30.0;
     return self;
 }
 
+- (id)initWithSession:(ExteriaSession *)session creationMenu:(ExteriaChatsMenu *)menu {
+    self = [self initWithSession:session];
+    if (!self) return nil;
+    _creationMenu = [menu retain];
+    self.showsBack = YES;
+    self.heading = NSLocalizedString(@"chats.compose", nil);
+    return self;
+}
+
 - (void)dealloc {
+    [_creationMenu release];
+    [_creationActions release];
     _search.delegate = nil;
     [_list release];
     [_media release];
@@ -100,24 +115,23 @@ static UIButton *ExteriaContactsBarButton(ExteriaSymbol symbol, id target, SEL a
 - (void)refreshSortButton {
     BOOL byName = _list.sortByName;
     /* the sheet shows the current order, the direct toggle shows the next one */
-    BOOL showName = _apple ? byName : !byName;
-    ExteriaSymbol symbol = showName ? ExteriaSymbolPerson : ExteriaSymbolClock;
-    UIColor *color = _apple ? ExteriaColorAccent() : ExteriaColorTitle();
-    [_sortButton setImage:ExteriaSymbolImage(symbol, 24, color) forState:UIControlStateNormal];
     if (_apple) {
+        [_sortButton setImage:ExteriaTintedAssetImage(@"apple-list-sort", 30, ExteriaColorTitle()) forState:UIControlStateNormal];
         _sortButton.accessibilityLabel = NSLocalizedString(@"contacts.sort", nil);
         _sortButton.accessibilityValue = NSLocalizedString(byName ? @"contacts.sort.name" : @"contacts.sort.time", nil);
         return;
     }
+    ExteriaSymbol symbol = byName ? ExteriaSymbolClock : ExteriaSymbolPerson;
+    [_sortButton setImage:ExteriaSymbolImage(symbol, 24, ExteriaColorTitle()) forState:UIControlStateNormal];
     _sortButton.accessibilityLabel = NSLocalizedString(byName ? @"contacts.sort.totime" : @"contacts.sort.toname", nil);
 }
 
-- (void)viewDidLoad {
-    [super viewDidLoad];
+- (void)configureBar {
     _sortButton = [ExteriaContactsBarButton(ExteriaSymbolClock, self, @selector(sortTapped)) retain];
     UIButton *addButton = ExteriaContactsBarButton(ExteriaSymbolPlusCircle, self, @selector(addTapped));
     addButton.accessibilityLabel = NSLocalizedString(@"contacts.add", nil);
     if (_apple) {
+        [addButton setImage:ExteriaTintedAssetImage(@"apple-list-add", 30, ExteriaColorTitle()) forState:UIControlStateNormal];
         ExteriaAppleSurface(addButton, BUTTON_SIDE / 2);
         ExteriaAppleSurface(_sortButton, BUTTON_SIDE / 2);
         self.barAccessory = addButton;
@@ -135,37 +149,77 @@ static UIButton *ExteriaContactsBarButton(ExteriaSymbol symbol, id target, SEL a
         self.barAccessory = accessory;
     }
     [self refreshSortButton];
+}
 
+- (void)createGroup {
+    [_creationMenu askNameForMegagroup:YES];
+}
+
+- (void)createChannel {
+    [_creationMenu askNameForMegagroup:NO];
+}
+
+- (void)addCreationActionsToHeader:(UIView *)header {
+    NSString *titles[] = {@"menu.group", @"contacts.add", @"menu.channel"};
+    NSString *icons[] = {@"apple-list-group", @"apple-list-contact", @"apple-list-channel"};
+    SEL actions[] = {@selector(createGroup), @selector(addTapped), @selector(createChannel)};
+    CGFloat row = 44;
+    CGFloat width = header.bounds.size.width;
+    _creationActions = [[UIView alloc] initWithFrame:CGRectMake(0, SEARCH_HEIGHT, width, row * 3)];
+    _creationActions.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    for (NSUInteger i = 0; i < 3; ++i) {
+        UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+        button.frame = CGRectMake(0, i * row, width, row);
+        button.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+        button.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
+        button.contentEdgeInsets = UIEdgeInsetsMake(0, 20, 0, 16);
+        button.titleEdgeInsets = UIEdgeInsetsMake(0, 15, 0, 0);
+        button.titleLabel.font = ExteriaFontRegular(17);
+        [button setImage:ExteriaTintedAssetImage(icons[i], 30, ExteriaColorAccent()) forState:UIControlStateNormal];
+        [button setTitle:NSLocalizedString(titles[i], nil) forState:UIControlStateNormal];
+        [button setTitleColor:ExteriaColorAccent() forState:UIControlStateNormal];
+        [button setTitleColor:[ExteriaColorAccent() colorWithAlphaComponent:0.45] forState:UIControlStateHighlighted];
+        [button addTarget:self action:actions[i] forControlEvents:UIControlEventTouchUpInside];
+        CGFloat line = 1 / ExteriaScreenScale();
+        UIView *separator = [[[UIView alloc] initWithFrame:CGRectMake(65, row - line, width - 65, line)] autorelease];
+        separator.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+        separator.userInteractionEnabled = NO;
+        separator.backgroundColor = ExteriaColorHairline();
+        [button addSubview:separator];
+        [_creationActions addSubview:button];
+    }
+    [header addSubview:_creationActions];
+    header.frame = CGRectMake(0, 0, width, CGRectGetMaxY(_creationActions.frame));
+}
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    if (!_creationMenu) [self configureBar];
     UIView *header = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, 320, SEARCH_HEIGHT)] autorelease];
     header.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-    _search = [[ExteriaContactsSearchField alloc] initWithFrame:CGRectMake(16, 8, 288, 36)];
-    _search.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-    if (ExteriaThemeIsApple()) ExteriaAppleSurface(_search, 10);
-    else {
+    if (_apple) {
+        _search = [[ExteriaSearchField fieldWithPlaceholder:NSLocalizedString(@"contacts.search", nil) height:36] retain];
+    } else {
+        _search = [[ExteriaContactsSearchField alloc] init];
         _search.backgroundColor = ExteriaColorField();
         _search.layer.cornerRadius = 18;
-    }
-    _search.font = ExteriaFontRegular(16);
-    _search.textColor = ExteriaColorTitle();
-    _search.placeholder = NSLocalizedString(@"contacts.search", nil);
-    _search.returnKeyType = UIReturnKeySearch;
-    _search.autocorrectionType = UITextAutocorrectionTypeNo;
-    _search.clearButtonMode = UITextFieldViewModeWhileEditing;
-    if (_apple) {
-        UIImageView *icon = [[[UIImageView alloc] initWithImage:ExteriaSymbolImage(ExteriaSymbolMagnifier, 18, ExteriaColorSecondary())] autorelease];
-        icon.frame = CGRectMake(0, 0, 34, 36);
-        icon.contentMode = UIViewContentModeCenter;
-        _search.leftView = icon;
-    } else {
+        _search.font = ExteriaFontRegular(16);
+        _search.textColor = ExteriaColorTitle();
+        _search.placeholder = NSLocalizedString(@"contacts.search", nil);
+        _search.autocorrectionType = UITextAutocorrectionTypeNo;
+        _search.clearButtonMode = UITextFieldViewModeWhileEditing;
         _search.leftView = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, 14, 36)] autorelease];
+        _search.leftViewMode = UITextFieldViewModeAlways;
+        _search.textAlignment = ExteriaTextAlignmentLeft;
+        _search.contentVerticalAlignment = UIControlContentVerticalAlignmentCenter;
     }
-    _search.leftViewMode = UITextFieldViewModeAlways;
-    /* the hint stands where the typed text will start, and on the middle of the field by its height */
-    _search.textAlignment = ExteriaTextAlignmentLeft;
-    _search.contentVerticalAlignment = UIControlContentVerticalAlignmentCenter;
+    _search.frame = CGRectMake(16, 8, 288, 36);
+    _search.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    _search.returnKeyType = UIReturnKeySearch;
     _search.delegate = self;
     [_search addTarget:self action:@selector(queryChanged) forControlEvents:UIControlEventEditingChanged];
     [header addSubview:_search];
+    if (_creationMenu) [self addCreationActionsToHeader:header];
     self.table.tableHeaderView = header;
 
     _footer = [[UILabel alloc] initWithFrame:CGRectMake(0, 0, 320, 56)];
@@ -179,7 +233,7 @@ static UIButton *ExteriaContactsBarButton(ExteriaSymbol symbol, id target, SEL a
 
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
-    if (!_apple) return;
+    if (!_apple || !_sortButton) return;
     CGRect frame = self.barAccessory.frame;
     frame.origin.x = CGRectGetMinX(self.table.frame) + 8;
     _sortButton.frame = frame;
@@ -252,6 +306,16 @@ static UIButton *ExteriaContactsBarButton(ExteriaSymbol symbol, id target, SEL a
 
 - (void)queryChanged {
     _list.query = _search.text;
+    BOOL searching = _list.query.length > 0;
+    if (_creationActions && _creationActions.hidden != searching) {
+        _creationActions.hidden = searching;
+        UIView *header = self.table.tableHeaderView;
+        CGRect frame = header.frame;
+        frame.size.height = searching ? SEARCH_HEIGHT : CGRectGetMaxY(_creationActions.frame);
+        header.frame = frame;
+        self.table.tableHeaderView = header;
+        [self.view setNeedsLayout];
+    }
     [self reloadTable];
 }
 
@@ -389,7 +453,13 @@ static UIButton *ExteriaContactsBarButton(ExteriaSymbol symbol, id target, SEL a
     }
     ExteriaChatController *chat = [[[ExteriaChatController alloc] initWithSession:self.session dialog:dialog avatars:self.avatars
                                                                            media:_media stickers:_stickerLibrary] autorelease];
-    [self.navigationController pushViewController:chat animated:YES];
+    if (_creationMenu && self.navigationController.topViewController == self && !ExteriaIsPad()) {
+        NSMutableArray *stack = [NSMutableArray arrayWithArray:self.navigationController.viewControllers];
+        [stack replaceObjectAtIndex:stack.count - 1 withObject:chat];
+        [self.navigationController setViewControllers:stack animated:YES];
+    } else {
+        [self.navigationController pushViewController:chat animated:YES];
+    }
 }
 
 @end

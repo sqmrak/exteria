@@ -1,5 +1,6 @@
 #import "exteria_profile_action.h"
 #import "exteria_animation.h"
+#import "exteria_platform.h"
 
 #import <QuartzCore/QuartzCore.h>
 #import <objc/message.h>
@@ -11,6 +12,8 @@ static UIImage *ExteriaProfileActionImage(ExteriaSymbol symbol, UIColor *ink) {
     NSString *asset = nil;
     if (ExteriaThemeIsApple()) {
         switch (symbol) {
+            case ExteriaSymbolPlusCircle: asset = @"apple-profile-add"; break;
+            case ExteriaSymbolShare: asset = @"apple-profile-share"; break;
             case ExteriaSymbolProfileMessage: asset = @"apple-profile-message"; break;
             case ExteriaSymbolPhone: asset = @"apple-profile-call"; break;
             case ExteriaSymbolVideoCamera: asset = @"apple-profile-video"; break;
@@ -39,9 +42,18 @@ static UIColor *ExteriaProfileActionPlate(void) {
         _plate = [[UIImageView alloc] initWithImage:ExteriaClassicGlossButtonImage(ExteriaClassicGlossSlate, NO)];
         _plate.userInteractionEnabled = NO;
         [self addSubview:_plate];
+    } else if (ExteriaThemeIsApple()) {
+        _circle = [[UIView alloc] init];
+        _circle.userInteractionEnabled = NO;
+        _circle.clipsToBounds = YES;
+        _circle.layer.cornerRadius = EXTERIA_PROFILE_CIRCLE / 2;
+        _circle.layer.borderWidth = 1 / ExteriaScreenScale();
+        _circle.layer.borderColor = [ExteriaColorTitle() colorWithAlphaComponent:0.08].CGColor;
+        _circle.backgroundColor = ExteriaProfileActionPlate();
+        [self addSubview:_circle];
     } else {
-        self.backgroundColor = ExteriaProfileActionPlate();
-        self.layer.cornerRadius = ExteriaThemeIsApple() ? 16 : 14;
+        self.backgroundColor = ExteriaColorCard();
+        self.layer.cornerRadius = 14;
     }
     _symbol = symbol;
     _icon = [[UIImageView alloc] initWithImage:ExteriaProfileActionImage(symbol, classic ? [UIColor whiteColor] : ExteriaColorAccent())];
@@ -67,8 +79,11 @@ static UIColor *ExteriaProfileActionPlate(void) {
 - (NSString *)captionText { return _caption.text; }
 
 - (void)setSymbol:(ExteriaSymbol)symbol title:(NSString *)title {
+    BOOL toggle = _circle && ((_symbol == ExteriaSymbolProfileMute && symbol == ExteriaSymbolProfileUnmute) ||
+                              (_symbol == ExteriaSymbolProfileUnmute && symbol == ExteriaSymbolProfileMute));
     _symbol = symbol;
     _icon.image = ExteriaProfileActionImage(symbol, _plate ? [UIColor whiteColor] : (_ink ? _ink : ExteriaColorAccent()));
+    if (toggle) ExteriaAnimateEnter(_icon, CGAffineTransformMakeScale(0.65, 0.65), 0, EXTERIA_MOTION_APPLE_COMPONENT);
     _caption.text = ExteriaThemeIsApple() ? title.lowercaseString : title;
     self.accessibilityLabel = title;
 }
@@ -97,11 +112,12 @@ static UIColor *ExteriaProfileActionPlate(void) {
 /* the plate under the symbol: the card color, a dark veil on a colored ground, and almost clear over a blur */
 - (void)applyPlate {
     if (_plate) return;
+    UIView *plate = _circle ?: self;
     if (_blurred) {
-        self.backgroundColor = [UIColor colorWithWhite:0 alpha:_blur ? 0.06f : 0.42f];
+        plate.backgroundColor = [UIColor colorWithWhite:0 alpha:_blur ? 0.06f : 0.42f];
         return;
     }
-    self.backgroundColor = _ink ? [UIColor colorWithWhite:0 alpha:0.18f] : ExteriaProfileActionPlate();
+    plate.backgroundColor = _ink ? [UIColor colorWithWhite:0 alpha:0.18f] : ExteriaProfileActionPlate();
 }
 
 - (void)setBlurred:(BOOL)blurred {
@@ -121,13 +137,14 @@ static UIColor *ExteriaProfileActionPlate(void) {
         id effect = effectClass ? ((id (*)(Class, SEL, NSInteger))objc_msgSend)(effectClass, NSSelectorFromString(@"effectWithStyle:"), 2) : nil;
         if (effect && viewClass) {
             UIView *view = [[viewClass alloc] performSelector:NSSelectorFromString(@"initWithEffect:") withObject:effect];
-            view.frame = self.bounds;
+            UIView *plate = _circle ?: self;
+            view.frame = plate.bounds;
             view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
             view.userInteractionEnabled = NO;
             view.clipsToBounds = YES;
-            view.layer.cornerRadius = self.layer.cornerRadius;
+            view.layer.cornerRadius = plate.layer.cornerRadius;
             view.alpha = 0;
-            [self insertSubview:view atIndex:0];
+            [plate insertSubview:view atIndex:0];
             _blur = view;
         }
     }
@@ -136,6 +153,7 @@ static UIColor *ExteriaProfileActionPlate(void) {
 }
 
 - (void)dealloc {
+    [_circle release];
     [_blur release];
     [_plate release];
     [_ground release];
@@ -149,9 +167,14 @@ static UIColor *ExteriaProfileActionPlate(void) {
     [super layoutSubviews];
     CGSize size = self.bounds.size;
     _plate.frame = self.bounds;
-    BOOL apple = ExteriaThemeIsApple();
-    _icon.frame = CGRectMake(0, apple ? 4 : 8, size.width, 28);
-    _caption.frame = CGRectMake(6, apple ? size.height - 25 : 38, MAX(0, size.width - 12), 18);
+    if (_circle) {
+        _circle.frame = CGRectMake((size.width - EXTERIA_PROFILE_CIRCLE) / 2, 0, EXTERIA_PROFILE_CIRCLE, EXTERIA_PROFILE_CIRCLE);
+        _icon.frame = _circle.frame;
+        _caption.frame = CGRectMake(1, EXTERIA_PROFILE_CIRCLE + 6, MAX(0, size.width - 2), 13);
+    } else {
+        _icon.frame = CGRectMake(0, 8, size.width, 28);
+        _caption.frame = CGRectMake(6, 38, MAX(0, size.width - 12), 18);
+    }
 }
 
 - (void)setEnabled:(BOOL)enabled {
@@ -173,6 +196,21 @@ static UIColor *ExteriaProfileActionPlate(void) {
 CGFloat ExteriaLayoutActions(NSArray *actions, CGFloat x, CGFloat y, CGFloat width, CGFloat height, CGFloat gap) {
     NSUInteger count = actions.count;
     if (!count) return 0;
+    if (ExteriaThemeIsApple() && width >= EXTERIA_PROFILE_CIRCLE) {
+        NSUInteger capacity = (NSUInteger)floor(width / EXTERIA_PROFILE_CIRCLE);
+        NSUInteger rows = (count + capacity - 1) / capacity;
+        NSUInteger perRow = (count + rows - 1) / rows;
+        for (NSUInteger row = 0; row < rows; ++row) {
+            NSUInteger start = row * perRow;
+            NSUInteger length = MIN(perRow, count - start);
+            exteria_profile_buttons layout = exteria_profile_button_row(width, length);
+            for (NSUInteger i = 0; i < length; ++i) {
+                UIView *action = [actions objectAtIndex:start + i];
+                action.frame = CGRectMake(x + layout.left + i * layout.pitch, y + row * (height + gap), layout.column, height);
+            }
+        }
+        return rows * height + (rows - 1) * gap;
+    }
     NSUInteger rows = (count + 3) / 4;
     NSUInteger perRow = (count + rows - 1) / rows;
     for (NSUInteger i = 0; i < count; ++i) {

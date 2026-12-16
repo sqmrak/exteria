@@ -4,6 +4,7 @@
 #import "exteria_lite_mode.h"
 #import "exteria_status_label.h"
 #import "exteria_chats_controller.h"
+#import "exteria_contacts_controller.h"
 #import "exteria_developers.h"
 
 #import <QuartzCore/QuartzCore.h>
@@ -74,6 +75,7 @@ static CGFloat ExteriaChatsHeaderTop(void) {
     NSMutableSet *_feedSeen;
     BOOL _vpnHidden;
     UIButton *_menuButton;
+    UIButton *_storyButton;
     ExteriaChatsMenu *_chatsMenu;
     ExteriaDialogCell *_openCell;
     ExteriaChatListStyle _listStyle;
@@ -491,35 +493,12 @@ static void ExteriaChatsBarSurface(UIButton *button) {
     ExteriaAttachBounce(button, -0.05);
 }
 
-static UIImage *ExteriaChatsMenuDots(void) {
-    UIGraphicsBeginImageContextWithOptions(CGSizeMake(24, 24), NO, 0);
-    [ExteriaColorTitle() setFill];
-    for (int i = 0; i < 3; ++i) CGContextFillEllipseInRect(UIGraphicsGetCurrentContext(), CGRectMake(2 + 8 * i, 10, 4, 4));
-    UIImage *image = UIGraphicsGetImageFromCurrentImageContext();
-    UIGraphicsEndImageContext();
-    return image;
-}
-
-static UIImage *ExteriaStoryAddImage(void) {
-    UIGraphicsBeginImageContextWithOptions(CGSizeMake(28, 28), NO, 0);
-    [ExteriaColorTitle() setStroke];
-    UIBezierPath *path = [UIBezierPath bezierPath];
-    path.lineWidth = 2;
-    path.lineCapStyle = kCGLineCapRound;
-    [path addArcWithCenter:CGPointMake(14, 14) radius:11.5 startAngle:M_PI_2 endAngle:1.5 * M_PI clockwise:YES];
-    for (int i = 0; i < 4; ++i) {
-        CGFloat start = -M_PI_2 + i * M_PI_4 + 0.30;
-        [path moveToPoint:CGPointMake(14 + 11.5 * cos(start), 14 + 11.5 * sin(start))];
-        [path addArcWithCenter:CGPointMake(14, 14) radius:11.5 startAngle:start endAngle:start + 0.25 clockwise:YES];
-    }
-    [path moveToPoint:CGPointMake(8, 14)];
-    [path addLineToPoint:CGPointMake(20, 14)];
-    [path moveToPoint:CGPointMake(14, 8)];
-    [path addLineToPoint:CGPointMake(14, 20)];
-    [path stroke];
-    UIImage *image = UIGraphicsGetImageFromCurrentImageContext();
-    UIGraphicsEndImageContext();
-    return image;
+- (void)composeMessage {
+    ExteriaContactsController *picker = [[[ExteriaContactsController alloc] initWithSession:self.session creationMenu:[self chatsMenu]] autorelease];
+    picker.avatars = self.avatars;
+    picker.media = _media;
+    picker.stickerLibrary = _stickerLibrary;
+    [self.navigationController pushViewController:picker animated:YES];
 }
 
 - (void)addStory {
@@ -530,7 +509,7 @@ static UIImage *ExteriaStoryAddImage(void) {
 - (void)configureMainBar {
     _vpnHidden = ExteriaChatFlagGet(ExteriaChatFlagHideVpnButton);
     UIButton *dots = [UIButton buttonWithType:UIButtonTypeCustom];
-    UIImage *menuIcon = ExteriaThemeIsApple() ? ExteriaChatsMenuDots() : ExteriaSymbolImage(ExteriaSymbolEllipsis, 24, ExteriaColorTitle());
+    UIImage *menuIcon = ExteriaThemeIsApple() ? ExteriaTintedAssetImage(@"apple-list-more", 30, ExteriaColorTitle()) : ExteriaSymbolImage(ExteriaSymbolEllipsis, 24, ExteriaColorTitle());
     [dots setImage:menuIcon forState:UIControlStateNormal];
     [dots addTarget:self action:@selector(showMenu:) forControlEvents:UIControlEventTouchUpInside];
     dots.accessibilityLabel = NSLocalizedString(@"chats.menu", nil);
@@ -539,12 +518,22 @@ static UIImage *ExteriaStoryAddImage(void) {
         _menuButton = [dots retain];
         ExteriaChatsBarSurface(dots);
         [self.view addSubview:dots];
-        UIButton *story = [UIButton buttonWithType:UIButtonTypeCustom];
-        [story setImage:ExteriaStoryAddImage() forState:UIControlStateNormal];
-        ExteriaChatsBarSurface(story);
-        story.accessibilityLabel = NSLocalizedString(@"story.add", nil);
-        [story addTarget:self action:@selector(addStory) forControlEvents:UIControlEventTouchUpInside];
-        self.barAccessory = story;
+        UIView *actions = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, 88, 44)] autorelease];
+        _storyButton = [UIButton buttonWithType:UIButtonTypeCustom];
+        [_storyButton setImage:ExteriaTintedAssetImage(@"apple-list-story", 30, ExteriaColorTitle()) forState:UIControlStateNormal];
+        _storyButton.accessibilityLabel = NSLocalizedString(@"story.add", nil);
+        [_storyButton addTarget:self action:@selector(addStory) forControlEvents:UIControlEventTouchUpInside];
+        ExteriaChatsBarSurface(_storyButton);
+        [actions addSubview:_storyButton];
+        UIButton *compose = [UIButton buttonWithType:UIButtonTypeCustom];
+        [compose setImage:ExteriaTintedAssetImage(@"apple-list-compose", 30, ExteriaColorTitle()) forState:UIControlStateNormal];
+        compose.accessibilityLabel = NSLocalizedString(@"chats.compose", nil);
+        [compose addTarget:self action:@selector(composeMessage) forControlEvents:UIControlEventTouchUpInside];
+        ExteriaChatsBarSurface(compose);
+        compose.frame = CGRectMake(44, 0, 44, 44);
+        compose.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
+        [actions addSubview:compose];
+        self.barAccessory = actions;
         return;
     }
     UIView *pair;
@@ -575,23 +564,9 @@ static UIImage *ExteriaStoryAddImage(void) {
     _header = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 320, HEADER_HEIGHT)];
     _header.backgroundColor = [UIColor clearColor];
 
-    _search = [[ExteriaSearchField alloc] init];
-    _search.contentVerticalAlignment = UIControlContentVerticalAlignmentCenter;
-    if (ExteriaThemeIsApple()) ExteriaAppleSurface(_search, 10);
-    else {
-        _search.backgroundColor = ExteriaImportedThemeColor("root.searchBar.inputFill") ?: ExteriaColorField();
-        _search.layer.cornerRadius = SEARCH_HEIGHT / 2;
-    }
+    _search = [[ExteriaSearchField fieldWithPlaceholder:NSLocalizedString(@"chats.search", nil) height:SEARCH_HEIGHT] retain];
+    _search.clearButtonMode = UITextFieldViewModeNever;
     _search.delegate = self;
-    _search.placeholder = NSLocalizedString(@"chats.search", nil);
-    _search.font = ExteriaFontRegular(16);
-    _search.textColor = ExteriaImportedThemeColor("root.searchBar.inputText") ?: ExteriaColorTitle();
-    _search.autocorrectionType = UITextAutocorrectionTypeNo;
-    UIImageView *glass = [[[UIImageView alloc] initWithImage:ExteriaSymbolImage(ExteriaSymbolMagnifier, 16, ExteriaImportedThemeColor("root.searchBar.inputIcon") ?: ExteriaColorMuted())] autorelease];
-    glass.contentMode = UIViewContentModeCenter;
-    glass.frame = CGRectMake(0, 0, 38, SEARCH_HEIGHT);
-    _search.leftView = glass;
-    _search.leftViewMode = UITextFieldViewModeAlways;
     [_header addSubview:_search];
     /* the song that plays has its strip over the folders, with the buttons to change it */
     ExteriaWeakReference *playerWeak = [ExteriaWeakReference referenceTo:self];
@@ -718,12 +693,15 @@ static UIImage *ExteriaStoryAddImage(void) {
 }
 
 - (void)viewDidLayoutSubviews {
+    if (_storyButton) {
+        _storyButton.hidden = !_media || ExteriaChatFlagGet(ExteriaChatFlagHideStories);
+        self.barAccessory.bounds = CGRectMake(0, 0, _storyButton.hidden ? 44 : 88, 44);
+    }
     [super viewDidLayoutSubviews];
     if (_menuButton) {
         UIEdgeInsets insets = ExteriaLayoutInsets(self);
         CGRect column = ExteriaContentColumn(self.view.bounds.size, insets, EXTERIA_COLUMN_LIST);
         _menuButton.frame = CGRectMake(column.origin.x + 8, insets.top, 44, 44);
-        self.barAccessory.hidden = !_media || ExteriaChatFlagGet(ExteriaChatFlagHideStories);
     }
     CGFloat width = self.table.bounds.size.width;
     CGRect frame = _header.frame;
@@ -737,7 +715,7 @@ static UIImage *ExteriaStoryAddImage(void) {
         _header.frame = frame;
         self.table.tableHeaderView = _header;
     }
-    CGFloat margin = ExteriaThemeIsApple() ? 10 : 14;
+    CGFloat margin = ExteriaThemeIsApple() ? 16 : 14;
     _search.frame = CGRectMake(margin, 4, width - 2 * margin, SEARCH_HEIGHT);
     _search.hidden = ExteriaChatFlagGet(ExteriaChatFlagHideSearchBar);
     _miniPlayer.frame = CGRectMake(0, top, width, player);
@@ -1011,16 +989,20 @@ NSInteger ExteriaUnreadTotal(void) { return sUnreadTotal; }
 
 #pragma mark menu
 
-- (void)showMenu:(UIView *)button {
+- (ExteriaChatsMenu *)chatsMenu {
     if (!_chatsMenu) {
         ExteriaWeakReference *weak = _badgeWeak;
         _chatsMenu = [[ExteriaChatsMenu alloc] initWithSession:self.session host:self avatars:self.avatars media:_media stickers:_stickerLibrary refresh:^{
             [(ExteriaChatsController *)weak.target reloadDiscardingRunning];
         }];
     }
+    return _chatsMenu;
+}
+
+- (void)showMenu:(UIView *)button {
     CGPoint anchor = [button.superview convertPoint:CGPointMake(CGRectGetMaxX(button.frame) - 6, CGRectGetMaxY(button.frame) - 8) toView:self.view];
     if (_menuButton) anchor = CGPointMake(CGRectGetMinX(button.frame), CGRectGetMaxY(button.frame) + 4);
-    [_chatsMenu showInView:self.view anchor:anchor];
+    [[self chatsMenu] showInView:self.view anchor:anchor];
 }
 
 /* the badges a developer gave himself on this phone: the names in the rows are drawn again */

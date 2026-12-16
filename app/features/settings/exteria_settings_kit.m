@@ -22,12 +22,12 @@
 #define BAR_HEIGHT (ExteriaThemeIsApple() ? 44.0 : 56.0)
 #define CARD_INSET (ExteriaThemeIsApple() ? 16.0 : 12.0)
 /* the corner of a card is the one the person chose in the look of the app */
-#define CARD_RADIUS (ExteriaThemeIsApple() ? 10.0 : ExteriaSectionRadius())
+#define CARD_RADIUS (ExteriaThemeIsApple() ? 20.0 : ExteriaSectionRadius())
 #define INNER_RADIUS (ExteriaThemeIsApple() ? 0.0 : 6.0)
 #define ROW_GAP (ExteriaThemeIsApple() ? 0.0 : 2.0)
-#define ICON_PAD (ExteriaThemeIsApple() ? 12.0 : 18.0)
+#define ICON_PAD (ExteriaThemeIsApple() ? 16.0 : 18.0)
 #define TILE (ExteriaThemeIsApple() ? 30.0 : 36.0)
-#define TILE_GAP (ExteriaThemeIsApple() ? 12.0 : 18.0)
+#define TILE_GAP (ExteriaThemeIsApple() ? 16.0 : 18.0)
 /* the side of the face picture of a people row, as exteria_people_avatars.m draws it */
 #define CLASSIC_FACE 48.0
 #define TRAILING_SIDE 34.0
@@ -76,7 +76,7 @@ UIImage *ExteriaSettingsTileImage(ExteriaSymbol symbol, ExteriaSettingsTone tone
     [disc setFill];
     if (apple) [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(0, 0, side, side) cornerRadius:8] fill];
     else [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(0, 0, side, side)] fill];
-    UIImage *glyph = ExteriaSymbolImage(symbol, floor(side * 0.62), ink);
+    UIImage *glyph = ExteriaSymbolImage(symbol, floor(side * (ExteriaThemeIsApple() ? 0.76 : 0.62)), ink);
     [glyph drawAtPoint:CGPointMake((side - glyph.size.width) / 2, (side - glyph.size.height) / 2)];
     image = UIGraphicsGetImageFromCurrentImageContext();
     UIGraphicsEndImageContext();
@@ -203,7 +203,7 @@ UIImage *ExteriaDeviceIconImage(exteria_session_kind kind, CGFloat side) {
     CGGradientRelease(gradient);
     CGColorSpaceRelease(space);
     CGContextRestoreGState(context);
-    UIImage *glyph = ExteriaSymbolImage(ExteriaDeviceGlyph(kind), floor(side * 0.62), [UIColor whiteColor]);
+    UIImage *glyph = ExteriaSymbolImage(ExteriaDeviceGlyph(kind), floor(side * (ExteriaThemeIsApple() ? 0.76 : 0.62)), [UIColor whiteColor]);
     [glyph drawAtPoint:CGPointMake((side - glyph.size.width) / 2, (side - glyph.size.height) / 2)];
     image = UIGraphicsGetImageFromCurrentImageContext();
     UIGraphicsEndImageContext();

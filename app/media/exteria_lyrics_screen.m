@@ -256,8 +256,8 @@ static CGFloat ExteriaLyricsTintShare(BOOL top) {
 - (void)enter {
     [self layoutIfNeeded];
     _panel.transform = CGAffineTransformMakeTranslation(0, [self panelTravel]);
-    ExteriaAnimateView(_dim, CGAffineTransformIdentity, 0.5, ExteriaPopupCurve(YES), nil);
-    ExteriaAnimateView(_panel, CGAffineTransformIdentity, 1, ExteriaPopupCurve(YES), nil);
+    ExteriaAnimateView(_dim, CGAffineTransformIdentity, 0.5, ExteriaSheetDimCurve(YES), nil);
+    ExteriaAnimateView(_panel, CGAffineTransformIdentity, 1, ExteriaSheetCurve(YES), nil);
 }
 
 - (void)dismiss {
@@ -265,8 +265,8 @@ static CGFloat ExteriaLyricsTintShare(BOOL top) {
     _closing = YES;
     [_request cancel];
     self.userInteractionEnabled = NO;
-    ExteriaAnimateView(_dim, CGAffineTransformIdentity, 0, ExteriaPopupCurve(NO), nil);
-    ExteriaAnimateView(_panel, CGAffineTransformMakeTranslation(0, [self panelTravel]), 1, ExteriaPopupCurve(NO), ^(BOOL finished) {
+    ExteriaAnimateView(_dim, CGAffineTransformIdentity, 0, ExteriaSheetDimCurve(NO), nil);
+    ExteriaAnimateView(_panel, CGAffineTransformMakeTranslation(0, [self panelTravel]), 1, ExteriaSheetCurve(NO), ^(BOOL finished) {
         (void)finished;
         [self removeFromSuperview];
     });

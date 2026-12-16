@@ -2,6 +2,8 @@
 #import <QuartzCore/QuartzCore.h>
 
 #import "exteria_alert.h"
+#import "exteria_folder_icon.h"
+#import "exteria_apple_surface.h"
 #import "exteria_custom_emoji_loader.h"
 #import "exteria_custom_emoji_picker.h"
 #import "exteria_emoji_text_view.h"
@@ -92,7 +94,7 @@ static exteria_peer_ref dialog_peer(ExteriaDialog *dialog) {
     /* a text view draws a square plate, so the rounded plate is the card under a clear view */
     _card = [[UIView alloc] init];
     _card.backgroundColor = ExteriaColorField();
-    _card.layer.cornerRadius = 12;
+    _card.layer.cornerRadius = ExteriaThemeIsApple() ? 18 : 12;
     [root addSubview:_card];
     _text = [[ExteriaEmojiTextView alloc] initWithFrame:CGRectZero];
     _text.backgroundColor = [UIColor clearColor];
@@ -108,6 +110,10 @@ static exteria_peer_ref dialog_peer(ExteriaDialog *dialog) {
     [_emojiButton setTitle:NSLocalizedString(@"folders.emoji", nil) forState:UIControlStateNormal];
     [_emojiButton setTitleColor:ExteriaColorAccent() forState:UIControlStateNormal];
     [_emojiButton addTarget:self action:@selector(showEmoji) forControlEvents:UIControlEventTouchUpInside];
+    if (ExteriaThemeIsApple()) {
+        ExteriaAppleSurface(_emojiButton, 20);
+        _emojiButton.titleLabel.font = ExteriaFontSemibold(16);
+    }
     [root addSubview:_emojiButton];
     _picker = [[ExteriaCustomEmojiPicker alloc] initWithSession:self.session media:self.media];
     _picker.delegate = self;
@@ -123,11 +129,11 @@ static exteria_peer_ref dialog_peer(ExteriaDialog *dialog) {
 }
 - (void)layoutBody:(CGRect)body {
     CGFloat width = body.size.width;
-    _card.frame = CGRectMake(12, body.origin.y + 12, MAX(0, width - 24), 54);
+    _card.frame = CGRectMake(body.origin.x + 12, body.origin.y + 12, MAX(0, width - 24), 54);
     _text.frame = CGRectMake(8, 6, MAX(0, width - 40), 42);
-    _emojiButton.frame = CGRectMake(12, body.origin.y + 70, MAX(0, width - 24), 40);
+    _emojiButton.frame = CGRectMake(body.origin.x + 12, body.origin.y + 70, MAX(0, width - 24), 40);
     CGFloat top = body.origin.y + 112;
-    _picker.frame = CGRectMake(0, top, width, MAX(0, CGRectGetMaxY(body) - top));
+    _picker.frame = CGRectMake(body.origin.x, top, width, MAX(0, CGRectGetMaxY(body) - top));
 }
 - (void)showEmoji {
     [_text resignFirstResponder];
@@ -567,7 +573,7 @@ static exteria_peer_ref dialog_peer(ExteriaDialog *dialog) {
     _sticker.frame = CGRectMake((cardWidth - HINT_STICKER) / 2, 12, HINT_STICKER, HINT_STICKER);
     text.frame = CGRectMake(20, CGRectGetMaxY(_sticker.frame) + 8, cardWidth - 40, ceil(fit.height));
     UIView *card = [[[UIView alloc] init] autorelease];
-    card.backgroundColor = ExteriaColorCard();
+    card.backgroundColor = ExteriaThemeIsApple() ? [UIColor clearColor] : ExteriaColorCard();
     card.layer.cornerRadius = 22;
     card.frame = CGRectMake(HINT_INSET, 12, cardWidth, CGRectGetMaxY(text.frame) + 16);
     [card addSubview:_sticker];
@@ -759,14 +765,17 @@ static NSString *ExteriaFolderSummary(ExteriaChatFolder *folder) {
     }
     NSMutableArray *rows = [NSMutableArray array];
     for (ExteriaChatFolder *folder in mine) {
-        [rows addObject:[ExteriaSettingsRow rowWithSymbol:ExteriaSymbolSettingsFolders
-                                                     tone:ExteriaSettingsToneBlue
-                                                    title:folder.title
-                                                 subtitle:ExteriaFolderSummary(folder)
-                                                    value:nil
-                                                      tap:^{
-                                                          [(ExteriaFoldersController *)weak.target choose:folder];
-                                                      }]];
+        void (^choose)(void) = ^{ [(ExteriaFoldersController *)weak.target choose:folder]; };
+        UIImage *icon = nil;
+        if (ExteriaThemeIsApple()) {
+            NSString *name = ExteriaFolderIconName(folder.emoticon, folder.flags);
+            icon = ExteriaFolderIconImage(name, 26, ExteriaColorAccent());
+        }
+        NSString *summary = ExteriaFolderSummary(folder);
+        ExteriaSettingsRow *row = icon ? [ExteriaSettingsRow rowWithTileImage:icon title:folder.title subtitle:summary tap:choose]
+                                      : [ExteriaSettingsRow rowWithSymbol:ExteriaSymbolSettingsFolders tone:ExteriaSettingsToneBlue
+                                                                   title:folder.title subtitle:summary value:nil tap:choose];
+        [rows addObject:row];
     }
     if (mine.count < EXTERIA_FOLDERS_MAX)
         [rows addObject:[ExteriaSettingsRow actionRowWithSymbol:ExteriaSymbolPlusCircle

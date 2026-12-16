@@ -1,7 +1,8 @@
 #import "exteria_editor_chrome.h"
 
 #import <QuartzCore/QuartzCore.h>
-#import <objc/message.h>
+#import "exteria_apple_surface.h"
+#import "exteria_blur.h"
 
 #import "exteria_animation.h"
 #import "exteria_classic_chrome.h"
@@ -34,18 +35,15 @@
     _floating = YES;
     self.layer.cornerRadius = PANEL_RADIUS;
     self.clipsToBounds = YES;
+    if (ExteriaThemeIsApple()) {
+        ExteriaAppleMediaSurface(self, PANEL_RADIUS);
+        _content = self;
+        return self;
+    }
     self.layer.borderWidth = 0.5;
     self.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.1].CGColor;
-    Class effect = NSClassFromString(@"UIBlurEffect"), view = NSClassFromString(@"UIVisualEffectView");
-    if (effect && view) {
-        /* UIBlurEffectStyleDark */
-        id blur = ((id (*)(id, SEL, NSInteger))objc_msgSend)(effect, NSSelectorFromString(@"effectWithStyle:"), 2);
-        id made = ((id (*)(id, SEL, id))objc_msgSend)([view alloc], NSSelectorFromString(@"initWithEffect:"), blur);
-        if (made) {
-            _effect = (UIView *)made;
-            _content = [_effect valueForKey:@"contentView"];
-        }
-    }
+    _effect = [ExteriaSystemBlur(YES) retain];
+    if (_effect) _content = [_effect valueForKey:@"contentView"];
     if (!_effect) {
         /* before ios 8 there is no live blur, and a plate that is nearly opaque keeps the icons readable over any picture */
         _effect = [[UIView alloc] init];
@@ -105,7 +103,7 @@
     _caption = [[UILabel alloc] init];
     _caption.backgroundColor = [UIColor clearColor];
     _caption.userInteractionEnabled = NO;
-    _caption.textAlignment = (NSTextAlignment)ExteriaTextAlignmentCenter;
+    _caption.textAlignment = ExteriaTextAlignmentCenter;
     _caption.adjustsFontSizeToFitWidth = YES;
     _caption.minimumFontSize = 8;
     _caption.font = style == ExteriaEditorButtonTool ? ExteriaFontMedium(ExteriaIsPad() ? 12 : 10) : ExteriaFontSemibold(ExteriaIsPad() ? 17 : 15);

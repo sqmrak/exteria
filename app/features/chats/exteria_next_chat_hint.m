@@ -206,7 +206,7 @@ static UIColor *ExteriaPlateColor(CGFloat alpha) {
         [ExteriaPlateColor(alpha) setFill];
         [[UIBezierPath bezierPathWithRoundedRect:pill cornerRadius:15] fill];
         [[UIColor colorWithWhite:1 alpha:alpha] set];
-        [_title drawInRect:CGRectMake(cx - width / 2, y, width, measured.height) withFont:font lineBreakMode:UILineBreakModeTailTruncation alignment:(NSTextAlignment)ExteriaTextAlignmentCenter];
+        [_title drawInRect:CGRectMake(cx - width / 2, y, width, measured.height) withFont:font lineBreakMode:UILineBreakModeTailTruncation alignment:ExteriaTextAlignmentCenter];
     }
 
     if (size > 0) {
@@ -241,7 +241,7 @@ static UIColor *ExteriaPlateColor(CGFloat alpha) {
             [ExteriaColorAccent() setFill];
             [[UIBezierPath bezierPathWithRoundedRect:badge cornerRadius:10] fill];
             [[UIColor whiteColor] set];
-            [count drawInRect:CGRectMake(badge.origin.x, badge.origin.y + (20 - measured.height) / 2, width, measured.height) withFont:font lineBreakMode:UILineBreakModeClip alignment:(NSTextAlignment)ExteriaTextAlignmentCenter];
+            [count drawInRect:CGRectMake(badge.origin.x, badge.origin.y + (20 - measured.height) / 2, width, measured.height) withFont:font lineBreakMode:UILineBreakModeClip alignment:ExteriaTextAlignmentCenter];
             CGContextRestoreGState(context);
         }
     }

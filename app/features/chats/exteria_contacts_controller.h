@@ -2,8 +2,12 @@
 #import "exteria_media_cache.h"
 #import "exteria_sticker_library.h"
 
+@class ExteriaChatsMenu;
+
 /* the contact list, alphabetical, with the last seen line under each name */
 @interface ExteriaContactsController : ExteriaListController
+
+- (id)initWithSession:(ExteriaSession *)session creationMenu:(ExteriaChatsMenu *)menu;
 
 /* what a chat opened from a contact needs for its pictures and its sticker panel */
 @property (nonatomic, retain) ExteriaMediaCache *media;

@@ -1,4 +1,5 @@
 #import "exteria_music_sheet.h"
+#import "exteria_apple_surface.h"
 
 #import <QuartzCore/QuartzCore.h>
 
@@ -133,8 +134,7 @@ static UIButton *SheetButton(ExteriaSymbol symbol, id target, SEL action, NSStri
     [_dim addGestureRecognizer:[[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(dismiss)] autorelease]];
     [self addSubview:_dim];
     _panel = [[UIView alloc] init];
-    _panel.backgroundColor = ExteriaColorCard();
-    _panel.layer.cornerRadius = 12;
+    ExteriaPopupSurface(_panel, ExteriaThemeIsApple() ? 28 : 12, ExteriaColorCard());
     _panel.clipsToBounds = YES;
     [self addSubview:_panel];
     ExteriaAddDismissPan(_panel, self, @selector(dismiss));
@@ -281,15 +281,15 @@ static NSString *SheetTime(NSTimeInterval value) {
 - (void)enter {
     [self layoutIfNeeded];
     _panel.transform = CGAffineTransformMakeTranslation(0, [self panelTravel]);
-    ExteriaAnimateView(_dim, CGAffineTransformIdentity, 0.5, ExteriaPopupCurve(YES), nil);
-    ExteriaAnimateView(_panel, CGAffineTransformIdentity, 1, ExteriaPopupCurve(YES), nil);
+    ExteriaAnimateView(_dim, CGAffineTransformIdentity, 0.5, ExteriaSheetDimCurve(YES), nil);
+    ExteriaAnimateView(_panel, CGAffineTransformIdentity, 1, ExteriaSheetCurve(YES), nil);
 }
 - (void)dismiss {
     if (_closing) return;
     _closing = YES;
     self.userInteractionEnabled = NO;
-    ExteriaAnimateView(_dim, CGAffineTransformIdentity, 0, ExteriaPopupCurve(NO), nil);
-    ExteriaAnimateView(_panel, CGAffineTransformMakeTranslation(0, [self panelTravel]), 1, ExteriaPopupCurve(NO), ^(BOOL finished) {
+    ExteriaAnimateView(_dim, CGAffineTransformIdentity, 0, ExteriaSheetDimCurve(NO), nil);
+    ExteriaAnimateView(_panel, CGAffineTransformMakeTranslation(0, [self panelTravel]), 1, ExteriaSheetCurve(NO), ^(BOOL finished) {
         (void)finished;
         [self removeFromSuperview];
     });

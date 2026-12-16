@@ -106,6 +106,32 @@ void ExteriaAnimateCameraFlip(CALayer *preview, UIView *icon, void (^swap)(void 
     });
 }
 
+static exteria_motion_curve ExteriaThemeCurve(exteria_motion_curve curve) {
+    if (!ExteriaThemeIsApple()) return curve;
+    switch (curve) {
+    case EXTERIA_MOTION_SPRING:
+    case EXTERIA_MOTION_WOBBLE:
+    case EXTERIA_MOTION_ENTER:
+        return EXTERIA_MOTION_APPLE_COMPONENT;
+    case EXTERIA_MOTION_DISMISS:
+    case EXTERIA_MOTION_EXIT:
+        return EXTERIA_MOTION_POPUP_APPLE_FADE;
+    default:
+        return curve;
+    }
+}
+
+static CGFloat ExteriaOpacityProgress(exteria_motion_curve curve, double time, CGFloat progress) {
+    if (curve == EXTERIA_MOTION_APPLE_ALERT) return MIN(1, time * 2);
+    if (curve == EXTERIA_MOTION_CONTEXT_APPLE_ENTER || curve == EXTERIA_MOTION_APPLE_EXTRACT ||
+        curve == EXTERIA_MOTION_APPLE_PEEK || curve == EXTERIA_MOTION_APPLE_PEEK_EXIT ||
+        curve == EXTERIA_MOTION_APPLE_COMPONENT) {
+        double duration = curve == EXTERIA_MOTION_APPLE_PEEK ? 0.15 : (curve == EXTERIA_MOTION_APPLE_PEEK_EXIT ? 0.25 : 0.2);
+        return exteria_motion_progress(EXTERIA_MOTION_POPUP_APPLE_FADE, time * exteria_motion_duration(curve) / duration);
+    }
+    return MIN(1, MAX(0, progress));
+}
+
 void ExteriaAnimateView(UIView *view, CGAffineTransform transform, CGFloat alpha,
                         exteria_motion_curve curve, void (^completion)(BOOL finished)) {
     ExteriaAnimateViewAfter(view, transform, alpha, curve, 0, completion);
@@ -113,6 +139,7 @@ void ExteriaAnimateView(UIView *view, CGAffineTransform transform, CGFloat alpha
 
 void ExteriaAnimateViewAfter(UIView *view, CGAffineTransform transform, CGFloat alpha,
                              exteria_motion_curve curve, NSTimeInterval delay, void (^completion)(BOOL finished)) {
+    curve = ExteriaThemeCurve(curve);
     CALayer *layer = view.layer;
     CALayer *visible = [layer animationForKey:@"exteria.motion"] ? [layer presentationLayer] : nil;
     CGAffineTransform from = visible ? CATransform3DGetAffineTransform(visible.transform) : view.transform;
@@ -146,15 +173,8 @@ void ExteriaAnimateViewAfter(UIView *view, CGAffineTransform transform, CGFloat 
             from.c + (transform.c - from.c) * progress, from.d + (transform.d - from.d) * progress,
             from.tx + (transform.tx - from.tx) * progress, from.ty + (transform.ty - from.ty) * progress);
         [transforms addObject:[NSValue valueWithCATransform3D:CATransform3DMakeAffineTransform(value)]];
-        CGFloat fadeProgress = progress;
-        if (curve == EXTERIA_MOTION_CONTEXT_APPLE_ENTER || curve == EXTERIA_MOTION_APPLE_EXTRACT ||
-            curve == EXTERIA_MOTION_APPLE_PEEK || curve == EXTERIA_MOTION_APPLE_PEEK_EXIT) {
-            double fadeDuration = curve == EXTERIA_MOTION_APPLE_PEEK ? 0.15 : (curve == EXTERIA_MOTION_APPLE_PEEK_EXIT ? 0.25 : 0.2);
-            double elapsed = exteria_motion_duration(curve) * (double)i / (MOTION_SAMPLES - 1);
-            fadeProgress = exteria_motion_progress(EXTERIA_MOTION_POPUP_APPLE_FADE,
-                                                   elapsed / fadeDuration);
-        }
-        CGFloat opacity = fromAlpha + (alpha - fromAlpha) * MIN(1, MAX(0, fadeProgress));
+        CGFloat fadeProgress = ExteriaOpacityProgress(curve, (double)i / (MOTION_SAMPLES - 1), progress);
+        CGFloat opacity = fromAlpha + (alpha - fromAlpha) * fadeProgress;
         [opacities addObject:[NSNumber numberWithDouble:opacity]];
     }
     /* sampled springs keep the same motion on ios 5, where CASpringAnimation is absent */
@@ -197,6 +217,7 @@ void ExteriaSetShadowPath(UIView *card, CGFloat radius) {
 }
 
 void ExteriaAnimatePosition(UIView *view, CGPoint position, exteria_motion_curve curve) {
+    curve = ExteriaThemeCurve(curve);
     CALayer *layer = view.layer;
     CALayer *visible = [layer animationForKey:@"exteria.position"] ? [layer presentationLayer] : nil;
     CGPoint from = visible ? visible.position : layer.position;
@@ -220,6 +241,7 @@ void ExteriaAnimatePosition(UIView *view, CGPoint position, exteria_motion_curve
 }
 
 void ExteriaAnimateEnter(UIView *view, CGAffineTransform from, CGFloat fromAlpha, exteria_motion_curve curve) {
+    curve = ExteriaThemeCurve(curve);
     CALayer *layer = view.layer;
     CGAffineTransform to = view.transform;
     CGFloat toAlpha = view.alpha;
@@ -234,8 +256,8 @@ void ExteriaAnimateEnter(UIView *view, CGAffineTransform from, CGFloat fromAlpha
             from.c + (to.c - from.c) * progress, from.d + (to.d - from.d) * progress,
             from.tx + (to.tx - from.tx) * progress, from.ty + (to.ty - from.ty) * progress);
         [transforms addObject:[NSValue valueWithCATransform3D:CATransform3DMakeAffineTransform(value)]];
-        /* a spring overshoots, and an opacity past one is clamped by the layer anyway */
-        [opacities addObject:[NSNumber numberWithDouble:fromAlpha + (toAlpha - fromAlpha) * MIN(1, MAX(0, progress))]];
+        CGFloat fadeProgress = ExteriaOpacityProgress(curve, (double)i / (MOTION_SAMPLES - 1), progress);
+        [opacities addObject:[NSNumber numberWithDouble:fromAlpha + (toAlpha - fromAlpha) * fadeProgress]];
     }
     CAKeyframeAnimation *movement = [CAKeyframeAnimation animationWithKeyPath:@"transform"];
     movement.values = transforms;
@@ -290,7 +312,7 @@ static CGFloat ExteriaBounceShownScale(CALayer *layer) {
     CABasicAnimation *press = [CABasicAnimation animationWithKeyPath:@"transform.scale"];
     press.fromValue = [NSNumber numberWithDouble:ExteriaBounceShownScale(layer)];
     press.toValue = [NSNumber numberWithDouble:1 - depth];
-    press.duration = depth < 0 ? 0.16 : BOUNCE_PRESS_SECONDS;
+    press.duration = ExteriaThemeIsApple() || depth < 0 ? 0.16 : BOUNCE_PRESS_SECONDS;
     press.fillMode = kCAFillModeForwards;
     press.removedOnCompletion = NO;
     /* CubicBezierInterpolator.DEFAULT */
@@ -306,18 +328,18 @@ static CGFloat ExteriaBounceShownScale(CALayer *layer) {
         [layer removeAnimationForKey:ExteriaBounceKey];
         return;
     }
-    BOOL appleLift = [objc_getAssociatedObject(control, &ExteriaBounceKey) doubleValue] < 0;
+    BOOL appleLift = ExteriaThemeIsApple() || [objc_getAssociatedObject(control, &ExteriaBounceKey) doubleValue] < 0;
     NSMutableArray *values = [NSMutableArray arrayWithCapacity:MOTION_SAMPLES];
     for (NSUInteger i = 0; i < MOTION_SAMPLES; ++i) {
         double time = (double)i / (MOTION_SAMPLES - 1);
         double t = time - 1;
-        double progress = appleLift ? exteria_motion_progress(EXTERIA_MOTION_APPLE_PEEK, time)
+        double progress = appleLift ? exteria_motion_progress(EXTERIA_MOTION_APPLE_COMPONENT, time)
                                     : t * t * ((BOUNCE_OVERSHOOT + 1) * t + BOUNCE_OVERSHOOT) + 1;
         [values addObject:[NSNumber numberWithDouble:from + (1 - from) * progress]];
     }
     CAKeyframeAnimation *spring = [CAKeyframeAnimation animationWithKeyPath:@"transform.scale"];
     spring.values = values;
-    spring.duration = appleLift ? exteria_motion_duration(EXTERIA_MOTION_APPLE_PEEK) : BOUNCE_RELEASE_SECONDS;
+    spring.duration = appleLift ? exteria_motion_duration(EXTERIA_MOTION_APPLE_COMPONENT) : BOUNCE_RELEASE_SECONDS;
     spring.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionLinear];
     [layer addAnimation:spring forKey:ExteriaBounceKey];
 }
@@ -348,6 +370,25 @@ exteria_motion_curve ExteriaPopupCurve(BOOL entering) {
     if (ExteriaThemeIsApple()) return EXTERIA_MOTION_POPUP_APPLE_FADE;
     if (ExteriaThemeIsClassic()) return entering ? EXTERIA_MOTION_POPUP_CLASSIC_ENTER : EXTERIA_MOTION_POPUP_CLASSIC_EXIT;
     return entering ? EXTERIA_MOTION_POPUP_MODERN_ENTER : EXTERIA_MOTION_POPUP_MODERN_EXIT;
+}
+
+exteria_motion_curve ExteriaSheetCurve(BOOL entering) {
+    if (!ExteriaThemeIsApple()) return ExteriaPopupCurve(entering);
+    return entering ? EXTERIA_MOTION_APPLE_COMPONENT : EXTERIA_MOTION_APPLE_SHEET_EXIT;
+}
+
+exteria_motion_curve ExteriaSheetDimCurve(BOOL entering) {
+    return ExteriaThemeIsApple() && entering ? EXTERIA_MOTION_APPLE_DIM : ExteriaPopupCurve(entering);
+}
+
+CGAffineTransform ExteriaAlertTransform(BOOL entering) {
+    CGFloat scale = ExteriaThemeIsApple() ? (entering ? 1.15 : 1) : ExteriaPopupScale();
+    return CGAffineTransformMakeScale(scale, scale);
+}
+
+exteria_motion_curve ExteriaAlertCurve(BOOL entering) {
+    if (!ExteriaThemeIsApple()) return ExteriaPopupCurve(entering);
+    return entering ? EXTERIA_MOTION_APPLE_ALERT : EXTERIA_MOTION_APPLE_LINEAR;
 }
 
 CGFloat ExteriaPopupScale(void) {

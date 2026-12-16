@@ -2,7 +2,7 @@
 
 #import <QuartzCore/QuartzCore.h>
 
-#import "exteria_centered_hint_field.h"
+#import "exteria_search_field.h"
 #import "exteria_channel_errors.h"
 #import "exteria_session_admin_log.h"
 #import "exteria_theme.h"
@@ -311,22 +311,8 @@ static NSString *ExteriaLogDetail(ExteriaAdminEvent *event) {
     _table.delegate = self;
     [root addSubview:_table];
     _searchBar = [[UIView alloc] init];
-    _search = [[ExteriaCenteredHintField alloc] init];
+    _search = [[ExteriaSearchField listFieldWithPlaceholder:NSLocalizedString(@"adminlog.search", nil)] retain];
     _search.delegate = self;
-    _search.font = ExteriaFontRegular(16);
-    _search.textColor = ExteriaColorTitle();
-    _search.placeholder = NSLocalizedString(@"adminlog.search", nil);
-    _search.clearButtonMode = UITextFieldViewModeWhileEditing;
-    _search.returnKeyType = UIReturnKeySearch;
-    _search.autocorrectionType = UITextAutocorrectionTypeNo;
-    _search.autocapitalizationType = UITextAutocapitalizationTypeNone;
-    _search.contentVerticalAlignment = UIControlContentVerticalAlignmentCenter;
-    _search.keyboardAppearance = ExteriaThemeIsDark() ? UIKeyboardAppearanceAlert : UIKeyboardAppearanceDefault;
-    _search.backgroundColor = ExteriaColorField();
-    _search.layer.cornerRadius = 12;
-    UIView *pad = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, 12, 10)] autorelease];
-    _search.leftView = pad;
-    _search.leftViewMode = UITextFieldViewModeAlways;
     [_searchBar addSubview:_search];
     _table.tableHeaderView = _searchBar;
     _spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:ExteriaThemeIsDark() ? UIActivityIndicatorViewStyleWhite : UIActivityIndicatorViewStyleGray];
@@ -344,7 +330,8 @@ static NSString *ExteriaLogDetail(ExteriaAdminEvent *event) {
 - (void)layoutBody:(CGRect)body {
     _table.frame = body;
     _searchBar.frame = CGRectMake(0, 0, body.size.width, SEARCH_HEIGHT);
-    _search.frame = CGRectMake(14, 8, body.size.width - 28, SEARCH_HEIGHT - 16);
+    CGFloat margin = ExteriaThemeIsApple() ? 16 : 14;
+    _search.frame = CGRectMake(margin, 8, MAX(0, body.size.width - margin * 2), SEARCH_HEIGHT - 16);
     _table.tableHeaderView = _searchBar;
     _spinner.center = CGPointMake(CGRectGetMidX(body), body.origin.y + SEARCH_HEIGHT + 60);
     _status.frame = CGRectMake(body.origin.x + 24, body.origin.y + SEARCH_HEIGHT + 30, body.size.width - 48, 60);

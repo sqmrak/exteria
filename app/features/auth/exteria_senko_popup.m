@@ -176,10 +176,10 @@
     [self layoutIfNeeded];
     BOOL still = ExteriaReduceMotionEnabled();
     self.alpha = still ? 1 : 0;
-    _card.transform = still ? CGAffineTransformIdentity : CGAffineTransformMakeScale(ExteriaPopupScale(), ExteriaPopupScale());
+    _card.transform = still ? CGAffineTransformIdentity : ExteriaAlertTransform(YES);
     if (still) return;
-    ExteriaAnimateView(self, CGAffineTransformIdentity, 1, ExteriaPopupCurve(YES), nil);
-    ExteriaAnimateView(_card, CGAffineTransformIdentity, 1, ExteriaPopupCurve(YES), nil);
+    ExteriaAnimateView(self, CGAffineTransformIdentity, 1, ExteriaThemeIsApple() ? EXTERIA_MOTION_APPLE_LINEAR : ExteriaPopupCurve(YES), nil);
+    ExteriaAnimateView(_card, CGAffineTransformIdentity, 1, ExteriaAlertCurve(YES), nil);
 }
 
 - (void)dismiss {
@@ -199,9 +199,9 @@
         finish();
         return;
     }
-    /* the window leaves when its own fade ends: the card runs the same curve, but its end can come a frame earlier and take the dim away before the fade reaches zero */
-    ExteriaAnimateView(_card, CGAffineTransformMakeScale(ExteriaPopupScale(), ExteriaPopupScale()), 1, ExteriaPopupCurve(NO), nil);
-    ExteriaAnimateView(self, CGAffineTransformIdentity, 0, ExteriaPopupCurve(NO), ^(BOOL done) {
+    /* the window owns dismissal so removing the card cannot cut the fade short */
+    ExteriaAnimateView(_card, ExteriaAlertTransform(NO), 1, ExteriaAlertCurve(NO), nil);
+    ExteriaAnimateView(self, CGAffineTransformIdentity, 0, ExteriaAlertCurve(NO), ^(BOOL done) {
         (void)done;
         finish();
     });

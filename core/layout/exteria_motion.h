@@ -24,9 +24,23 @@ typedef enum exteria_motion_curve {
     EXTERIA_MOTION_POPUP_APPLE_FADE,
     EXTERIA_MOTION_APPLE_EXTRACT,
     EXTERIA_MOTION_APPLE_PEEK,
-    EXTERIA_MOTION_APPLE_PEEK_EXIT
+    EXTERIA_MOTION_APPLE_PEEK_EXIT,
+    EXTERIA_MOTION_APPLE_COMPONENT,
+    EXTERIA_MOTION_APPLE_ALERT,
+    EXTERIA_MOTION_APPLE_LINEAR,
+    EXTERIA_MOTION_APPLE_SHEET_EXIT,
+    EXTERIA_MOTION_APPLE_DIM,
+    EXTERIA_MOTION_APPLE_ACTION_ENTER,
+    EXTERIA_MOTION_APPLE_ACTION_EXIT,
+    EXTERIA_MOTION_APPLE_NAVIGATION
 } exteria_motion_curve;
 
+typedef struct exteria_banner_motion {
+    double width, height, position;
+} exteria_banner_motion;
+
+exteria_banner_motion exteria_motion_banner(double seconds);
+double exteria_motion_apple_release(double start, double target, double velocity, double seconds);
 double exteria_motion_duration(exteria_motion_curve curve);
 /* normalized time, with exact endpoints and bounded spring overshoot */
 double exteria_motion_progress(exteria_motion_curve curve, double time);

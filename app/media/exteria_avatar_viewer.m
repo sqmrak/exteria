@@ -1,4 +1,5 @@
 #import "exteria_avatar_viewer.h"
+#import "exteria_apple_surface.h"
 
 #import <QuartzCore/QuartzCore.h>
 #import "exteria_emoji_label.h"
@@ -8,6 +9,7 @@
 #import "exteria_session_profile.h"
 #import "exteria_symbol.h"
 #import "exteria_theme.h"
+#import "exteria_animation.h"
 
 #define PHOTO_MAX_SIDE 1280.0
 #define BUTTON_SIZE 44.0
@@ -144,9 +146,13 @@
     _back.accessibilityLabel = NSLocalizedString(@"story.close", nil);
     [root addSubview:_back];
     _more = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
-    [_more setImage:ExteriaSymbolImage(ExteriaSymbolEllipsisVertical, 24, [UIColor whiteColor]) forState:UIControlStateNormal];
+    [_more setImage:ExteriaSymbolImage(ExteriaThemeIsApple() ? ExteriaSymbolEllipsis : ExteriaSymbolEllipsisVertical, 24, [UIColor whiteColor]) forState:UIControlStateNormal];
     [_more addTarget:self action:@selector(showMenu) forControlEvents:UIControlEventTouchUpInside];
     _more.accessibilityLabel = NSLocalizedString(@"avatar.save", nil);
+    if (ExteriaThemeIsApple()) {
+        ExteriaAppleMediaSurface(_back, BUTTON_SIZE / 2);
+        ExteriaAppleMediaSurface(_more, BUTTON_SIZE / 2);
+    }
     [root addSubview:_more];
     _titleLabel = [[ExteriaEmojiLabel alloc] init];
     /* the title is a person's name: a styled nick would show as boxes with a code in them in the system label */
@@ -193,7 +199,9 @@
 
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
-    if (animated && !ExteriaReduceMotionEnabled()) {
+    if (animated && ExteriaThemeIsApple()) {
+        ExteriaAnimateEnter(_pager, CGAffineTransformMakeScale(0.86, 0.86), 0, EXTERIA_MOTION_APPLE_COMPONENT);
+    } else if (animated && !ExteriaReduceMotionEnabled()) {
         /* the photo grows out of the profile's wide photo while the black comes in under it */
         _pager.transform = CGAffineTransformMakeScale(0.86f, 0.86f);
         _pager.alpha = 0;

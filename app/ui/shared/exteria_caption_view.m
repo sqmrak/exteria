@@ -89,7 +89,7 @@
     NSString *text = self.text.length ? self.text : @" ";
     /* a trailing line break takes a line of its own that the measure of the words alone would drop */
     if ([text hasSuffix:@"\n"]) text = [text stringByAppendingString:@" "];
-    CGSize room = [text sizeWithFont:self.font constrainedToSize:CGSizeMake(MAX(20, width - 2 * SIDE_PAD - 2), 10000) lineBreakMode:NSLineBreakByWordWrapping];
+    CGSize room = [text sizeWithFont:self.font constrainedToSize:CGSizeMake(MAX(20, width - 2 * SIDE_PAD - 2), 10000) lineBreakMode:UILineBreakModeWordWrap];
     return MAX(line, ceil(room.height)) + 2 * TOP_PAD;
 }
 

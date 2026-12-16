@@ -6,6 +6,7 @@
 #import "exteria_string_drawing.h"
 #import "exteria_centered_hint_field.h"
 #import "exteria_theme.h"
+#import "exteria_apple_surface.h"
 #import "exteria_media_viewer.h"
 #import "exteria_video_stage.h"
 #import "exteria_caption_view.h"
@@ -294,7 +295,12 @@ static char ExteriaMediaPlayerStatusContext;
     _top = [[UIView alloc] init]; _bottom = [[UIView alloc] init];
     /* the picture runs under both plates, so the top one lets it show through as the bottom one does */
     _top.backgroundColor = _bottom.backgroundColor = [UIColor colorWithWhite:0 alpha:ExteriaThemeIsClassic() ? 0.7 : 0.62];
-    if (!ExteriaThemeIsClassic()) _bottom.layer.cornerRadius = 12;
+    if (ExteriaThemeIsApple()) {
+        ExteriaAppleMediaSurface(_top, 0);
+        ExteriaAppleMediaSurface(_bottom, 22);
+    } else if (!ExteriaThemeIsClassic()) {
+        _bottom.layer.cornerRadius = 12;
+    }
     [self.view addSubview:_top]; [self.view addSubview:_bottom];
     UIButton *close = [self button:ExteriaSymbolBack action:@selector(close) host:_top];
     close.frame = CGRectMake(0, 4, 48, 48);
@@ -902,10 +908,7 @@ static NSString *ExteriaVideoTime(double seconds) {
     [self loadCurrent];
     CGFloat width = self.view.bounds.size.width;
     _page.transform = CGAffineTransformMakeTranslation(direction * width, 0);
-    [UIView animateWithDuration:ExteriaReduceMotionEnabled() ? 0 : 0.25 delay:0 options:UIViewAnimationOptionCurveEaseOut animations:^{
-        old.transform = CGAffineTransformMakeTranslation(-direction * width, 0);
-        _page.transform = CGAffineTransformIdentity;
-    } completion:^(BOOL finished) {
+    void (^done)(BOOL) = ^(BOOL finished) {
         (void)finished;
         [old removeFromSuperview];
         if (_pageTransition == old) {
@@ -913,7 +916,17 @@ static NSString *ExteriaVideoTime(double seconds) {
             _pageTransition = nil;
             _paging = NO;
         }
-    }];
+    };
+    CGAffineTransform away = CGAffineTransformMakeTranslation(-direction * width, 0);
+    if (ExteriaThemeIsApple()) {
+        ExteriaAnimateView(old, away, 1, EXTERIA_MOTION_APPLE_COMPONENT, nil);
+        ExteriaAnimateView(_page, CGAffineTransformIdentity, 1, EXTERIA_MOTION_APPLE_COMPONENT, done);
+    } else {
+        [UIView animateWithDuration:ExteriaReduceMotionEnabled() ? 0 : 0.25 delay:0 options:UIViewAnimationOptionCurveEaseOut animations:^{
+            old.transform = away;
+            _page.transform = CGAffineTransformIdentity;
+        } completion:done];
+    }
 }
 
 - (void)paged:(UIPanGestureRecognizer *)pan {
@@ -929,6 +942,13 @@ static NSString *ExteriaVideoTime(double seconds) {
             [self pageToIndex:_index + (drag < 0 ? 1 : -1)];
         } else {
             _paging = YES;
+            if (ExteriaThemeIsApple()) {
+                ExteriaAnimateView(_page, CGAffineTransformIdentity, 1, EXTERIA_MOTION_APPLE_COMPONENT, ^(BOOL finished) {
+                    (void)finished;
+                    _paging = NO;
+                });
+                return;
+            }
             [UIView animateWithDuration:ExteriaReduceMotionEnabled() ? 0 : 0.2 animations:^{
                 _page.transform = CGAffineTransformIdentity;
             } completion:^(BOOL finished) { (void)finished; _paging = NO; }];

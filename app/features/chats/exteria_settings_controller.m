@@ -48,7 +48,8 @@
 
 /* the identity block starts 58 points under the top, like the one of the profile screen, and the table starts
    under the status bar so that it scrolls up behind the bar list does */
-#define HEADER_HEIGHT (EXTERIA_IDENTITY_BAR + EXTERIA_IDENTITY_TOP + EXTERIA_IDENTITY_HEIGHT + 24)
+#define IDENTITY_TOP (ExteriaThemeIsApple() ? 12.0 : EXTERIA_IDENTITY_BAR + EXTERIA_IDENTITY_TOP)
+#define HEADER_HEIGHT (IDENTITY_TOP + EXTERIA_IDENTITY_HEIGHT + 24)
 /* the classic style puts the table under the system navigation bar, so the block needs no room for a bar of ours; the grouped table
    adds a gap of its own above the first section, so the room under the @name is smaller than the 24 points of the modern one */
 #define CLASSIC_HEADER_HEIGHT (EXTERIA_IDENTITY_TOP + EXTERIA_IDENTITY_HEIGHT + 8)
@@ -163,10 +164,11 @@ static NSString *const ExteriaDevicesCountKey = @"exteria.devices.count";
         [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(pluginCardsChanged) name:ExteriaPluginCardsNotification object:nil];
     }
     _header = [[ExteriaSettingsHeaderView alloc] initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width, classic ? CLASSIC_HEADER_HEIGHT : HEADER_HEIGHT)
-                                                   identityTop:classic ? EXTERIA_IDENTITY_TOP : EXTERIA_IDENTITY_BAR + EXTERIA_IDENTITY_TOP];
+                                                   identityTop:classic ? EXTERIA_IDENTITY_TOP : IDENTITY_TOP];
     _header.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     /* the grouped table of the light classic style keeps the system's own background, which the modern ring color is not */
     if (classic && !ExteriaThemeIsDark()) [_header.identity setBadgeRingColor:[UIColor clearColor]];
+    if (ExteriaThemeIsApple()) [_header.identity setBadgeRingColor:ExteriaColorBackdrop()];
     [_header.identity.avatarHit addTarget:self action:@selector(avatarTapped) forControlEvents:UIControlEventTouchUpInside];
     [_header.identity.badge addTarget:self action:@selector(avatarTapped) forControlEvents:UIControlEventTouchUpInside];
     self.headerView = _header;
@@ -223,6 +225,7 @@ static NSString *const ExteriaDevicesCountKey = @"exteria.devices.count";
 
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
+    if (_header && ExteriaThemeIsApple()) [self updateIdentityHeight];
     if (_pluginPageSize.width > 0 && !CGSizeEqualToSize(_pluginPageSize, self.view.bounds.size)) [self reportPluginPage:@"layout"];
 }
 
@@ -295,8 +298,11 @@ static NSString *const ExteriaDevicesCountKey = @"exteria.devices.count";
     identity.avatar.initials = _person.initials;
     identity.avatar.seed = (NSUInteger)(_person.userId % 1000003);
     [identity.avatar setPhoto:_person.photo cache:_avatars];
-    /* a name with many badges runs to more lines, and the head of the page grows by them */
-    CGFloat extra = [identity extraHeightForWidth:_header.bounds.size.width];
+    [self updateIdentityHeight];
+}
+
+- (void)updateIdentityHeight {
+    CGFloat extra = [_header.identity extraHeightForWidth:_header.bounds.size.width];
     if (extra != _headerExtra) {
         _headerExtra = extra;
         CGRect frame = _header.frame;
@@ -493,14 +499,20 @@ static NSString *const ExteriaDevicesCountKey = @"exteria.devices.count";
 - (void)updateBarFill {
     if (ExteriaThemeIsClassic()) return;
     CGFloat offset = self.table.contentOffset.y;
-    CGFloat barHeight = ExteriaThemeIsApple() ? 44 : 56;
+    if (ExteriaThemeIsApple()) {
+        CGFloat distance = offset + self.table.contentInset.top;
+        CGFloat progress = MAX(0, MIN(1, (distance - 110 - _headerExtra) / 36));
+        self.barFill = progress;
+        self.titleAlpha = progress;
+        return;
+    }
+    CGFloat barHeight = 56;
     BOOL filled = HEADER_HEIGHT + _headerExtra - offset < barHeight + [self statusInset];
     if (filled == _barFilled) return;
     _barFilled = filled;
     [UIView animateWithDuration:ExteriaReduceMotionEnabled() ? 0 : TITLE_FADE_SECONDS delay:0 options:UIViewAnimationOptionCurveEaseOut | UIViewAnimationOptionBeginFromCurrentState
                      animations:^{
         self.barFill = filled ? 1 : 0;
-        if (ExteriaThemeIsApple()) self.titleAlpha = self.barFill;
     } completion:nil];
 }
 

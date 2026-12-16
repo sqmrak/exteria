@@ -37,6 +37,32 @@ static void reference_curves(void) {
 /* the popup curves: bezier parameter 0.5 gives these exact points, and the modern one decelerates in and accelerates out where the classic ones are the plain
    ease out and ease in */
 static void popup_curves(void) {
+    CHECK(near(exteria_motion_progress(EXTERIA_MOTION_APPLE_COMPONENT, 0.314375), 0.7625));
+    CHECK(near(exteria_motion_progress(EXTERIA_MOTION_APPLE_LINEAR, 0.35), 0.35));
+    for (int kind = EXTERIA_MOTION_APPLE_COMPONENT; kind <= EXTERIA_MOTION_APPLE_NAVIGATION; ++kind) {
+        double previous = 0;
+        CHECK(exteria_motion_duration(kind) > 0);
+        for (int i = 0; i <= 100; ++i) {
+            double progress = exteria_motion_progress(kind, i / 100.0);
+            CHECK(progress >= previous && progress <= 1);
+            previous = progress;
+        }
+        CHECK(previous == 1);
+    }
+    exteria_banner_motion banner = exteria_motion_banner(0.1);
+    CHECK(banner.width > 0 && banner.width < banner.position && banner.position < banner.height);
+    CHECK(exteria_motion_banner(0.4).position > 1);
+    CHECK(exteria_motion_banner(NAN).width == 0);
+    CHECK(exteria_motion_banner(1.2).height == 1);
+    double push = exteria_motion_progress(EXTERIA_MOTION_APPLE_NAVIGATION, 0.32 / 0.55);
+    CHECK(push > 0.99 && push < 0.992);
+    CHECK(near(exteria_motion_apple_release(0.3, 1, 2, 0), 0.3));
+    CHECK(near(exteria_motion_apple_release(0.3, 1, 2, 0.4), 1));
+    CHECK(near(exteria_motion_apple_release(0.3, 0, -2, 0.4), 0));
+    CHECK(exteria_motion_apple_release(0.3, 1, 2, 0.02) > exteria_motion_apple_release(0.3, 1, 0, 0.02));
+    CHECK(near(exteria_motion_apple_release(0.3, 1, NAN, 0.02), exteria_motion_apple_release(0.3, 1, 0, 0.02)));
+    CHECK(exteria_motion_apple_release(0.9, 1, 100, 0.04) == 1);
+    CHECK(exteria_motion_apple_release(0.1, 0, -100, 0.04) == 0);
     CHECK(near(exteria_motion_duration(EXTERIA_MOTION_POPUP_MODERN_ENTER), 0.34));
     CHECK(near(exteria_motion_duration(EXTERIA_MOTION_POPUP_MODERN_EXIT), 0.2));
     CHECK(near(exteria_motion_duration(EXTERIA_MOTION_APPLE_EXTRACT), 0.52));

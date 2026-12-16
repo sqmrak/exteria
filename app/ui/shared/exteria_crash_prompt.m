@@ -35,8 +35,8 @@ static ExteriaCrashPromptTarget *ExteriaCrashPromptShown;
        target lives until the fade ends, and nothing is tappable meanwhile */
     shade.userInteractionEnabled = NO;
     plate.userInteractionEnabled = NO;
-    ExteriaAnimateView(shade, CGAffineTransformIdentity, 0, ExteriaPopupCurve(NO), nil);
-    ExteriaAnimateView(plate, CGAffineTransformMakeScale(ExteriaPopupScale(), ExteriaPopupScale()), 0, ExteriaPopupCurve(NO), ^(BOOL finished) {
+    ExteriaAnimateView(shade, CGAffineTransformIdentity, 0, ExteriaAlertCurve(NO), nil);
+    ExteriaAnimateView(plate, ExteriaAlertTransform(NO), 0, ExteriaAlertCurve(NO), ^(BOOL finished) {
         (void)finished;
         [shade removeFromSuperview];
         [plate removeFromSuperview];
@@ -183,8 +183,8 @@ BOOL ExteriaAskCrashReport(void (^answer)(BOOL send)) {
     [window addSubview:card];
     ExteriaCrashPromptShown = target;
     card.alpha = 0;
-    card.transform = CGAffineTransformMakeScale(ExteriaPopupScale(), ExteriaPopupScale());
-    ExteriaAnimateView(dim, CGAffineTransformIdentity, 0.5f, ExteriaPopupCurve(YES), nil);
-    ExteriaAnimateView(card, CGAffineTransformIdentity, 1, ExteriaPopupCurve(YES), nil);
+    card.transform = ExteriaAlertTransform(YES);
+    ExteriaAnimateView(dim, CGAffineTransformIdentity, 0.5f, ExteriaThemeIsApple() ? EXTERIA_MOTION_APPLE_LINEAR : ExteriaPopupCurve(YES), nil);
+    ExteriaAnimateView(card, CGAffineTransformIdentity, 1, ExteriaAlertCurve(YES), nil);
     return YES;
 }

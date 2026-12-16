@@ -365,6 +365,7 @@ static UILabel *ExteriaChannelProfileLabel(UIColor *color, UIFont *font, NSInteg
 }
 
 - (void)buildBodyInView:(UIView *)root {
+    [self setProfileTitleProgress:0];
     _grid = [[ExteriaGiftGridView alloc] initWithMedia:self.media];
     _grid.avatars = self.avatars;
     _grid.delegate = self;
@@ -634,9 +635,12 @@ static UILabel *ExteriaChannelProfileLabel(UIColor *color, UIFont *font, NSInteg
 
 /* a pull of the list down past its top takes the wide photo away */
 - (void)giftGrid:(ExteriaGiftGridView *)grid didScrollToOffset:(CGFloat)offset {
-    (void)grid;
     [_groupTabs hostDidScroll];
     [self heroFollowsPull:-(offset + _grid.topInset)];
+    if (ExteriaThemeIsApple()) {
+        [self setProfileTitleProgress:(offset + grid.topInset - 99) / 36];
+        return;
+    }
 }
 
 - (void)layoutHead {
@@ -645,8 +649,8 @@ static UILabel *ExteriaChannelProfileLabel(UIColor *color, UIFont *font, NSInteg
     CGFloat contentWidth = MIN(width - 32, 460);
     CGFloat x = (width - contentWidth) / 2;
     BOOL apple = ExteriaThemeIsApple();
-    CGFloat avatarSide = apple ? 100 : AVATAR;
-    CGFloat actionHeight = apple ? 58 : ACTION_HEIGHT;
+    CGFloat avatarSide = apple ? EXTERIA_PROFILE_AVATAR : AVATAR;
+    CGFloat actionHeight = apple ? EXTERIA_PROFILE_ACTION_HEIGHT : ACTION_HEIGHT;
     CGFloat actionGap = apple ? 8 : 10;
     CGFloat y = apple ? 12 : 16;
     CGFloat wideHeight = _heroOpen ? _heroHeight : 0;
@@ -657,9 +661,15 @@ static UILabel *ExteriaChannelProfileLabel(UIColor *color, UIFont *font, NSInteg
     _storyRing.frame = CGRectInset(_avatar.frame, -[ExteriaStoryRing outset], -[ExteriaStoryRing outset]);
     y += avatarSide + (apple ? 8 : 12);
     _name.font = apple ? ExteriaFontMedium(28) : ExteriaFontBold(22);
-    _name.frame = CGRectMake(x, y, contentWidth, apple ? 34 : 28);
-    _status.frame = CGRectMake(x, y + (apple ? 36 : 30), contentWidth, 20);
-    y += (apple ? 56 : 50) + GAP + 4;
+    CGFloat nameWidth = apple ? MIN(width - 48, 460) : contentWidth;
+    CGFloat nameHeight = 28;
+    if (apple) {
+        _name.numberOfLines = 2;
+        nameHeight = MIN(68, MAX(34, ceil([_name sizeThatFits:CGSizeMake(nameWidth, 68)].height)));
+    }
+    _name.frame = CGRectMake((width - nameWidth) / 2, y, nameWidth, nameHeight);
+    _status.frame = CGRectMake(x, y + nameHeight + (apple ? 3 : 2), contentWidth, 20);
+    y += nameHeight + (apple ? 40 : 22 + GAP + 4);
     NSMutableArray *actions = [NSMutableArray array];
     ExteriaUserAction *order[5] = {_joinAction, _messageAction, _addAction, _soundAction, _linkAction};
     for (int i = 0; i < 5; ++i) {
@@ -675,7 +685,7 @@ static UILabel *ExteriaChannelProfileLabel(UIColor *color, UIFont *font, NSInteg
         }
         y = wideHeight + GAP;
     } else if (actions.count) {
-        y += actionsHeight + GAP;
+        y += actionsHeight + (apple && actionsHeight > 0 ? 26 : GAP);
     }
     CGFloat height = [_info heightForWidth:contentWidth];
     _info.hidden = height <= 0;
@@ -714,7 +724,10 @@ static UILabel *ExteriaChannelProfileLabel(UIColor *color, UIFont *font, NSInteg
 }
 
 - (void)layoutBody:(CGRect)body {
-    [_grid setFrame:_heroUnderBar ? CGRectMake(body.origin.x, 0, body.size.width, CGRectGetMaxY(body)) : body topInset:_heroUnderBar ? body.origin.y : 0];
+    BOOL underBar = _heroUnderBar;
+    BOOL apple = ExteriaThemeIsApple();
+    CGFloat inset = apple ? ExteriaLayoutInsets(self).top : (underBar ? body.origin.y : 0);
+    [_grid setFrame:(apple || underBar) ? CGRectMake(body.origin.x, 0, body.size.width, CGRectGetMaxY(body)) : body topInset:inset];
     _toast.frame = CGRectMake(CGRectGetMidX(body) - 80, body.origin.y + 12, 160, 28);
     [self layoutHead];
 }

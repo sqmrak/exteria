@@ -7,6 +7,7 @@
 
 #import "exteria_chat_settings.h"
 #import "exteria_shape.h"
+#include "exteria_profile_layout.h"
 #import "exteria_symbol.h"
 #import "exteria_theme.h"
 
@@ -62,13 +63,13 @@
     [_avatarHit addTarget:self action:@selector(pressUp:) forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside | UIControlEventTouchCancel | UIControlEventTouchDragExit];
     [self addSubview:_avatarHit];
     _badge = [[UIControl alloc] init];
-    _badge.backgroundColor = [UIColor colorWithRed:0.17 green:0.62 blue:0.99 alpha:1];
+    _badge.backgroundColor = ExteriaThemeIsApple() ? ExteriaColorAccent() : [UIColor colorWithRed:0.17 green:0.62 blue:0.99 alpha:1];
     _badge.layer.cornerRadius = BADGE / 2;
     _badge.layer.masksToBounds = YES;
     _badge.layer.borderWidth = 3;
     _badge.layer.borderColor = ExteriaColorScreen().CGColor;
     _badge.accessibilityLabel = NSLocalizedString(@"settings.photo", nil);
-    UIImageView *camera = [[[UIImageView alloc] initWithImage:ExteriaSymbolImage(ExteriaSymbolGallery, 20, [UIColor whiteColor])] autorelease];
+    UIImageView *camera = [[[UIImageView alloc] initWithImage:ExteriaSymbolImage(ExteriaThemeIsApple() ? ExteriaSymbolCameraPlus : ExteriaSymbolGallery, 20, [UIColor whiteColor])] autorelease];
     camera.frame = CGRectMake((BADGE - 20) / 2, (BADGE - 20) / 2, 20, 20);
     camera.userInteractionEnabled = NO;
     [_badge addSubview:camera];
@@ -76,7 +77,7 @@
     [_badge addTarget:self action:@selector(pressDown:) forControlEvents:UIControlEventTouchDown | UIControlEventTouchDragEnter];
     [_badge addTarget:self action:@selector(pressUp:) forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside | UIControlEventTouchCancel | UIControlEventTouchDragExit];
     _name = [[ExteriaEmojiLabel alloc] init];
-    _name.font = ExteriaFontBold(26);
+    _name.font = ExteriaThemeIsApple() ? ExteriaFontMedium(28) : ExteriaFontBold(26);
     _name.textColor = ExteriaColorTitle();
     _name.textAlignment = ExteriaTextAlignmentCenter;
     _name.dropsUndrawable = YES;
@@ -184,15 +185,19 @@
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGFloat width = self.bounds.size.width;
-    _avatar.frame = CGRectMake((width - EXTERIA_IDENTITY_AVATAR) / 2, 0, EXTERIA_IDENTITY_AVATAR, EXTERIA_IDENTITY_AVATAR);
-    _avatarHit.frame = _avatar.frame;
-    _progress.frame = _avatar.frame;
+    BOOL apple = ExteriaThemeIsApple();
+    CGFloat side = apple ? EXTERIA_PROFILE_AVATAR : EXTERIA_IDENTITY_AVATAR;
+    _avatar.bounds = CGRectMake(0, 0, side, side);
+    _avatar.center = CGPointMake(width / 2, side / 2);
+    _avatarHit.frame = CGRectMake((width - side) / 2, 0, side, side);
+    _progress.frame = _avatarHit.frame;
     /* the dark disc that covers the photo while a new one goes up takes the shape of the avatars; the classic style keeps its circle */
-    if (!ExteriaThemeIsClassic()) ExteriaApplyShapeToLayer(_progress.layer, (ExteriaShape)ExteriaAvatarShapeStored(), EXTERIA_IDENTITY_AVATAR, ExteriaAvatarCornerPercent());
-    _spinner.center = CGPointMake(EXTERIA_IDENTITY_AVATAR / 2, EXTERIA_IDENTITY_AVATAR / 2);
-    _badge.frame = CGRectMake(CGRectGetMaxX(_avatar.frame) - BADGE + 4, CGRectGetMaxY(_avatar.frame) - BADGE + 2, BADGE, BADGE);
-    _name.frame = CGRectMake(24, CGRectGetMaxY(_avatar.frame) + 22, width - 48, 34 + [self extraHeightForWidth:width]);
-    _line.frame = CGRectMake(24, CGRectGetMaxY(_name.frame) + 4, width - 48, 22);
+    if (apple) _progress.layer.cornerRadius = side / 2;
+    else if (!ExteriaThemeIsClassic()) ExteriaApplyShapeToLayer(_progress.layer, (ExteriaShape)ExteriaAvatarShapeStored(), EXTERIA_IDENTITY_AVATAR, ExteriaAvatarCornerPercent());
+    _spinner.center = CGPointMake(side / 2, side / 2);
+    _badge.frame = CGRectMake(CGRectGetMaxX(_avatarHit.frame) - BADGE + 4, side - BADGE + 2, BADGE, BADGE);
+    _name.frame = CGRectMake(24, side + (apple ? 8 : 22), MAX(0, width - 48), 34 + [self extraHeightForWidth:width]);
+    _line.frame = CGRectMake(24, CGRectGetMaxY(_name.frame) + (apple ? 2 : 4), MAX(0, width - 48), 22);
     _sheen.frame = _name.frame;
     [_sheen refreshFromView:_name];
 }

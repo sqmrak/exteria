@@ -1,4 +1,5 @@
 #import "exteria_dialog_picker_controller.h"
+#import "exteria_apple_surface.h"
 
 #import "exteria_gift_screen.h"
 #import "exteria_avatar_view.h"
@@ -325,6 +326,7 @@
     }
     if (!_done) {
         _done = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+        if (ExteriaThemeIsApple()) ExteriaAppleSurface(_done, 22);
         _done.titleLabel.font = ExteriaFontSemibold(17);
         [_done setTitleColor:ExteriaColorAccent() forState:UIControlStateNormal];
         [_done addTarget:self action:@selector(finish) forControlEvents:UIControlEventTouchUpInside];

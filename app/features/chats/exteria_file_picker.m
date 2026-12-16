@@ -4,6 +4,7 @@
 #import <sys/stat.h>
 #import <unistd.h>
 #import <dirent.h>
+#import <dlfcn.h>
 #import <errno.h>
 #import <string.h>
 
@@ -68,7 +69,9 @@
         title.font = ExteriaFontSemibold(17);
         title.textColor = ExteriaColorTitle();
         title.text = self.title;
-        title.accessibilityTraits |= UIAccessibilityTraitHeader;
+        /* ios 5 does not export the header trait */
+        const UIAccessibilityTraits *header = dlsym(RTLD_DEFAULT, "UIAccessibilityTraitHeader");
+        if (header) title.accessibilityTraits |= *header;
         [title sizeToFit];
         self.navigationItem.titleView = title;
     }

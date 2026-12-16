@@ -164,9 +164,10 @@ static NSString *ExteriaSupportDirectory(void) {
     application.applicationSupportsShakeToEdit = NO;
     self.window = [[[ExteriaWindow alloc] initWithFrame:[[UIScreen mainScreen] bounds]] autorelease];
     self.window.backgroundColor = ExteriaColorBackdrop();
-    /* every screen draws its own bar, so the system one stays hidden and only its push animation is used */
+    /* every screen draws its own bar, so the system one stays hidden */
     _navigation = [[UINavigationController alloc] initWithRootViewController:signedIn ? [self makeMainController] : [self makeWelcomeController]];
     _navigation.navigationBarHidden = YES;
+    _navigation.delegate = self;
     self.window.rootViewController = _navigation;
     _backSwipe = [[ExteriaBackSwipe alloc] initWithNavigationController:_navigation];
     [self.window makeKeyAndVisible];
@@ -522,6 +523,7 @@ static NSString *ExteriaSharedTextFromURL(NSURL *url) {
     [_splash release];
     ExteriaNightStop();
     [_notifier stop];
+    _navigation.delegate = nil;
     [_backSwipe release];
     [_passcodeLock release];
     [_notifier release];
@@ -664,7 +666,6 @@ static NSString *ExteriaSharedTextFromURL(NSURL *url) {
         retired = _session;
         _session = _addSession;
         _addSession = nil;
-        _navigation.delegate = nil;
         _addAnchor = nil;
         [_activeAccount release];
         _activeAccount = _addName;
@@ -797,12 +798,10 @@ static NSString *ExteriaSharedTextFromURL(NSURL *url) {
         return;
     }
     _addAnchor = _navigation.topViewController;
-    _navigation.delegate = self;
     [_login begin];
 }
 
 - (void)cancelAddAccount {
-    _navigation.delegate = nil;
     _addAnchor = nil;
     [_login release];
     _login = nil;
@@ -815,6 +814,20 @@ static NSString *ExteriaSharedTextFromURL(NSURL *url) {
     if (_addName) ExteriaAccountRemove(_addName);
     [_addName release];
     _addName = nil;
+}
+
+#if __IPHONE_OS_VERSION_MAX_ALLOWED < 70000
+/* ios 7 calls this delegate even when the armv7 binary was built with the ios 6 sdk */
+- (id)navigationController:(UINavigationController *)navigation animationControllerForOperation:(NSInteger)operation
+        fromViewController:(UIViewController *)from toViewController:(UIViewController *)to {
+    enum { UINavigationControllerOperationPush = 1, UINavigationControllerOperationPop = 2 };
+#else
+- (id<UIViewControllerAnimatedTransitioning>)navigationController:(UINavigationController *)navigation
+        animationControllerForOperation:(UINavigationControllerOperation)operation
+        fromViewController:(UIViewController *)from toViewController:(UIViewController *)to {
+#endif
+    if (navigation != _navigation || (operation != UINavigationControllerOperationPush && operation != UINavigationControllerOperationPop)) return nil;
+    return [ExteriaBackSwipe animationFrom:from to:to popping:operation == UINavigationControllerOperationPop];
 }
 
 - (void)navigationController:(UINavigationController *)navigationController didShowViewController:(UIViewController *)viewController animated:(BOOL)animated {

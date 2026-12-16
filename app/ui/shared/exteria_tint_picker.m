@@ -67,7 +67,7 @@ static UIImage *ExteriaSolidImage(UIColor *color) {
     _field.contentVerticalAlignment = UIControlContentVerticalAlignmentCenter;
     _field.font = ExteriaFontSemibold(17);
     _field.textColor = ExteriaColorTitle();
-    _field.textAlignment = (NSTextAlignment)ExteriaTextAlignmentLeft;
+    _field.textAlignment = ExteriaTextAlignmentLeft;
     _field.autocapitalizationType = UITextAutocapitalizationTypeAllCharacters;
     _field.autocorrectionType = UITextAutocorrectionTypeNo;
     _field.keyboardType = UIKeyboardTypeASCIICapable;

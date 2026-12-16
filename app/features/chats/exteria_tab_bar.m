@@ -349,14 +349,14 @@ static UIImage *ExteriaTabImage(ExteriaSymbol symbol, UIColor *color) {
         [self setSelectedIndex:target];
         [_delegate tabBar:self didSelectIndex:target];
     } else if (_indicator) {
-        ExteriaAnimatePosition(_indicator, item.center, EXTERIA_MOTION_APPLE_PEEK);
+        ExteriaAnimatePosition(_indicator, item.center, EXTERIA_MOTION_APPLE_COMPONENT);
     }
 }
 
 - (void)setSelectedIndex:(NSInteger)index {
     if (_indicator && self.window && index != _selectedIndex && index >= 0 && index < (NSInteger)_items.count) {
         UIView *item = [_items objectAtIndex:(NSUInteger)index];
-        ExteriaAnimatePosition(_indicator, item.center, EXTERIA_MOTION_APPLE_PEEK);
+        ExteriaAnimatePosition(_indicator, item.center, EXTERIA_MOTION_APPLE_COMPONENT);
     }
     _selectedIndex = index;
     for (NSUInteger i = 0; i < [_items count]; ++i) [[_items objectAtIndex:i] setActive:(NSInteger)i == index];

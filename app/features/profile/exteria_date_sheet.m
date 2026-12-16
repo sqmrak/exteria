@@ -130,15 +130,15 @@ static UIButton *ExteriaSheetButton(NSString *title, UIColor *color, BOOL bold) 
     [host addSubview:self];
     [self layoutIfNeeded];
     _panel.transform = CGAffineTransformMakeTranslation(0, _panel.bounds.size.height);
-    ExteriaAnimateView(_dim, CGAffineTransformIdentity, 0.4, ExteriaPopupCurve(YES), nil);
-    ExteriaAnimateView(_panel, CGAffineTransformIdentity, 1, ExteriaPopupCurve(YES), nil);
+    ExteriaAnimateView(_dim, CGAffineTransformIdentity, 0.4, ExteriaSheetDimCurve(YES), nil);
+    ExteriaAnimateView(_panel, CGAffineTransformIdentity, 1, ExteriaSheetCurve(YES), nil);
 }
 
 - (void)leaveThen:(void (^)(void))after {
     void (^next)(void) = [after copy];
     self.userInteractionEnabled = NO;
-    ExteriaAnimateView(_dim, CGAffineTransformIdentity, 0, ExteriaPopupCurve(NO), nil);
-    ExteriaAnimateView(_panel, CGAffineTransformMakeTranslation(0, _panel.bounds.size.height), 1, ExteriaPopupCurve(NO), ^(BOOL finished) {
+    ExteriaAnimateView(_dim, CGAffineTransformIdentity, 0, ExteriaSheetDimCurve(NO), nil);
+    ExteriaAnimateView(_panel, CGAffineTransformMakeTranslation(0, _panel.bounds.size.height), 1, ExteriaSheetCurve(NO), ^(BOOL finished) {
         (void)finished;
         [self removeFromSuperview];
         if (next) next();

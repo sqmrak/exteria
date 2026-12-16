@@ -1,6 +1,7 @@
 #import "exteria_alert_view.h"
 
 #import "exteria_apple_surface.h"
+#import "exteria_animation.h"
 #import <QuartzCore/QuartzCore.h>
 
 #import "exteria_platform.h"
@@ -25,6 +26,7 @@
     UITextField *_field;
     UIView *_dim;
     UIView *_card;
+    UIScrollView *_content;
     UILabel *_titleLabel;
     UILabel *_messageLabel;
     NSMutableArray *_buttons;
@@ -100,7 +102,7 @@
         _field.font = ExteriaFontRegular(16);
         _field.textColor = ExteriaColorTitle();
         _field.backgroundColor = ExteriaColorField();
-        _field.layer.cornerRadius = 10;
+        _field.layer.cornerRadius = ExteriaThemeIsApple() ? 16 : 10;
         _field.contentVerticalAlignment = UIControlContentVerticalAlignmentCenter;
         _field.leftView = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, 12, FIELD_HEIGHT)] autorelease];
         _field.leftViewMode = UITextFieldViewModeAlways;
@@ -124,7 +126,7 @@
     label.text = text;
     label.numberOfLines = 0;
     label.textAlignment = ExteriaTextAlignmentCenter;
-    [_card addSubview:label];
+    [(_content ?: _card) addSubview:label];
     return label;
 }
 
@@ -143,7 +145,16 @@
     _dim.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     [self addSubview:_dim];
     _card = [[UIView alloc] init];
-    ExteriaPopupSurface(_card, CARD_RADIUS, ExteriaColorCard());
+    BOOL apple = ExteriaThemeIsApple();
+    if (apple) {
+        ExteriaAppleSurfaceWithAlpha(_card, 35, 0.96);
+        _content = [[[UIScrollView alloc] init] autorelease];
+        ExteriaScrollViewOwnsInsets(_content);
+        _content.scrollsToTop = NO;
+        [_card addSubview:_content];
+    } else {
+        ExteriaPopupSurface(_card, CARD_RADIUS, ExteriaColorCard());
+    }
     _card.layer.masksToBounds = YES;
     [self addSubview:_card];
     BOOL hasTitle = _title.length > 0;
@@ -151,35 +162,45 @@
     if (_message.length) {
         _messageLabel = [[self labelWithFont:hasTitle ? ExteriaFontRegular(14.5) : ExteriaFontMedium(16) color:hasTitle ? ExteriaColorSecondary() : ExteriaColorTitle() text:_message] retain];
     }
-    if (_field) [_card addSubview:_field];
+    if (_field) [(_content ?: _card) addSubview:_field];
     for (NSUInteger i = 0; i < _titles.count; ++i) {
         UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
         BOOL cancel = (NSInteger)i == _cancelButtonIndex;
         [button setTitle:[_titles objectAtIndex:i] forState:UIControlStateNormal];
         [button setTitleColor:ExteriaColorAccent() forState:UIControlStateNormal];
         button.titleLabel.font = cancel ? ExteriaFontRegular(17) : ExteriaFontSemibold(17);
+        if (apple) {
+            button.layer.cornerRadius = 24;
+            button.backgroundColor = [ExteriaColorTitle() colorWithAlphaComponent:0.08];
+            if (cancel && _titles.count > 1) [button setTitleColor:ExteriaColorTitle() forState:UIControlStateNormal];
+        }
         button.titleLabel.adjustsFontSizeToFitWidth = YES;
         button.titleLabel.minimumFontSize = 12;
         button.tag = (NSInteger)i;
         [button addTarget:self action:@selector(rowDown:) forControlEvents:UIControlEventTouchDown | UIControlEventTouchDragEnter];
         [button addTarget:self action:@selector(rowUp:) forControlEvents:UIControlEventTouchUpOutside | UIControlEventTouchCancel | UIControlEventTouchDragExit];
         [button addTarget:self action:@selector(picked:) forControlEvents:UIControlEventTouchUpInside];
-        [_card addSubview:button];
+        [(_content ?: _card) addSubview:button];
         [_buttons addObject:button];
-        [self hairline];
+        if (!apple) [self hairline];
     }
     /* the vertical rule between two buttons side by side is one more line */
-    if (_titles.count == 2) [self hairline];
+    if (!apple && _titles.count == 2) [self hairline];
 }
 
-- (void)rowDown:(UIButton *)row { row.backgroundColor = ExteriaColorField(); }
-- (void)rowUp:(UIButton *)row { row.backgroundColor = [UIColor clearColor]; }
+- (void)rowDown:(UIButton *)row {
+    row.backgroundColor = _content ? [ExteriaColorTitle() colorWithAlphaComponent:0.17] : ExteriaColorField();
+}
+- (void)rowUp:(UIButton *)row {
+    row.backgroundColor = _content ? [ExteriaColorTitle() colorWithAlphaComponent:0.08] : [UIColor clearColor];
+}
 
 - (void)layoutSubviews {
     [super layoutSubviews];
     if (!_card) return;
     CGSize size = self.bounds.size;
-    CGFloat width = MIN(size.width - 2 * SIDE_MARGIN, CARD_WIDTH), inner = width - 2 * PAD, y = PAD - 4;
+    CGFloat width = MIN(size.width - 2 * (_content ? 12 : SIDE_MARGIN), CARD_WIDTH);
+    CGFloat inner = width - 2 * PAD, y = _content ? 24 : PAD - 4;
     if (_titleLabel) {
         CGSize fit = [_titleLabel sizeThatFits:CGSizeMake(inner, 400)];
         _titleLabel.frame = CGRectMake(PAD, y, inner, ceil(fit.height));
@@ -196,23 +217,42 @@
         y += FIELD_HEIGHT;
     }
     y += PAD - 4;
-    CGFloat rule = 1.0 / ExteriaScreenScale();
-    BOOL sideBySide = _buttons.count == 2;
-    for (NSUInteger i = 0; i < _buttons.count; ++i) {
-        UIButton *button = [_buttons objectAtIndex:i];
-        if (sideBySide) {
-            CGFloat half = width / 2;
-            button.frame = CGRectMake(half * (CGFloat)i, y, half, BUTTON_HEIGHT);
-            ((UIView *)[_lines objectAtIndex:i]).frame = CGRectMake(half * (CGFloat)i, y, half, rule);
-        } else {
-            button.frame = CGRectMake(0, y + BUTTON_HEIGHT * (CGFloat)i, width, BUTTON_HEIGHT);
-            ((UIView *)[_lines objectAtIndex:i]).frame = CGRectMake(0, y + BUTTON_HEIGHT * (CGFloat)i, width, rule);
+    if (_content) {
+        CGFloat half = (width - 40) / 2;
+        BOOL paired = _buttons.count == 2;
+        for (UIButton *button in _buttons) {
+            if ([button.titleLabel sizeThatFits:CGSizeMake(1000, 48)].width > half - 16) paired = NO;
         }
+        for (NSUInteger i = 0; i < _buttons.count; ++i) {
+            UIButton *button = [_buttons objectAtIndex:i];
+            button.frame = paired ? CGRectMake(16 + i * (half + 8), y, half, 48) : CGRectMake(16, y + 56 * i, width - 32, 48);
+        }
+        if (_buttons.count) y += (paired ? 1 : _buttons.count) * 56 + 8;
+    } else {
+        CGFloat rule = 1.0 / ExteriaScreenScale();
+        BOOL sideBySide = _buttons.count == 2;
+        for (NSUInteger i = 0; i < _buttons.count; ++i) {
+            UIButton *button = [_buttons objectAtIndex:i];
+            if (sideBySide) {
+                CGFloat half = width / 2;
+                button.frame = CGRectMake(half * (CGFloat)i, y, half, BUTTON_HEIGHT);
+                ((UIView *)[_lines objectAtIndex:i]).frame = CGRectMake(half * (CGFloat)i, y, half, rule);
+            } else {
+                button.frame = CGRectMake(0, y + BUTTON_HEIGHT * (CGFloat)i, width, BUTTON_HEIGHT);
+                ((UIView *)[_lines objectAtIndex:i]).frame = CGRectMake(0, y + BUTTON_HEIGHT * (CGFloat)i, width, rule);
+            }
+        }
+        if (sideBySide) ((UIView *)[_lines lastObject]).frame = CGRectMake(width / 2, y, rule, BUTTON_HEIGHT);
+        y += (sideBySide ? 1 : (CGFloat)_buttons.count) * BUTTON_HEIGHT;
     }
-    if (sideBySide) ((UIView *)[_lines lastObject]).frame = CGRectMake(width / 2, y, rule, BUTTON_HEIGHT);
-    y += (sideBySide ? 1 : (CGFloat)_buttons.count) * BUTTON_HEIGHT;
     CGFloat room = size.height - _keyboardOverlap;
-    CGFloat top = MAX(SIDE_MARGIN, floor((room - y) / 2));
+    if (_content) {
+        _content.contentSize = CGSizeMake(width, y);
+        y = MIN(y, MAX(48, room - 24));
+        _content.frame = CGRectMake(0, 0, width, y);
+        if (_field.isFirstResponder && _keyboardOverlap > 0) [_content scrollRectToVisible:CGRectInset(_field.frame, 0, -8) animated:NO];
+    }
+    CGFloat top = MAX(_content ? 12 : SIDE_MARGIN, floor((room - y) / 2));
     /* a transform is set while the card comes and goes, and a frame set under it resizes the card */
     CGAffineTransform held = _card.transform;
     _card.transform = CGAffineTransformIdentity;
@@ -264,6 +304,14 @@
         gone();
         return;
     }
+    if (ExteriaThemeIsApple()) {
+        ExteriaAnimateView(_dim, CGAffineTransformIdentity, 0, EXTERIA_MOTION_APPLE_LINEAR, nil);
+        ExteriaAnimateView(_card, CGAffineTransformIdentity, 0, EXTERIA_MOTION_APPLE_LINEAR, ^(BOOL finished) {
+            (void)finished;
+            gone();
+        });
+        return;
+    }
     [UIView animateWithDuration:LEAVE_SECONDS delay:0 options:UIViewAnimationOptionCurveEaseIn animations:^{
         _dim.alpha = 0;
         _card.alpha = 0;
@@ -312,7 +360,12 @@
         [center addObserver:self selector:@selector(keyboardChanged:) name:UIKeyboardWillHideNotification object:nil];
     }
     BOOL moves = !ExteriaReduceMotionEnabled() && [UIView areAnimationsEnabled];
-    if (moves) {
+    if (moves && ExteriaThemeIsApple()) {
+        _card.alpha = 0;
+        _card.transform = ExteriaAlertTransform(YES);
+        ExteriaAnimateView(_dim, CGAffineTransformIdentity, 0.42, EXTERIA_MOTION_APPLE_LINEAR, nil);
+        ExteriaAnimateView(_card, CGAffineTransformIdentity, 1, EXTERIA_MOTION_APPLE_ALERT, nil);
+    } else if (moves) {
         _card.alpha = 0;
         _card.transform = CGAffineTransformMakeScale(0.9f, 0.9f);
         [UIView animateWithDuration:ENTER_SECONDS delay:0 options:UIViewAnimationOptionCurveEaseOut animations:^{

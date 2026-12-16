@@ -1,4 +1,5 @@
 #import "exteria_round_playback.h"
+#import "exteria_apple_surface.h"
 
 #import <QuartzCore/QuartzCore.h>
 
@@ -100,8 +101,12 @@ NSString *const ExteriaRoundPlaybackDidChangeNotification = @"ExteriaRoundPlayba
     [self addSubview:_paused];
     _close = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
     _close.frame = CGRectMake(PIP_SIDE - PIP_CLOSE_SIDE, 0, PIP_CLOSE_SIDE, PIP_CLOSE_SIDE);
-    _close.backgroundColor = [UIColor colorWithWhite:0 alpha:0.55];
-    _close.layer.cornerRadius = PIP_CLOSE_SIDE / 2;
+    if (ExteriaThemeIsApple()) {
+        ExteriaAppleMediaSurface(_close, PIP_CLOSE_SIDE / 2);
+    } else {
+        _close.backgroundColor = [UIColor colorWithWhite:0 alpha:0.55];
+        _close.layer.cornerRadius = PIP_CLOSE_SIDE / 2;
+    }
     [_close setImage:ExteriaSymbolImage(ExteriaSymbolClose, 14, [UIColor whiteColor]) forState:UIControlStateNormal];
     _close.accessibilityLabel = NSLocalizedString(@"music.stop", nil);
     [_close addTarget:self action:@selector(closeTapped) forControlEvents:UIControlEventTouchUpInside];

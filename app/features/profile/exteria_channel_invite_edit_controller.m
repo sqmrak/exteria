@@ -1,4 +1,5 @@
 #import "exteria_channel_invite_edit_controller.h"
+#import "exteria_apple_surface.h"
 
 #import "exteria_channel_errors.h"
 #import "exteria_channel_field_controller.h"
@@ -185,6 +186,7 @@ static NSString *ExteriaInviteEditDate(int32_t date) {
     }
     if (!_done) {
         _done = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+        if (ExteriaThemeIsApple()) ExteriaAppleSurface(_done, 22);
         _done.titleLabel.font = ExteriaFontSemibold(17);
         [_done setTitleColor:ExteriaColorAccent() forState:UIControlStateNormal];
         [_done setTitle:NSLocalizedString(@"channel.save", nil) forState:UIControlStateNormal];

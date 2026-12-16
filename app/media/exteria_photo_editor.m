@@ -602,7 +602,7 @@ enum { ExteriaPhotoEnterNone, ExteriaPhotoEnterRotate, ExteriaPhotoEnterFlip, Ex
         _apply.accessibilityLabel = NSLocalizedString(@"media.apply", nil);
     }
     _value = [[UILabel alloc] init]; _value.backgroundColor = [UIColor clearColor]; _value.textColor = [UIColor colorWithWhite:1 alpha:0.9];
-    _value.font = ExteriaFontSemibold(14); _value.adjustsFontSizeToFitWidth = YES; _value.minimumFontSize = 10; _value.textAlignment = (NSTextAlignment)ExteriaTextAlignmentCenter;
+    _value.font = ExteriaFontSemibold(14); _value.adjustsFontSizeToFitWidth = YES; _value.minimumFontSize = 10; _value.textAlignment = ExteriaTextAlignmentCenter;
     [_options.content addSubview:_value];
     _slider = [[ExteriaSlider alloc] init];
     [_slider addTarget:self action:@selector(sliderChanged) forControlEvents:UIControlEventValueChanged]; [_options.content addSubview:_slider];
@@ -706,11 +706,11 @@ enum { ExteriaPhotoEnterNone, ExteriaPhotoEnterRotate, ExteriaPhotoEnterFlip, Ex
     if (compact) {
         _choices.frame = CGRectMake(edgeL + buttonSide + 4, choicesY, MAX(0, column - 2 * (edgeL + buttonSide + 4)), rowHeight);
         _value.frame = CGRectMake(slideL, sliderY, 104, sliderHeight);
-        _value.textAlignment = (NSTextAlignment)ExteriaTextAlignmentLeft;
+        _value.textAlignment = ExteriaTextAlignmentLeft;
         _slider.frame = CGRectMake(slideL + 112, sliderY, MAX(0, column - slideL - slideR - 112), sliderHeight);
     } else {
         _value.frame = CGRectMake(edgeL + buttonSide + 8, 4, MAX(0, column - 2 * (edgeL + buttonSide + 8)), buttonHeight);
-        _value.textAlignment = (NSTextAlignment)ExteriaTextAlignmentCenter;
+        _value.textAlignment = ExteriaTextAlignmentCenter;
         _choices.frame = CGRectMake(0, choicesY, column, rowHeight);
         _slider.frame = CGRectMake(slideL, sliderY, MAX(0, column - slideL - slideR), sliderHeight);
     }

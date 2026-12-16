@@ -9,6 +9,7 @@
 #import "exteria_sheet.h"
 #import "exteria_string_drawing.h"
 #import "exteria_theme.h"
+#import "exteria_animation.h"
 #import "exteria_time.h"
 #import "exteria_toggle.h"
 
@@ -272,6 +273,15 @@ static UILabel *ExteriaSheetLabel(UIFont *font, UIColor *color, NSInteger alignm
     _dim.alpha = 0;
     CGRect frame = _card.frame;
     frame.origin.y = self.bounds.size.height - frame.size.height + CARD_RADIUS;
+    if (ExteriaThemeIsApple()) {
+        _card.frame = frame;
+        _card.transform = CGAffineTransformMakeTranslation(0, self.bounds.size.height - frame.origin.y);
+        ExteriaAnimateView(_dim, CGAffineTransformIdentity, 1, ExteriaSheetDimCurve(YES), nil);
+        ExteriaAnimateView(_card, CGAffineTransformIdentity, 1, ExteriaSheetCurve(YES), ^(BOOL finished) {
+            if (finished && !_closing) [_lottie playOnce];
+        });
+        return;
+    }
     [UIView animateWithDuration:ExteriaReduceMotionEnabled() ? 0 : SLIDE_SECONDS delay:0 options:UIViewAnimationOptionCurveEaseOut animations:^{
         _dim.alpha = 1;
         _card.frame = frame;
@@ -291,18 +301,25 @@ static UILabel *ExteriaSheetLabel(UIFont *font, UIColor *color, NSInteger alignm
     _closing = YES;
     void (^after)(void) = [then copy];
     [self retain];
-    [UIView animateWithDuration:animated && !ExteriaReduceMotionEnabled() ? 0.22 : 0 delay:0 options:UIViewAnimationOptionCurveEaseIn animations:^{
-        _dim.alpha = 0;
-        CGRect frame = _card.frame;
-        frame.origin.y = self.bounds.size.height;
-        _card.frame = frame;
-    } completion:^(BOOL finished) {
+    void (^done)(BOOL) = ^(BOOL finished) {
         (void)finished;
         [self removeFromSuperview];
         if (after) after();
         [after release];
         [self release];
-    }];
+    };
+    if (animated && ExteriaThemeIsApple()) {
+        CGFloat shift = self.bounds.size.height - _card.frame.origin.y;
+        ExteriaAnimateView(_dim, CGAffineTransformIdentity, 0, ExteriaSheetDimCurve(NO), nil);
+        ExteriaAnimateView(_card, CGAffineTransformMakeTranslation(0, shift), 1, ExteriaSheetCurve(NO), done);
+        return;
+    }
+    [UIView animateWithDuration:animated && !ExteriaReduceMotionEnabled() ? 0.22 : 0 delay:0 options:UIViewAnimationOptionCurveEaseIn animations:^{
+        _dim.alpha = 0;
+        CGRect frame = _card.frame;
+        frame.origin.y = self.bounds.size.height;
+        _card.frame = frame;
+    } completion:done];
 }
 
 - (void)dismiss {

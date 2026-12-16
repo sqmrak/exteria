@@ -471,7 +471,8 @@
         CGFloat accessory = _barAccessory ? MAX(44, _barAccessory.bounds.size.width) : 0;
         _back.frame = CGRectMake(left + 8, insets.top + 2, 40, 40);
         CGFloat leading = !_back.hidden ? 56 : (_titleOnLeft || accessory > 0 ? 60 : 8);
-        CGFloat trailing = _titleOnLeft ? leading : (accessory > 0 ? accessory + 16 : 8);
+        CGFloat trailing = accessory > 0 ? accessory + 16 : 8;
+        if (_titleOnLeft) leading = trailing = MAX(leading, trailing);
         _titleSurface.hidden = _titleOnLeft;
         _titleSurface.frame = ExteriaAppleTitleFrame(column, insets.top + 2, leading, trailing, 240);
         _titleLabel.font = ExteriaFontSemibold(_titleOnLeft ? 19 : 17);
@@ -500,8 +501,13 @@
         _titleLabel.font = _titleSurface ? ExteriaFontSemibold(17) : ExteriaFontBold(ExteriaIsPad() ? 22 : 18);
         _subtitleLabel.font = ExteriaFontRegular(13);
         CGRect title = _titleLabel.frame;
-        _titleLabel.frame = CGRectMake(title.origin.x, insets.top + 5, title.size.width, 24);
-        _subtitleLabel.frame = CGRectMake(title.origin.x, insets.top + 28, title.size.width, 18);
+        if (_titleSurface) {
+            _titleLabel.frame = CGRectMake(title.origin.x, title.origin.y + 1, title.size.width, 21);
+            _subtitleLabel.frame = CGRectMake(title.origin.x, title.origin.y + 22, title.size.width, 16);
+        } else {
+            _titleLabel.frame = CGRectMake(title.origin.x, insets.top + 5, title.size.width, 24);
+            _subtitleLabel.frame = CGRectMake(title.origin.x, insets.top + 28, title.size.width, 18);
+        }
     }
     CGFloat tableTop = _titleSurface ? 0 : (_contentUnderBar ? insets.top : barBottom);
     CGFloat oldTop = _table.contentInset.top;

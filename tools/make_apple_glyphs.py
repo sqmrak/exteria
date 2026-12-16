@@ -94,6 +94,8 @@ ASSETS = {
     "folder-trade": "Item List/Icons/Stats",
     "folder-work": "Item List/Icons/Case",
     "folder-setup": "Item List/Icons/Checkbox",
+    "profile-add": "Peer Info/ButtonAddMember",
+    "profile-share": "Navigation/Share",
     "profile-message": "Peer Info/ButtonMessage",
     "profile-call": "Peer Info/ButtonCall",
     "profile-video": "Peer Info/ButtonVideo",
@@ -120,7 +122,30 @@ ASSETS = {
 }
 
 
-def rasterize(imageset, scratch):
+# the list places these canvases directly, including the transparent insets
+LIST_ICONS = {
+    "qr-color": ("QrStudio/TabColor", 30),
+    "qr-emoji": ("QrStudio/TabEmoji", 30),
+    "qr-gift": ("QrStudio/TabGift", 30),
+
+    "list-more": ("Chat List/NavigationMore", 30),
+    "list-story": ("Chat List/AddStoryIcon", 30),
+    "list-compose": ("Chat List/ComposeIcon", 30),
+    "list-add": ("Chat List/AddIcon", 30),
+    "list-group": ("Contact List/CreateGroupActionIcon", 30),
+    "list-contact": ("Contact List/AddMemberIcon", 30),
+    "list-channel": ("Contact List/CreateChannelActionIcon", 30),
+    "list-sort": ("Navigation/Sort", 30),
+    "list-search": ("Share/SearchBarSearchIcon", 14),
+    "list-muted": ("Chat List/PeerMutedIcon", 24),
+    "list-pin": ("Chat List/PeerPinnedIcon", 20),
+    "list-mention": ("Chat List/MentionBadgeIcon", 20),
+    "list-reaction": ("Chat List/ReactionsBadgeIcon", 20),
+    "list-forward": ("Chat List/ForwardedIcon", 14),
+}
+
+
+def rasterize(imageset, scratch, *, crop=True):
     contents = json.loads((imageset / "Contents.json").read_text())
     candidates = [
         (entry.get("scale", ""), imageset / entry["filename"])
@@ -141,7 +166,7 @@ def rasterize(imageset, scratch):
     bounds = alpha.getbbox()
     if not bounds:
         raise ValueError(f"{imageset.name} has no visible glyph")
-    return alpha.crop(bounds)
+    return alpha.crop(bounds) if crop else alpha
 
 
 def delivery_failure(source, scratch):
@@ -180,6 +205,18 @@ def save_mask(name, alpha, scale, suffix):
         body.save(directory / f"apple-glyph-trashbody{suffix}.png", optimize=True)
 
 
+def save_list_icons(catalog, scratch):
+    for name, (source, side) in LIST_ICONS.items():
+        alpha = rasterize(catalog / f"{source}.imageset", scratch, crop=False)
+        if alpha.width != alpha.height:
+            raise ValueError(f"{source} needs a square canvas")
+        for scale, suffix in ((1, ""), (2, "@2x"), (3, "@3x")):
+            size = (side * scale, side * scale)
+            image = Image.new("RGBA", size, "white")
+            image.putalpha(alpha.resize(size, Image.Resampling.LANCZOS))
+            image.save(ROOT / "resources/icons" / f"apple-{name}{suffix}.png", optimize=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("telegram_ios", type=Path, help="telegram ios source checkout")
@@ -187,6 +224,7 @@ def main():
     catalog = args.telegram_ios / "submodules/TelegramUI/Images.xcassets"
     with TemporaryDirectory() as directory:
         scratch = Path(directory)
+        save_list_icons(catalog, scratch)
         masks = {name: rasterize(catalog / f"{source}.imageset", scratch) for name, source in ASSETS.items()}
         masks["materialerror"] = delivery_failure(args.telegram_ios, scratch)
         for name, alpha in masks.items():

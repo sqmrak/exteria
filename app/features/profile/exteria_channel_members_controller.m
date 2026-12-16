@@ -1,6 +1,6 @@
 #import "exteria_developers.h"
 #import "exteria_channel_members_controller.h"
-#import "exteria_centered_hint_field.h"
+#import "exteria_search_field.h"
 
 #import <QuartzCore/QuartzCore.h>
 
@@ -118,22 +118,8 @@ typedef enum {
     [root addSubview:_table];
     if ([self searchable]) {
         _searchBar = [[UIView alloc] init];
-        _search = [[ExteriaCenteredHintField alloc] init];
+        _search = [[ExteriaSearchField listFieldWithPlaceholder:NSLocalizedString(@"channel.members.search", nil)] retain];
         _search.delegate = self;
-        _search.font = ExteriaFontRegular(16);
-        _search.textColor = ExteriaColorTitle();
-        _search.placeholder = NSLocalizedString(@"channel.members.search", nil);
-        _search.clearButtonMode = UITextFieldViewModeWhileEditing;
-        _search.returnKeyType = UIReturnKeySearch;
-        _search.autocorrectionType = UITextAutocorrectionTypeNo;
-        _search.autocapitalizationType = UITextAutocapitalizationTypeNone;
-        _search.contentVerticalAlignment = UIControlContentVerticalAlignmentCenter;
-        _search.keyboardAppearance = ExteriaThemeIsDark() ? UIKeyboardAppearanceAlert : UIKeyboardAppearanceDefault;
-        _search.backgroundColor = ExteriaColorField();
-        _search.layer.cornerRadius = 12;
-        UIView *pad = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, 12, 10)] autorelease];
-        _search.leftView = pad;
-        _search.leftViewMode = UITextFieldViewModeAlways;
         [_searchBar addSubview:_search];
         _table.tableHeaderView = _searchBar;
     }
@@ -153,7 +139,8 @@ typedef enum {
     _table.frame = body;
     if (_searchBar) {
         _searchBar.frame = CGRectMake(0, 0, body.size.width, SEARCH_HEIGHT);
-        _search.frame = CGRectMake(14, 8, body.size.width - 28, SEARCH_HEIGHT - 16);
+        CGFloat margin = ExteriaThemeIsApple() ? 16 : 14;
+        _search.frame = CGRectMake(margin, 8, MAX(0, body.size.width - margin * 2), SEARCH_HEIGHT - 16);
         _table.tableHeaderView = _searchBar;
     }
     CGFloat top = body.origin.y + (_searchBar ? SEARCH_HEIGHT : 0);

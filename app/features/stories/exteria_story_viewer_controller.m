@@ -7,6 +7,7 @@
 #import "exteria_string_drawing.h"
 
 #import <AVFoundation/AVFoundation.h>
+#import <objc/message.h>
 #import <QuartzCore/QuartzCore.h>
 
 #import "exteria_avatar_view.h"
@@ -1553,7 +1554,9 @@ typedef enum {
     [_player play];
     float speed = kStorySpeeds[_speedIndex];
     if (speed == 1.0f) return;
-    if ((speed < 1.0f && !_item.canPlaySlowForward) || (speed > 1.0f && !_item.canPlayFastForward)) {
+    /* ios 5 has no canPlaySlowForward and must keep normal speed */
+    SEL capability = speed < 1.0f ? NSSelectorFromString(@"canPlaySlowForward") : @selector(canPlayFastForward);
+    if (![_item respondsToSelector:capability] || !((BOOL (*)(id, SEL))objc_msgSend)(_item, capability)) {
         NSLog(@"exteria: story video cannot play at %.1fx", speed);
         _speedIndex = SPEED_NORMAL;
         [self toast:NSLocalizedString(@"story.speed.unsupported", nil)];

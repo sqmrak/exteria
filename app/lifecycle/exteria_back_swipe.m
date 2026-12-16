@@ -2,6 +2,8 @@
 
 #import <QuartzCore/QuartzCore.h>
 #import "exteria_platform.h"
+#import "exteria_theme.h"
+#import "exteria_animation.h"
 #import "exteria_wave_progress.h"
 
 #include "exteria_motion.h"
@@ -34,7 +36,83 @@
 }
 @end
 
+/* the armv7 sdk predates transition contexts, only ios 7 and later request an animator */
+#if __IPHONE_OS_VERSION_MAX_ALLOWED < 70000
+@protocol ExteriaNavigationContext <NSObject>
+- (UIView *)containerView;
+- (CGRect)finalFrameForViewController:(UIViewController *)controller;
+- (BOOL)transitionWasCancelled;
+- (void)completeTransition:(BOOL)completed;
+@end
+typedef id<ExteriaNavigationContext> ExteriaTransitionContext;
+@interface ExteriaNavigationAnimator : NSObject
+#else
+typedef id<UIViewControllerContextTransitioning> ExteriaTransitionContext;
+@interface ExteriaNavigationAnimator : NSObject <UIViewControllerAnimatedTransitioning>
+#endif
+@property (nonatomic, retain) UIViewController *from;
+@property (nonatomic, retain) UIViewController *to;
+@property (nonatomic, assign) BOOL popping;
+@end
+
+@implementation ExteriaNavigationAnimator
+
+- (void)dealloc {
+    [_from release];
+    [_to release];
+    [super dealloc];
+}
+
+- (NSTimeInterval)transitionDuration:(ExteriaTransitionContext)context {
+    (void)context;
+    return exteria_motion_duration(EXTERIA_MOTION_APPLE_NAVIGATION);
+}
+
+- (void)animateTransition:(ExteriaTransitionContext)context {
+    UIView *host = [context containerView];
+    UIView *front = _popping ? _from.view : _to.view;
+    UIView *back = _popping ? _to.view : _from.view;
+    CGRect frame = [context finalFrameForViewController:_to];
+    _to.view.frame = CGRectIsEmpty(frame) ? host.bounds : frame;
+    if (_popping) [host insertSubview:back belowSubview:front];
+    else [host addSubview:front];
+    UIView *dim = [[[UIView alloc] initWithFrame:host.bounds] autorelease];
+    dim.backgroundColor = [UIColor blackColor];
+    dim.alpha = _popping ? 0.1 : 0;
+    dim.userInteractionEnabled = NO;
+    [host insertSubview:dim belowSubview:front];
+    CGFloat width = host.bounds.size.width;
+    CGAffineTransform originalFront = front.transform;
+    CGAffineTransform originalBack = back.transform;
+    CGAffineTransform outside = CGAffineTransformTranslate(originalFront, width, 0);
+    CGAffineTransform behind = CGAffineTransformTranslate(originalBack, -PARALLAX * width, 0);
+    if (_popping) back.transform = behind;
+    else front.transform = outside;
+    exteria_motion_curve curve = EXTERIA_MOTION_APPLE_NAVIGATION;
+    ExteriaAnimateView(dim, CGAffineTransformIdentity, _popping ? 0 : 0.1, curve, nil);
+    ExteriaAnimateView(back, _popping ? originalBack : behind, back.alpha, curve, nil);
+    ExteriaAnimateView(front, _popping ? outside : originalFront, front.alpha, curve, ^(BOOL finished) {
+        (void)finished;
+        BOOL completed = ![context transitionWasCancelled];
+        [dim removeFromSuperview];
+        [context completeTransition:completed];
+        front.transform = originalFront;
+        back.transform = originalBack;
+    });
+}
+
+@end
+
 @implementation ExteriaBackSwipe
+
++ (id)animationFrom:(UIViewController *)from to:(UIViewController *)to popping:(BOOL)popping {
+    if (!ExteriaThemeIsApple() || ExteriaReduceMotionEnabled() || ![UIView areAnimationsEnabled]) return nil;
+    ExteriaNavigationAnimator *animator = [[[ExteriaNavigationAnimator alloc] init] autorelease];
+    animator.from = from;
+    animator.to = to;
+    animator.popping = popping;
+    return animator;
+}
 
 - (id)initWithNavigationController:(UINavigationController *)navigation {
     self = [super init];
@@ -136,7 +214,7 @@ static BOOL ExteriaViewTakesRightwardDrag(UIView *view) {
     [_below layoutIfNeeded];
     _below.transform = CGAffineTransformMakeTranslation(-_width * PARALLAX, 0);
     _dim = [[UIView alloc] initWithFrame:_top.frame];
-    _dim.backgroundColor = [UIColor colorWithWhite:0 alpha:0.25f];
+    _dim.backgroundColor = [UIColor colorWithWhite:0 alpha:ExteriaThemeIsApple() ? 0.1 : 0.25];
     _dim.userInteractionEnabled = NO;
     [host insertSubview:_dim aboveSubview:_below];
     if (_top.layer.shadowColor) _shadowColor = CGColorRetain(_top.layer.shadowColor);
@@ -196,6 +274,35 @@ static BOOL ExteriaViewTakesRightwardDrag(UIView *view) {
     _active = NO;
 }
 
+- (void)releaseSwipe:(exteria_motion_swipe)plan velocity:(CGFloat)velocity {
+    double target = plan.completes ? 1 : 0;
+    NSMutableArray *front = [NSMutableArray arrayWithCapacity:49];
+    NSMutableArray *back = [NSMutableArray arrayWithCapacity:49];
+    NSMutableArray *shade = [NSMutableArray arrayWithCapacity:49];
+    for (int i = 0; i <= 48; ++i) {
+        CGFloat progress = exteria_motion_apple_release(plan.progress, target, velocity / _width, i / 120.0);
+        CGAffineTransform top = CGAffineTransformTranslate(_topTransform, progress * _width, 0);
+        [front addObject:[NSValue valueWithCATransform3D:CATransform3DMakeAffineTransform(top)]];
+        [back addObject:[NSNumber numberWithDouble:-_width * PARALLAX * (1 - progress)]];
+        [shade addObject:[NSNumber numberWithDouble:1 - progress]];
+    }
+    CAKeyframeAnimation *outgoing = [CAKeyframeAnimation animationWithKeyPath:@"transform"];
+    CAKeyframeAnimation *incoming = [CAKeyframeAnimation animationWithKeyPath:@"transform.translation.x"];
+    CAKeyframeAnimation *dim = [CAKeyframeAnimation animationWithKeyPath:@"opacity"];
+    outgoing.values = front;
+    incoming.values = back;
+    dim.values = shade;
+    outgoing.duration = incoming.duration = dim.duration = 0.4;
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    [CATransaction setCompletionBlock:^{ [self finishPopping:plan.completes]; }];
+    [self moveTo:target * _width];
+    [_top.layer addAnimation:outgoing forKey:@"exteria.back"];
+    [_below.layer addAnimation:incoming forKey:@"exteria.back"];
+    [_dim.layer addAnimation:dim forKey:@"exteria.back"];
+    [CATransaction commit];
+}
+
 - (void)panned:(UIPanGestureRecognizer *)pan {
     switch (pan.state) {
     case UIGestureRecognizerStateBegan:
@@ -216,6 +323,10 @@ static BOOL ExteriaViewTakesRightwardDrag(UIView *view) {
         if (plan.duration == 0 || ExteriaReduceMotionEnabled()) {
             [self moveTo:plan.completes ? _width : 0];
             [self finishPopping:plan.completes];
+            break;
+        }
+        if (ExteriaThemeIsApple() && [UIView areAnimationsEnabled]) {
+            [self releaseSwipe:plan velocity:pan.state == UIGestureRecognizerStateEnded ? velocity : 0];
             break;
         }
         [UIView animateWithDuration:plan.duration delay:0 options:UIViewAnimationOptionCurveEaseOut animations:^{

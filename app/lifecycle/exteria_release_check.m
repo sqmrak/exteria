@@ -212,9 +212,9 @@ typedef enum { NoticeOffer, NoticeWorking, NoticeDone, NoticeHandedOff, NoticeFa
     [self layoutIfNeeded];
     if (!animate) return;
     ExteriaCacheForMotion(_card);
-    _card.transform = CGAffineTransformMakeScale(ExteriaPopupScale(), ExteriaPopupScale());
-    ExteriaAnimateView(self, CGAffineTransformIdentity, 1, ExteriaPopupCurve(YES), nil);
-    ExteriaAnimateView(_card, CGAffineTransformIdentity, 1, ExteriaPopupCurve(YES), ^(BOOL done) {
+    _card.transform = ExteriaAlertTransform(YES);
+    ExteriaAnimateView(self, CGAffineTransformIdentity, 1, ExteriaThemeIsApple() ? EXTERIA_MOTION_APPLE_LINEAR : ExteriaPopupCurve(YES), nil);
+    ExteriaAnimateView(_card, CGAffineTransformIdentity, 1, ExteriaAlertCurve(YES), ^(BOOL done) {
         if (done && !_leaving) ExteriaUncacheAfterMotion(_card);
     });
 }
@@ -228,8 +228,8 @@ typedef enum { NoticeOffer, NoticeWorking, NoticeDone, NoticeHandedOff, NoticeFa
     }
     [self retain];
     ExteriaCacheForMotion(_card);
-    ExteriaAnimateView(_card, CGAffineTransformMakeScale(ExteriaPopupScale(), ExteriaPopupScale()), 0, ExteriaPopupCurve(NO), nil);
-    ExteriaAnimateView(self, CGAffineTransformIdentity, 0, ExteriaPopupCurve(NO), ^(BOOL done) {
+    ExteriaAnimateView(_card, ExteriaAlertTransform(NO), 0, ExteriaAlertCurve(NO), nil);
+    ExteriaAnimateView(self, CGAffineTransformIdentity, 0, ExteriaAlertCurve(NO), ^(BOOL done) {
         (void)done;
         [self removeFromSuperview];
         [self autorelease];
