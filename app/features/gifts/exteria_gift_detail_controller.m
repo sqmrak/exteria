@@ -1,5 +1,7 @@
 #import "exteria_gift_detail_controller.h"
+#import "exteria_apple_surface.h"
 #import "exteria_alert_view.h"
+#import "exteria_string_drawing.h"
 
 #import <QuartzCore/QuartzCore.h>
 
@@ -60,6 +62,10 @@ enum {
     self = [super init];
     if (!self) return nil;
     _detail = detail;
+    if (ExteriaThemeIsApple()) {
+        detail.clearBar = YES;
+        detail.showsCloseButton = YES;
+    }
     _navigation = [[UINavigationController alloc] initWithRootViewController:detail];
     _navigation.navigationBarHidden = !ExteriaThemeIsClassic();
     if (ExteriaThemeIsClassic()) {
@@ -84,7 +90,7 @@ enum {
     [root addSubview:_dim];
     _card = [[UIView alloc] initWithFrame:CGRectZero];
     _card.backgroundColor = ExteriaColorScreen();
-    _card.layer.cornerRadius = 18;
+    _card.layer.cornerRadius = ExteriaThemeIsApple() ? 28 : 18;
     _card.clipsToBounds = YES;
     [root addSubview:_card];
     ExteriaAddDismissPan(_card, self, @selector(close));
@@ -98,11 +104,15 @@ enum {
     /* a layout pass in the middle of the slide would set the frame of a card that carries a transform and make it jump */
     if (_closing) return;
     CGSize size = self.view.bounds.size;
-    CGFloat width = MIN(size.width, 520);
-    CGFloat height = MIN(MAX(0, size.height - 44), 700);
+    BOOL apple = ExteriaThemeIsApple();
+    UIEdgeInsets safe = apple ? ExteriaSafeInsets(self.view) : UIEdgeInsetsZero;
+    CGFloat inset = apple ? 10 : 0;
+    CGFloat width = MIN(size.width - safe.left - safe.right - 2 * inset, 520);
+    CGFloat bottom = size.height - MAX(inset, safe.bottom);
+    CGFloat height = MIN(MAX(0, bottom - (apple ? MAX(28, safe.top + inset) : 44)), 700);
     CGAffineTransform held = _card.transform;
     _card.transform = CGAffineTransformIdentity;
-    _card.frame = CGRectMake(floor((size.width - width) / 2), size.height - height, width, height);
+    _card.frame = CGRectMake(floor((size.width + safe.left - safe.right - width) / 2), bottom - height, width, height);
     _card.transform = held;
     _navigation.view.frame = _card.bounds;
 }
@@ -114,9 +124,9 @@ enum {
     [self didMoveToParentViewController:host];
     [self.view layoutIfNeeded];
     _dim.alpha = 0;
-    _card.transform = CGAffineTransformMakeTranslation(0, _card.bounds.size.height);
-    ExteriaAnimateView(_dim, CGAffineTransformIdentity, 0.45, ExteriaPopupCurve(YES), nil);
-    ExteriaAnimateView(_card, CGAffineTransformIdentity, 1, ExteriaPopupCurve(YES), nil);
+    _card.transform = CGAffineTransformMakeTranslation(0, self.view.bounds.size.height - CGRectGetMinY(_card.frame));
+    ExteriaAnimateView(_dim, CGAffineTransformIdentity, 0.45, ExteriaSheetDimCurve(YES), nil);
+    ExteriaAnimateView(_card, CGAffineTransformIdentity, 1, ExteriaSheetCurve(YES), nil);
 }
 
 - (BOOL)exteriaCanDismissByPan {
@@ -137,8 +147,8 @@ enum {
     self.view.userInteractionEnabled = NO;
     [_detail popupWillClose];
     /* the plate stays whole while it slides: it is told it has left only once it is off the screen, since telling it first tears down its pictures and leaves an empty card moving down */
-    ExteriaAnimateView(_dim, CGAffineTransformIdentity, 0, ExteriaPopupCurve(NO), nil);
-    ExteriaAnimateView(_card, CGAffineTransformMakeTranslation(0, self.view.bounds.size.height - (_card.center.y - _card.bounds.size.height / 2)), 1, ExteriaPopupCurve(NO), ^(BOOL finished) {
+    ExteriaAnimateView(_dim, CGAffineTransformIdentity, 0, ExteriaSheetDimCurve(NO), nil);
+    ExteriaAnimateView(_card, CGAffineTransformMakeTranslation(0, self.view.bounds.size.height - (_card.center.y - _card.bounds.size.height / 2)), 1, ExteriaSheetCurve(NO), ^(BOOL finished) {
         (void)finished;
         [self willMoveToParentViewController:nil];
         [self.view removeFromSuperview];
@@ -296,6 +306,10 @@ static NSString *ExteriaDetailRarity(int32_t permille) {
     BOOL unique = gift.unique && gift.hasBackdropColors;
     _scroll = [[UIScrollView alloc] init];
     _scroll.bounces = NO;
+    if (self.showsCloseButton) {
+        root.backgroundColor = ExteriaColorBackdrop();
+        ExteriaScrollViewOwnsInsets(_scroll);
+    }
     [root addSubview:_scroll];
     if (unique) {
         _backdrop = [[ExteriaGiftBackdropView alloc] init];
@@ -315,7 +329,7 @@ static NSString *ExteriaDetailRarity(int32_t permille) {
     _name = [[ExteriaEmojiLabel alloc] init];
     _name.backgroundColor = [UIColor clearColor];
     _name.textAlignment = ExteriaTextAlignmentCenter;
-    _name.font = ExteriaFontBold(22);
+    _name.font = ExteriaFontBold(ExteriaThemeIsApple() ? 24 : 22);
     _name.textColor = unique ? [UIColor whiteColor] : ExteriaColorTitle();
     _name.text = [self headline];
     [_scroll addSubview:_name];
@@ -494,11 +508,22 @@ static NSString *ExteriaDetailRarity(int32_t permille) {
     }];
 }
 
-- (UIButton *)buttonTitled:(NSString *)title action:(SEL)action destructive:(BOOL)destructive {
+- (UIButton *)buttonTitled:(NSString *)title symbol:(ExteriaSymbol)symbol action:(SEL)action destructive:(BOOL)destructive {
     UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
-    button.backgroundColor = ExteriaColorCard();
-    button.layer.cornerRadius = 12;
-    button.titleLabel.font = ExteriaFontRegular(17);
+    if (ExteriaThemeIsApple()) {
+        UIColor *ink = destructive ? ExteriaColorBadgeRed() : ExteriaColorAccent();
+        button.backgroundColor = [ink colorWithAlphaComponent:0.11];
+        button.layer.cornerRadius = 25;
+        button.contentEdgeInsets = UIEdgeInsetsMake(0, 18, 0, 12);
+        button.imageEdgeInsets = UIEdgeInsetsMake(0, -8, 0, 8);
+        [button setImage:ExteriaSymbolImage(symbol, 21, ink) forState:UIControlStateNormal];
+        ExteriaLabelFitToWidth(button.titleLabel, 13);
+        ExteriaAttachBounce(button, -0.04);
+    } else {
+        button.backgroundColor = ExteriaColorCard();
+        button.layer.cornerRadius = 12;
+    }
+    button.titleLabel.font = ExteriaThemeIsApple() ? ExteriaFontSemibold(17) : ExteriaFontRegular(17);
     [button setTitle:title forState:UIControlStateNormal];
     [button setTitleColor:destructive ? ExteriaColorBadgeRed() : ExteriaColorAccent() forState:UIControlStateNormal];
     [button setTitleColor:ExteriaColorMuted() forState:UIControlStateDisabled];
@@ -513,15 +538,15 @@ static NSString *ExteriaDetailRarity(int32_t permille) {
     if (_saved.canUpgrade && !gift.unique) {
         NSString *title = _saved.upgradeStars > 0 ? [NSString stringWithFormat:NSLocalizedString(@"gifts.upgrade.for", nil), ExteriaStarsText(_saved.upgradeStars)]
                                                   : NSLocalizedString(@"gifts.upgrade", nil);
-        [self buttonTitled:title action:@selector(askUpgrade) destructive:NO];
+        [self buttonTitled:title symbol:ExteriaSymbolStars action:@selector(askUpgrade) destructive:NO];
     }
-    if (_folderDialog && _saved.messageId > 0) [self buttonTitled:NSLocalizedString(@"gifts.folder.add", nil) action:@selector(chooseFolder) destructive:NO];
+    if (_folderDialog && _saved.messageId > 0) [self buttonTitled:NSLocalizedString(@"gifts.folder.add", nil) symbol:ExteriaSymbolPlusCircle action:@selector(chooseFolder) destructive:NO];
     if (gift.unique && _mine) {
-        _wearButton = [self buttonTitled:@"" action:@selector(toggleWorn) destructive:NO];
+        _wearButton = [self buttonTitled:@"" symbol:ExteriaSymbolStar action:@selector(toggleWorn) destructive:NO];
         [self refreshWearTitle];
-        if (_saved.messageId > 0) [self buttonTitled:NSLocalizedString(_saved.pinned ? @"gifts.unpin" : @"gifts.pin", nil) action:@selector(togglePinned) destructive:NO];
+        if (_saved.messageId > 0) [self buttonTitled:NSLocalizedString(_saved.pinned ? @"gifts.unpin" : @"gifts.pin", nil) symbol:(_saved.pinned ? ExteriaSymbolUnpin : ExteriaSymbolPin) action:@selector(togglePinned) destructive:NO];
     }
-    if (gift.unique) [self buttonTitled:NSLocalizedString(@"gifts.transfer", nil) action:@selector(chooseRecipient) destructive:NO];
+    if (gift.unique) [self buttonTitled:NSLocalizedString(@"gifts.transfer", nil) symbol:ExteriaSymbolForward action:@selector(chooseRecipient) destructive:NO];
     [self refreshConvertButton];
 }
 
@@ -531,7 +556,7 @@ static NSString *ExteriaDetailRarity(int32_t permille) {
     BOOL canConvert = _mine && [_saved canConvertAt:now period:_convertPeriod];
     if (canConvert && !_convertButton) {
         _convertButton = [self buttonTitled:[NSString stringWithFormat:NSLocalizedString(@"gifts.convert", nil), ExteriaStarsText(_saved.convertStars)]
-                                    action:@selector(askConvert) destructive:YES];
+                                    symbol:ExteriaSymbolStars action:@selector(askConvert) destructive:YES];
         _convertButton.enabled = !_working;
     } else if (!canConvert && _convertButton) {
         [_convertButton removeFromSuperview];
@@ -545,13 +570,18 @@ static NSString *ExteriaDetailRarity(int32_t permille) {
     [self.view setNeedsLayout];
 }
 
+- (CGRect)bodyFrame {
+    return self.showsCloseButton ? self.view.bounds : [super bodyFrame];
+}
+
 - (void)layoutBody:(CGRect)body {
     _scroll.frame = body;
     CGFloat width = body.size.width;
     CGFloat inner = MIN(width - 32, 460);
     CGFloat x = (width - inner) / 2;
     CGFloat side = [self stickerSide];
-    CGFloat y = 22;
+    CGFloat stickerTop = self.showsCloseButton ? 42 : 22;
+    CGFloat y = stickerTop;
     CGRect sticker = CGRectMake((width - side) / 2, y, side, side);
     _picture.frame = sticker;
     _animation.frame = sticker;
@@ -564,8 +594,8 @@ static NSString *ExteriaDetailRarity(int32_t permille) {
     if (_backdrop) {
         /* the backdrop runs past the top edge so a bounce at the top shows it and not the plain screen */
         _backdrop.frame = CGRectMake(0, -400, width, y + 400);
-        _backdrop.focus = CGPointMake(0.5, (22 + side / 2 + 400) / (y + 400));
-        y += 4;
+        _backdrop.focus = CGPointMake(0.5, (stickerTop + side / 2 + 400) / (y + 400));
+        y += ExteriaThemeIsApple() ? 16 : 4;
     }
     _facts.frame = CGRectMake(x, y, inner, [_facts heightForWidth:inner]);
     y += _facts.frame.size.height + 14;

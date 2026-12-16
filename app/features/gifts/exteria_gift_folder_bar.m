@@ -114,9 +114,10 @@
 
 - (void)select:(ExteriaGiftFolder *)folder {
     if (folder == _selected) return;
+    BOOL editVisibilityChanged = _mine && ((folder != nil) != (_selected != nil));
     [_selected release];
     _selected = [folder retain];
-    [self rebuildChips];
+    if (editVisibilityChanged) [self rebuildChips];
     [_delegate giftFolderBar:self didSelectFolder:_selected];
     [_delegate giftFolderBarDidChange:self selectionChanged:NO];
 }

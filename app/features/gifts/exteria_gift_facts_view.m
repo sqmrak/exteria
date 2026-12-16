@@ -61,9 +61,9 @@
     _rows = [[NSMutableArray alloc] init];
     self.backgroundColor = ExteriaColorCard();
     self.contentMode = UIViewContentModeRedraw;
-    self.layer.cornerRadius = 12;
+    self.layer.cornerRadius = ExteriaThemeIsApple() ? 16 : 12;
     self.layer.masksToBounds = YES;
-    self.layer.borderWidth = 1.0 / ExteriaScreenScale();
+    self.layer.borderWidth = ExteriaThemeIsApple() ? 0 : 1.0 / ExteriaScreenScale();
     self.layer.borderColor = ExteriaColorHairline().CGColor;
     [self addGestureRecognizer:[[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(tapped:)] autorelease]];
     return self;
@@ -96,7 +96,8 @@ static ExteriaEmojiLabel *ExteriaFactsValue(UIColor *color, NSString *text) {
     ExteriaGiftFactsRow *row = [[[ExteriaGiftFactsRow alloc] init] autorelease];
     row->height = ROW_HEIGHT;
     if (title) {
-        row->title = ExteriaFactsLabel(ExteriaFontSemibold(15), ExteriaColorTitle(), title);
+        row->title = ExteriaThemeIsApple() ? ExteriaFactsLabel(ExteriaFontRegular(15), ExteriaColorSecondary(), title)
+                                           : ExteriaFactsLabel(ExteriaFontSemibold(15), ExteriaColorTitle(), title);
         [self addSubview:row->title];
     }
     [_rows addObject:row];
@@ -246,14 +247,15 @@ static ExteriaEmojiLabel *ExteriaFactsValue(UIColor *color, NSString *text) {
     CGContextRef context = UIGraphicsGetCurrentContext();
     CGFloat width = self.bounds.size.width, split = [self splitForWidth:self.bounds.size.width];
     CGFloat line = 1.0 / ExteriaScreenScale();
+    CGFloat inset = ExteriaThemeIsApple() ? PAD : 0;
     [ExteriaColorHairline() setFill];
     CGFloat y = 0;
     for (NSUInteger i = 0; i < _rows.count; ++i) {
         ExteriaGiftFactsRow *row = [_rows objectAtIndex:i];
         CGFloat height = row->full ? [self noteHeight:row width:width] : row->height;
-        if (!row->full) CGContextFillRect(context, CGRectMake(split, y, line, height));
+        if (!inset && !row->full) CGContextFillRect(context, CGRectMake(split, y, line, height));
         y += height;
-        if (i + 1 < _rows.count) CGContextFillRect(context, CGRectMake(0, y - line, width, line));
+        if (i + 1 < _rows.count) CGContextFillRect(context, CGRectMake(inset, y - line, width - 2 * inset, line));
     }
 }
 

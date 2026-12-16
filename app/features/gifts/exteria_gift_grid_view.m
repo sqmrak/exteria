@@ -95,7 +95,6 @@
 - (id)initWithFrame:(CGRect)frame {
     self = [super initWithFrame:frame];
     if (!self) return nil;
-    self.layer.cornerRadius = TILE_RADIUS;
     self.layer.masksToBounds = YES;
     _backdrop = [[ExteriaGiftBackdropView alloc] init];
     _backdrop.patternLayout = ExteriaGiftPatternTile;
@@ -188,6 +187,10 @@
     _badge.frame = CGRectMake(4, 3, size.width - 10, 16);
     _title.frame = CGRectMake(6, size.height - 24, size.width - 12, 18);
     _price.frame = _title.frame;
+    if (ExteriaThemeIsApple() && _price.image && !_story) {
+        CGFloat width = MIN(size.width - 8, ceil(_price.image.size.width) + 16);
+        _price.frame = CGRectMake(floor((size.width - width) / 2), size.height - 29, width, 23);
+    }
     if (_story) {
         CGFloat captionWidth = MIN(size.width - 10, ceil([_caption sizeThatFits:CGSizeMake(size.width - 10, 18)].width) + 6);
         CGFloat titleLimit = size.width - (_badge.text.length ? 30 : 10);
@@ -217,6 +220,7 @@
     NSUInteger token = _token;
     _card = info.card;
     _story = info.story;
+    self.layer.cornerRadius = ExteriaThemeIsApple() && !_story ? 18 : TILE_RADIUS;
     _picture.contentMode = _story ? UIViewContentModeScaleAspectFill : UIViewContentModeScaleAspectFit;
     BOOL plain = !info.hasBackdrop;
     self.backgroundColor = plain ? ExteriaColorCard() : ExteriaGiftRgb(info.backdropEdge);
@@ -241,6 +245,11 @@
     _title.textAlignment = _story ? ExteriaTextAlignmentLeft : ExteriaTextAlignmentCenter;
     _title.backgroundColor = _story ? [UIColor colorWithWhite:0 alpha:0.45] : [UIColor clearColor];
     _price.image = info.starsAmount > 0 ? ExteriaStarsImage(nil, info.starsAmount, _title.font, _title.textColor) : nil;
+    if (ExteriaThemeIsApple()) {
+        _price.backgroundColor = _price.image ? [ExteriaColorAccent() colorWithAlphaComponent:0.12] : [UIColor clearColor];
+        _price.layer.cornerRadius = 11.5;
+        _price.clipsToBounds = YES;
+    }
     _caption.text = info.caption;
     _caption.textColor = _story ? [UIColor whiteColor] : (plain ? ExteriaColorSecondary() : [UIColor colorWithWhite:1 alpha:0.8]);
     _caption.textAlignment = _story ? ExteriaTextAlignmentLeft : ExteriaTextAlignmentCenter;
@@ -472,6 +481,10 @@
 
 - (void)scrollViewDidScroll:(UIScrollView *)scrollView {
     if ([_delegate respondsToSelector:@selector(giftGrid:didScrollToOffset:)]) [_delegate giftGrid:self didScrollToOffset:scrollView.contentOffset.y];
+}
+
+- (void)scrollToTop {
+    [_table setContentOffset:CGPointMake(0, -_table.contentInset.top) animated:NO];
 }
 
 - (void)setTiles:(NSArray *)tiles {

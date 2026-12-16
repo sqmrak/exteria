@@ -98,6 +98,7 @@
 /* where the senders' pictures come from; set before the tiles */
 @property (nonatomic, retain) ExteriaAvatarCache *avatars;
 /* ExteriaGiftTileInfo items; the list keeps its place when more rows are added at the end */
+- (void)scrollToTop;
 - (void)setTiles:(NSArray *)tiles;
 /* room below the last row, for what floats over the list */
 @property (nonatomic, assign) CGFloat bottomInset;

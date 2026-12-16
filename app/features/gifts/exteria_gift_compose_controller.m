@@ -1,5 +1,6 @@
 #import "exteria_gift_compose_controller.h"
 #import "exteria_alert_view.h"
+#import "exteria_animation.h"
 
 #import <QuartzCore/QuartzCore.h>
 
@@ -106,6 +107,10 @@ static UILabel *ExteriaComposeLabel(UIColor *color, CGFloat size, BOOL bold) {
 - (void)buildBodyInView:(UIView *)root {
     _scroll = [[UIScrollView alloc] init];
     _scroll.alwaysBounceVertical = YES;
+    if (ExteriaThemeIsApple()) {
+        root.backgroundColor = ExteriaColorBackdrop();
+        ExteriaScrollViewOwnsInsets(_scroll);
+    }
     [root addSubview:_scroll];
     _picture = [[UIImageView alloc] init];
     _picture.contentMode = UIViewContentModeScaleAspectFit;
@@ -128,7 +133,7 @@ static UILabel *ExteriaComposeLabel(UIColor *color, CGFloat size, BOOL bold) {
 
     _card = [[UIView alloc] init];
     _card.backgroundColor = ExteriaColorCard();
-    _card.layer.cornerRadius = 12;
+    _card.layer.cornerRadius = ExteriaThemeIsApple() ? 18 : 12;
     [_scroll addSubview:_card];
     _noteEmoji = [[NSMutableArray alloc] init];
     _note = [[ExteriaEmojiTextView alloc] initWithFrame:CGRectZero];
@@ -169,14 +174,16 @@ static UILabel *ExteriaComposeLabel(UIColor *color, CGFloat size, BOOL bold) {
     }
     _send = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
     _send.backgroundColor = ExteriaColorAccent();
-    _send.layer.cornerRadius = 12;
+    _send.layer.cornerRadius = ExteriaThemeIsApple() ? 26 : 12;
+    if (ExteriaThemeIsApple()) ExteriaAttachBounce(_send, -0.04);
     _send.titleLabel.font = ExteriaFontSemibold(17);
     [_send setImage:ExteriaStarsImage(NSLocalizedString(@"gifts.send.for", nil), _gift.stars, ExteriaFontSemibold(17), [UIColor whiteColor]) forState:UIControlStateNormal];
     [_send addTarget:self action:@selector(sendTapped) forControlEvents:UIControlEventTouchUpInside];
-    [_scroll addSubview:_send];
+    UIView *controls = ExteriaThemeIsApple() ? root : _scroll;
+    [controls addSubview:_send];
     _spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleWhite];
     _spinner.hidesWhenStopped = YES;
-    [_scroll addSubview:_spinner];
+    [controls addSubview:_spinner];
     [self showPicture];
     NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
     [center addObserver:self selector:@selector(keyboardChanged:) name:UIKeyboardWillShowNotification object:nil];
@@ -208,7 +215,6 @@ static UILabel *ExteriaComposeLabel(UIColor *color, CGFloat size, BOOL bold) {
 }
 
 - (void)layoutBody:(CGRect)body {
-    _scroll.frame = body;
     CGFloat width = body.size.width;
     CGFloat inner = MIN(width - 32, 460);
     CGFloat x = (width - inner) / 2;
@@ -238,11 +244,28 @@ static UILabel *ExteriaComposeLabel(UIColor *color, CGFloat size, BOOL bold) {
         _upgrade.center = CGPointMake(inner - 14 - _upgrade.bounds.size.width / 2, NOTE_ROW + 78);
     }
     y += NOTE_ROW + (rows - 1) * 52 + 22;
-    _send.frame = CGRectMake(x, y, inner, 50);
+    BOOL apple = ExteriaThemeIsApple();
+    CGFloat bottom = CGRectGetMaxY(body) - MAX(_keyboardOverlap, ExteriaLayoutInsets(self).bottom);
+    /* keep the note reachable above a landscape keyboard */
+    BOOL pinned = apple && bottom - body.origin.y >= NOTE_ROW + 70;
+    UIView *controls = pinned ? self.view : _scroll;
+    if (_send.superview != controls) {
+        [controls addSubview:_send];
+        [controls addSubview:_spinner];
+    }
+    if (apple) body.size.height = MAX(0, bottom - body.origin.y);
+    if (pinned) {
+        _send.frame = CGRectMake(body.origin.x + x, bottom - 62, inner, 52);
+        body.size.height = MAX(0, CGRectGetMinY(_send.frame) - body.origin.y - 8);
+    } else {
+        _send.frame = CGRectMake(x, y, inner, apple ? 52 : 50);
+        y = CGRectGetMaxY(_send.frame) + 24;
+    }
+    _scroll.frame = body;
     _spinner.center = CGPointMake(CGRectGetMaxX(_send.frame) - 28, CGRectGetMidY(_send.frame));
-    y += 50 + 24;
     _scroll.contentSize = CGSizeMake(width, y);
-    _scroll.contentInset = UIEdgeInsetsMake(0, 0, _keyboardOverlap, 0);
+    _scroll.contentInset = UIEdgeInsetsMake(0, 0, apple ? 0 : _keyboardOverlap, 0);
+    if (apple && _note.isFirstResponder) [_scroll scrollRectToVisible:[_note convertRect:_note.bounds toView:_scroll] animated:NO];
 }
 
 - (void)keyboardChanged:(NSNotification *)note {

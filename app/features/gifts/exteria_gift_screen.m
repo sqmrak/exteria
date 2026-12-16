@@ -75,10 +75,21 @@ void ExteriaGiftAlert(NSString *title, NSString *message) {
     [alert release];
 }
 
+@interface ExteriaGiftHeader : UIView
+@end
+
+@implementation ExteriaGiftHeader
+- (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
+    UIView *hit = [super hitTest:point withEvent:event];
+    return hit == self ? nil : hit;
+}
+@end
+
 @interface ExteriaGiftScreen () {
     UIView *_header;
     UIView *_headerLine;
     ExteriaBarButton *_back;
+    UIView *_titleSurface;
     ExteriaEmojiLabel *_titleLabel;
     ExteriaBarButton *_action;
     UIButton *_actionIcon;
@@ -93,6 +104,7 @@ void ExteriaGiftAlert(NSString *title, NSString *message) {
     UIColor *_barTint;
     BOOL _barShaded;
     BOOL _barOverPhoto;
+    CGFloat _profileTitleFade;
     BOOL _symbolAction;
 }
 @end
@@ -128,6 +140,7 @@ void ExteriaGiftAlert(NSString *title, NSString *message) {
     [_headerLine release];
     [_back release];
     [_barTint release];
+    [_titleSurface release];
     [_titleLabel release];
     [_action release];
     [_actionIcon release];
@@ -141,7 +154,7 @@ void ExteriaGiftAlert(NSString *title, NSString *message) {
     if (ExteriaThemeIsApple()) {
         _header.backgroundColor = [UIColor clearColor];
         _headerLine.hidden = YES;
-        _titleLabel.alpha = _barOverPhoto || (_barTint && !_barShaded) ? 0 : 1;
+        _titleSurface.alpha = _barOverPhoto ? 0 : 1 - _profileTitleFade;
         _back.inkColor = ExteriaColorTitle();
         return;
     }
@@ -170,6 +183,12 @@ void ExteriaGiftAlert(NSString *title, NSString *message) {
     [self refreshBarLook];
     [self refreshActionIcon];
     if (self.isViewLoaded) [self.view setNeedsLayout];
+}
+
+- (void)setProfileTitleProgress:(CGFloat)progress {
+    if (!ExteriaThemeIsApple()) return;
+    _profileTitleFade = 1 - MIN(1, MAX(0, progress));
+    _titleSurface.alpha = _barOverPhoto ? 0 : 1 - _profileTitleFade;
 }
 
 - (void)setBarOverPhoto:(BOOL)over {
@@ -325,7 +344,7 @@ void ExteriaGiftAlert(NSString *title, NSString *message) {
         if (_actionTitle) [self setActionTitle:_actionTitle handler:_actionHandler];
         return;
     }
-    _header = [[UIView alloc] init];
+    _header = ExteriaThemeIsApple() ? [[ExteriaGiftHeader alloc] init] : [[UIView alloc] init];
     _header.backgroundColor = _clearBar ? [UIColor clearColor] : ExteriaColorBar();
     [root addSubview:_header];
     _headerLine = [[UIView alloc] init];
@@ -333,7 +352,13 @@ void ExteriaGiftAlert(NSString *title, NSString *message) {
     _headerLine.hidden = _clearBar;
     [_header addSubview:_headerLine];
     _back = [[ExteriaBarButton alloc] init];
-    _back.chevron = YES;
+    _back.chevron = !self.showsCloseButton;
+    if (self.showsCloseButton) {
+        UIImageView *close = [[[UIImageView alloc] initWithImage:ExteriaSymbolImage(ExteriaSymbolClose, 18, ExteriaColorTitle())] autorelease];
+        close.contentMode = UIViewContentModeCenter;
+        close.frame = CGRectMake(0, 0, 44, 44);
+        [_back addSubview:close];
+    }
     _back.title = @"";
     [_back addTarget:self action:@selector(goBack) forControlEvents:UIControlEventTouchUpInside];
     [_header addSubview:_back];
@@ -345,7 +370,15 @@ void ExteriaGiftAlert(NSString *title, NSString *message) {
     _titleLabel.font = ExteriaFontSemibold(17);
     _titleLabel.text = _screenTitle;
     _titleLabel.hidden = _clearBar;
-    [_header addSubview:_titleLabel];
+    if (ExteriaThemeIsApple() && !_clearBar) {
+        _titleSurface = [[UIView alloc] init];
+        _titleSurface.userInteractionEnabled = NO;
+        ExteriaAppleSurface(_titleSurface, 20);
+        [_header addSubview:_titleSurface];
+        [_titleSurface addSubview:_titleLabel];
+    } else {
+        [_header addSubview:_titleLabel];
+    }
     [self refreshBarLook];
     _action = [[ExteriaBarButton alloc] init];
     _action.bold = YES;
@@ -353,7 +386,7 @@ void ExteriaGiftAlert(NSString *title, NSString *message) {
     _action.hidden = _actionTitle == nil;
     [_action addTarget:self action:@selector(actionTapped) forControlEvents:UIControlEventTouchUpInside];
     if (ExteriaThemeIsApple()) {
-        _back.accessibilityLabel = NSLocalizedString(@"phone.back", nil);
+        _back.accessibilityLabel = NSLocalizedString(self.showsCloseButton ? @"story.close" : @"phone.back", nil);
         ExteriaAppleSurface(_back, 22);
         ExteriaAppleSurface(_action, 20);
         _titleLabel.backgroundColor = [UIColor clearColor];
@@ -396,11 +429,12 @@ void ExteriaGiftAlert(NSString *title, NSString *message) {
         if (ExteriaThemeIsApple()) {
             CGFloat y = insets.top + 2;
             CGFloat trailing = MAX(_actionIcon ? 40 : 0, actionWidth);
-            _back.hidden = self.navigationController == nil;
-            _back.frame = CGRectMake(left + 8, y + 2, 44, 44);
+            _back.hidden = alone || self.navigationController == nil;
+            _back.frame = self.showsCloseButton && !actionWidth ? CGRectMake(edge - 54, y + 6, 44, 44) : CGRectMake(left + 8, y - 2, 44, 44);
             _action.frame = CGRectMake(edge - 8 - actionWidth, y, actionWidth, 40);
             _actionIcon.frame = CGRectMake(edge - 48, y, 40, 40);
-            _titleLabel.frame = ExteriaAppleTitleFrame(column, y, _back.hidden ? 8 : 60, trailing ? trailing + 16 : 8, 260);
+            _titleSurface.frame = ExteriaAppleTitleFrame(column, y, _back.hidden ? 8 : 60, trailing ? trailing + 16 : 8, 260);
+            if (_titleSurface) _titleLabel.frame = CGRectInset(_titleSurface.bounds, 8, 0);
         } else {
             CGFloat rightSpace = MAX(_actionIcon ? 56 : 0, actionWidth) + 8;
             CGFloat leftSpace = alone ? 8 : 56;
