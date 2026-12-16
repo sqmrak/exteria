@@ -230,7 +230,7 @@ static exteria_status write_request(io *c, const char *head, size_t head_len, co
 }
 
 /* validates the request, dials, checks the chain and the name, and writes the request; on success the caller owns the connection and closes it */
-static exteria_status open_request(const exteria_https_request *request, const char *method, io *c) {
+static exteria_status open_request(const exteria_https_request *request, const char *method, io *c, int *request_started) {
     SSL_CTX *ctx = NULL;
     char head[REQUEST_MAX];
     size_t head_len = 0;
@@ -335,6 +335,11 @@ static exteria_status open_request(const exteria_https_request *request, const c
         goto fail;
     }
 
+    if (request->post_claim && !__sync_bool_compare_and_swap(request->post_claim, 0, 1)) {
+        status = EXTERIA_E_STATE;
+        goto fail;
+    }
+    if (request_started) *request_started = 1;
     status = write_request(c, head, head_len, request->body, request->body_len);
     if (status != EXTERIA_OK) goto fail;
     return EXTERIA_OK;
@@ -351,7 +356,7 @@ static exteria_status execute(const exteria_https_request *request, exteria_http
     size_t limit;
     if (response) memset(response, 0, sizeof(*response));
     if (!response || (request && request->max_response > EXTERIA_HTTPS_MAX_RESPONSE_LIMIT)) return EXTERIA_E_ARG;
-    status = open_request(request, method, &c);
+    status = open_request(request, method, &c, &response->request_started);
     if (status != EXTERIA_OK) return status;
     limit = request->max_response ? request->max_response : EXTERIA_HTTPS_MAX_RESPONSE;
 
@@ -415,7 +420,7 @@ exteria_status exteria_https_get_stream(const exteria_https_request *request, ex
     exteria_status status;
     if (head) memset(head, 0, sizeof(*head));
     if (!request || !head || !sink || request->body_len || !request->max_response) return EXTERIA_E_ARG;
-    status = open_request(request, "GET", &c);
+    status = open_request(request, "GET", &c, NULL);
     if (status != EXTERIA_OK) return status;
 
     /* the head is read into a bounded buffer; whatever body bytes came with it are handed on first */
@@ -630,7 +635,7 @@ exteria_status exteria_mt_socket_connect_ws(exteria_mt_socket *socket, const cha
         .roots_pem = roots, .roots_len = roots_len, .timeout_ms = timeout_ms
     };
     exteria_mt_socket_init(&ws->stream.socket);
-    exteria_status status = open_request(&request, NULL, &ws->stream);
+    exteria_status status = open_request(&request, NULL, &ws->stream, NULL);
     ws->stream.request = NULL;
     if (status == EXTERIA_OK) {
         do {

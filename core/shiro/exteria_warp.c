@@ -290,27 +290,63 @@ exteria_status exteria_warp_wg_config(const exteria_warp_identity *identity, ext
     return exteria_wg_config_check(out);
 }
 
-/* the /24 prefixes WARP is served from (162.159.192, 162.159.193, 162.159.195, 188.114.96 to 99, 8.6.112, 8.34.70,
-   8.34.146, 8.35.211, 8.39.125, 8.39.204, 8.39.214, 8.47.69) */
-static const uint32_t warp_prefixes[] = {
-    0xA29FC000u, 0xA29FC100u, 0xA29FC300u, 0xBC726000u, 0xBC726100u, 0xBC726200u, 0xBC726300u, 0x08067000u,
-    0x08224600u, 0x08229200u, 0x0823D300u, 0x08277D00u, 0x0827CC00u, 0x0827D600u, 0x082F4500u};
-static const uint16_t warp_ports[] = {500,  854,  859,  864,  878,  880,  890,  891,  894,  903,  908,  928,  934,  939,  942,  945,  946,  955,
-                                      968,  987,  988,  1002, 1010, 1014, 1018, 1070, 1074, 1180, 1387, 1701, 1843, 2371, 2408, 2506, 3138, 3476,
-                                      3581, 3854, 4177, 4198, 4500, 5279, 5956, 7103, 7152, 7156, 7281, 7559, 8319, 8742, 8854, 8886};
-
 exteria_status exteria_warp_endpoint(const exteria_warp_identity *identity, unsigned attempt, uint32_t *ip, uint16_t *port) {
     uint32_t r;
     if (ip) *ip = 0;
     if (port) *port = 0;
     if (!identity || !ip || !port || identity->endpoint_ip == 0) return EXTERIA_E_ARG;
+    if (identity->port_count > EXTERIA_WARP_MAX_PORTS) return EXTERIA_E_ARG;
     if (attempt < identity->port_count) {
+        if (!identity->ports[attempt]) return EXTERIA_E_ARG;
         *ip = identity->endpoint_ip;
         *port = identity->ports[attempt];
         return EXTERIA_OK;
     }
     if (exteria_random(&r, sizeof(r)) != EXTERIA_OK) return EXTERIA_E_CRYPTO;
-    *ip = warp_prefixes[r % (sizeof(warp_prefixes) / sizeof(warp_prefixes[0]))] + 1u + (r >> 8) % 10u;
-    *port = warp_ports[(r >> 16) % (sizeof(warp_ports) / sizeof(warp_ports[0]))];
+    /* consumer WARP uses 162.159.192.0/24, keep the fallback off the failed address */
+    *ip = 0xa29fc001u + r % 254u;
+    if (*ip == identity->endpoint_ip) *ip = 0xa29fc001u + (r % 254u + 1u) % 254u;
+    *port = 2408;
     return EXTERIA_OK;
+}
+
+exteria_status exteria_warp_next_endpoint(const exteria_warp_identity *identity, exteria_warp_retry *retry, unsigned attempt, exteria_warp_path *path) {
+    static const exteria_warp_path ingress[] = {
+        {0xa29fc002u, 2408, 0}, {0x08067000u, 854, 0}, {0x08067000u, 859, 0},
+        {0xa29fc007u, 2408, 0}, {0xa29fc009u, 2408, 0},
+        {0xa29fc001u, 2408, 0}, {0xa29fc003u, 2408, 0}
+    };
+    if (!path) return EXTERIA_E_ARG;
+    memset(path, 0, sizeof(*path));
+    if (!identity || !retry || !identity->endpoint_ip || identity->port_count > EXTERIA_WARP_MAX_PORTS) return EXTERIA_E_ARG;
+    if (!attempt) {
+        retry->account_attempts = 0;
+        /* promote the path again only after another authenticated reply */
+        if (retry->preferred.ip && retry->preferred.port) {
+            *path = retry->preferred;
+            memset(&retry->preferred, 0, sizeof(retry->preferred));
+            if (path->ip == identity->endpoint_ip) ++retry->account_attempts;
+            return EXTERIA_OK;
+        }
+    }
+    /* four rounds of five attempts leave room for all sixteen account ports and one alternate per round */
+    if (attempt == 1 || (attempt && retry->account_attempts >= identity->port_count)) {
+        size_t count = sizeof(ingress) / sizeof(ingress[0]);
+        for (size_t i = 0; i < count; ++i) {
+            const exteria_warp_path *candidate = &ingress[retry->alternate++ % count];
+            if (candidate->ip == identity->endpoint_ip) continue;
+            *path = *candidate;
+            return EXTERIA_OK;
+        }
+        return EXTERIA_E_NOTFOUND;
+    }
+    if (!identity->port_count) {
+        path->ip = identity->endpoint_ip;
+        path->port = 2408;
+        return EXTERIA_OK;
+    }
+    size_t index = retry->cursor % identity->port_count;
+    retry->cursor = (index + 1) % identity->port_count;
+    ++retry->account_attempts;
+    return exteria_warp_endpoint(identity, (unsigned)index, &path->ip, &path->port);
 }

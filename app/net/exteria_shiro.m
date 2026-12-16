@@ -33,7 +33,8 @@ static NSString *const ExteriaShiroAccountFile = @"shiro.account";
 
 /* the registration call of the account; the path carries the version of the API and the header the build of the
    official client it was taken from, so they change together */
-#define REGISTRATION_HOST "api.cloudflareclient.com"
+#define REGISTRATION_HOST "api.devices.cloudflare.com"
+#define REGISTRATION_BACKUP "api.cloudflareclient.com"
 #define REGISTRATION_PORT 443
 #define REGISTRATION_PATH "/v0a4471/reg"
 #define REGISTRATION_VERSION "CF-Client-Version: a-6.38-4471"
@@ -47,7 +48,7 @@ static NSString *const ExteriaShiroAccountFile = @"shiro.account";
 #define SERVER_ATTEMPTS 5u
 /* after that many servers without an answer the tunnel is tried again on its own, this many times, the first pause being this long and each next one twice as long */
 #define AUTO_RETRIES_MAX 3u
-#define AUTO_RETRY_FIRST_SECONDS 15u
+#define AUTO_RETRY_FIRST_SECONDS 2u
 /* how often the addresses of this phone are looked at to see that the network changed */
 #define PATH_WATCH_SECONDS 3.0
 /* the journal keeps the last lines of a run, so a report of a failure carries how it came about */
@@ -59,6 +60,7 @@ typedef struct {
     ExteriaShiro *owner;
     uint32_t run;
     uint32_t serial;
+    exteria_warp_path path;
 } ExteriaShiroContext;
 
 @interface ExteriaShiro () {
@@ -71,6 +73,7 @@ typedef struct {
     /* queue only */
     ExteriaShiroContext *_context;
     exteria_warp_identity _identity;
+    exteria_warp_retry _retry;
     BOOL _identityLoaded;
     /* guards what other threads read: the route and the run that is still wanted */
     NSLock *_stateLock;
@@ -240,21 +243,27 @@ static void ExteriaShiroStamp(char out[16]) {
     if (!_enabled || _state != ExteriaShiroStateFailed) return;
     _autoRetries = 0;
     /* a key the server refused is the account's own, so the try that follows makes a new account */
-    [self beginDiscardingAccount:_failure == ExteriaShiroFailureKey];
+    [self beginRenewingAccount:_failure == ExteriaShiroFailureKey];
+}
+
+- (void)retryWithNewAccount {
+    if (!_enabled || _state != ExteriaShiroStateFailed || _failure != ExteriaShiroFailureServer) return;
+    _autoRetries = 0;
+    [self beginRenewingAccount:YES];
 }
 
 - (void)begin {
-    [self beginDiscardingAccount:NO];
+    [self beginRenewingAccount:NO];
 }
 
-- (void)beginDiscardingAccount:(BOOL)discard {
+- (void)beginRenewingAccount:(BOOL)renew {
     [self startPathWatch];
     uint32_t run = [self newRun];
     uint32_t serial = ++_serial;
     _attempt = 0;
-    [self log:@"start, run %u%@", run, discard ? @", the stored account is dropped" : @""];
+    [self log:@"start, run %u%@", run, renew ? @", requesting a new account" : @""];
     [self setState:ExteriaShiroStateConnecting failure:ExteriaShiroFailureNone];
-    dispatch_async(_queue, ^{ [self prepareRun:run serial:serial discardAccount:discard]; });
+    dispatch_async(_queue, ^{ [self prepareRun:run serial:serial renewAccount:renew]; });
 }
 
 - (NSString *)failureDetail {
@@ -352,15 +361,19 @@ static NSString *ExteriaShiroPathSignature(void) {
         return;
     }
     if (_state == ExteriaShiroStateOff) return;
+    dispatch_async(_queue, ^{ memset(&_retry, 0, sizeof(_retry)); });
     [self log:@"the network changed (%@), the tunnel starts again", now];
     _autoRetries = 0;
-    [self beginDiscardingAccount:NO];
+    [self beginRenewingAccount:NO];
 }
 
 /* main thread, from the engine's callback */
 - (void)engineState:(exteria_shiro_state)state reason:(exteria_status)reason run:(uint32_t)run serial:(uint32_t)serial {
     if (run != _run || serial != _serial || !_enabled) return;
     if (state == EXTERIA_SHIRO_UP) {
+        dispatch_async(_queue, ^{
+            if (_context && _context->serial == serial && _context->run == run) _retry.preferred = _context->path;
+        });
         _attempt = 0;
         _autoRetries = 0;
         [self log:@"the tunnel is up"];
@@ -382,7 +395,7 @@ static NSString *ExteriaShiroPathSignature(void) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)pause * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
             /* nothing else began or ended the run meanwhile */
             if (waiting != _run || !_enabled || _state != ExteriaShiroStateConnecting) return;
-            [self beginDiscardingAccount:NO];
+            [self beginRenewingAccount:NO];
         });
         return;
     }
@@ -393,7 +406,7 @@ static NSString *ExteriaShiroPathSignature(void) {
                  text:NSLocalizedString(refused ? @"shiro.why.key" : @"shiro.why.server", nil)];
         return;
     }
-    [self log:@"the tunnel went down (%s), next server is %u", exteria_status_name(reason), _attempt];
+    [self log:@"the tunnel went down (%s), next attempt=%u", exteria_status_name(reason), _attempt + 1];
     uint32_t next = ++_serial;
     unsigned attempt = _attempt;
     [self setState:ExteriaShiroStateConnecting failure:ExteriaShiroFailureNone];
@@ -420,7 +433,7 @@ static void ExteriaShiroEngineTrace(void *context, const char *line) {
     return ExteriaFilePath(_directory, ExteriaShiroAccountFile);
 }
 
-/* EXTERIA_E_NOTFOUND when there is no usable account; an unreadable one is deleted, since only a new registration repairs it */
+/* keep the file until a replacement has been written and synced */
 - (exteria_status)loadIdentity {
     uint8_t buf[EXTERIA_SHIRO_STORE_LEN + 1];
     size_t len = 0;
@@ -430,16 +443,15 @@ static void ExteriaShiroEngineTrace(void *context, const char *line) {
     exteria_wipe(buf, sizeof(buf));
     if (status != EXTERIA_OK) {
         [self log:@"account: the stored one is unusable, registering a new one"];
-        unlink([self accountPath].fileSystemRepresentation);
         return EXTERIA_E_NOTFOUND;
     }
     return EXTERIA_OK;
 }
 
-- (exteria_status)storeIdentity {
+- (exteria_status)storeIdentity:(const exteria_warp_identity *)identity {
     uint8_t buf[EXTERIA_SHIRO_STORE_LEN];
     size_t len = 0;
-    exteria_status status = exteria_shiro_store_pack(&_identity, buf, sizeof(buf), &len);
+    exteria_status status = exteria_shiro_store_pack(identity, buf, sizeof(buf), &len);
     if (status == EXTERIA_OK) status = ExteriaWriteFile([self accountPath], buf, len);
     exteria_wipe(buf, sizeof(buf));
     return status;
@@ -490,11 +502,51 @@ static void ExteriaShiroTimestamp(char out[32]) {
     [self log:@"registration: the resolver gave %d IPv4 and %d IPv6 addresses for %s, so the connect or the handshake failed", v4, v6, host];
 }
 
+/* the slower handshake can outlive this call, so its body and roots belong to the copied block */
+static exteria_status RegisterOverTLS(exteria_https_request base, NSData *roots, exteria_https_response *response) {
+    NSData *body = [NSData dataWithBytes:base.body length:base.body_len];
+    NSCondition *ready = [[[NSCondition alloc] init] autorelease];
+    __block int claimed = 0;
+    __block unsigned finished = 0;
+    __block exteria_status result = EXTERIA_E_IO;
+    __block exteria_https_response selected = {0};
+    for (int split = 0; split < 2; ++split) {
+        dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+            NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
+            exteria_https_request request = base;
+            request.host = split ? REGISTRATION_BACKUP : REGISTRATION_HOST;
+            request.split_hello = split ? EXTERIA_HELLO_RECORD : 0;
+            request.post_claim = &claimed;
+            request.body = body.bytes;
+            request.roots_pem = roots.bytes;
+            exteria_https_response reply;
+            exteria_status status = exteria_https_post(&request, &reply);
+            [ready lock];
+            ++finished;
+            if (reply.request_started || (!selected.request_started && status != EXTERIA_E_STATE &&
+                (result == EXTERIA_E_IO || result == EXTERIA_E_TIMEOUT))) {
+                selected = reply;
+                result = status;
+            }
+            [ready signal];
+            [ready unlock];
+            [pool drain];
+        });
+    }
+    [ready lock];
+    while (!selected.request_started && finished < 2) [ready wait];
+    *response = selected;
+    exteria_status status = result;
+    [ready unlock];
+    return status;
+}
+
 /* makes the account on the first start */
 - (exteria_status)registerIdentityForRun:(uint32_t)run {
     NSString *rootsPath = [[NSBundle mainBundle] pathForResource:@"roots" ofType:@"pem"];
     NSData *roots = rootsPath ? [NSData dataWithContentsOfFile:rootsPath] : nil;
     _registrationHttp = 0;
+    exteria_warp_identity replacement = {0};
     if (![roots length]) {
         [self log:@"registration: the bundled roots are missing"];
         return EXTERIA_E_NOTFOUND;
@@ -514,7 +566,6 @@ static void ExteriaShiroTimestamp(char out[32]) {
     exteria_https_request request;
     exteria_https_response response;
     memset(&request, 0, sizeof(request));
-    request.host = REGISTRATION_HOST;
     request.port = REGISTRATION_PORT;
     request.path = REGISTRATION_PATH;
     request.headers = headers;
@@ -535,23 +586,25 @@ static void ExteriaShiroTimestamp(char out[32]) {
             }
         }
         CFAbsoluteTime began = CFAbsoluteTimeGetCurrent();
-        /* the byebyedpi layer: a network that reads the SNI of one record or one segment drops the plain hello, so the account call starts with the hello cut inside the
-           name (the tlsrec strategy), then cut at the middle, then in small pieces, and only then whole. a cut hello keeps the handshake as it was, so the first one that
-           gets through is the one that is used; only a path that does not answer is worth the next */
-        static const struct { int mode; const char *name; } hellos[] = {
-            {EXTERIA_HELLO_RECORD, "cut in the SNI"}, {EXTERIA_HELLO_RECORD_MIDDLE, "cut in the middle of the SNI"},
-            {EXTERIA_HELLO_PIECES, "in pieces"}, {EXTERIA_HELLO_WHOLE, "whole"}};
+        static const struct { const char *host; int mode; const char *name; } hellos[] = {
+            {REGISTRATION_HOST, EXTERIA_HELLO_WHOLE, "TLS + tlsrec"},
+            {REGISTRATION_BACKUP, EXTERIA_HELLO_WHOLE, "whole"},
+            {REGISTRATION_BACKUP, EXTERIA_HELLO_RECORD_MIDDLE, "cut in the middle of the SNI"},
+            {REGISTRATION_BACKUP, EXTERIA_HELLO_PIECES, "in pieces"}};
         for (size_t attempt = 0; attempt < sizeof(hellos) / sizeof(hellos[0]); ++attempt) {
             if (![self runIsLive:run]) {
                 status = EXTERIA_E_STATE;
                 goto done;
             }
+            request.host = hellos[attempt].host;
             request.split_hello = hellos[attempt].mode;
-            status = exteria_https_post(&request, &response);
-            [self log:@"registration: call to %s, hello %s: %s", REGISTRATION_HOST, hellos[attempt].name, exteria_status_name(status)];
-            if (status == EXTERIA_OK || (status != EXTERIA_E_IO && status != EXTERIA_E_TIMEOUT)) break;
+            CFAbsoluteTime started = CFAbsoluteTimeGetCurrent();
+            status = attempt ? exteria_https_post(&request, &response) : RegisterOverTLS(request, roots, &response);
+            [self log:@"registration: %s, hello %s: %s, started=%d HTTP=%d elapsed=%.0f ms", attempt ? request.host : "parallel", hellos[attempt].name,
+                  exteria_status_name(status), response.request_started, response.status, (CFAbsoluteTimeGetCurrent() - started) * 1000.0];
+            if (response.request_started || (status != EXTERIA_E_IO && status != EXTERIA_E_TIMEOUT)) break;
         }
-        if (status != EXTERIA_E_IO || (CFAbsoluteTimeGetCurrent() - began) * 1000.0 > REGISTRATION_QUICK_FAIL_MS) break;
+        if (response.request_started || status != EXTERIA_E_IO || (CFAbsoluteTimeGetCurrent() - began) * 1000.0 > REGISTRATION_QUICK_FAIL_MS) break;
         [self logResolutionOfHost:REGISTRATION_HOST];
     }
     if (status != EXTERIA_OK) goto done;
@@ -560,15 +613,20 @@ static void ExteriaShiroTimestamp(char out[32]) {
         [self log:@"registration: the call answered HTTP %d, %zu bytes", response.status, response.body_len];
         status = EXTERIA_E_RPC;
     } else {
-        status = exteria_warp_parse_registration((const char *)response.body, response.body_len, privateKey, &_identity);
+        status = exteria_warp_parse_registration((const char *)response.body, response.body_len, privateKey, &replacement);
         [self log:@"registration: the answer was read: %s", exteria_status_name(status)];
     }
     exteria_https_response_free(&response);
     if (status == EXTERIA_OK) {
-        status = [self storeIdentity];
-        if (status != EXTERIA_OK) exteria_wipe(&_identity, sizeof(_identity));
+        status = [self runIsLive:run] ? [self storeIdentity:&replacement] : EXTERIA_E_STATE;
+        if (status == EXTERIA_OK) {
+            _identity = replacement;
+            memset(&_retry, 0, sizeof(_retry));
+        }
+        [self log:@"registration: account storage: %s", exteria_status_name(status)];
     }
 done:
+    exteria_wipe(&replacement, sizeof(replacement));
     exteria_wipe(privateKey, sizeof(privateKey));
     return status;
 }
@@ -582,25 +640,21 @@ done:
     case EXTERIA_E_RPC: return [NSString stringWithFormat:NSLocalizedString(@"shiro.why.account.refused", nil), _registrationHttp];
     case EXTERIA_E_MALFORMED: return NSLocalizedString(@"shiro.why.account.answer", nil);
     case EXTERIA_E_NOTFOUND: return NSLocalizedString(@"shiro.why.account.roots", nil);
+    case EXTERIA_E_STORAGE: return NSLocalizedString(@"shiro.why.account.storage", nil);
     default: return NSLocalizedString(@"shiro.why.account.other", nil);
     }
 }
 
-- (void)prepareRun:(uint32_t)run serial:(uint32_t)serial discardAccount:(BOOL)discard {
+- (void)prepareRun:(uint32_t)run serial:(uint32_t)serial renewAccount:(BOOL)renew {
     if (![self runIsLive:run]) return;
-    if (discard) {
-        unlink([self accountPath].fileSystemRepresentation);
-        exteria_wipe(&_identity, sizeof(_identity));
-        _identityLoaded = NO;
-    }
-    if (!_identityLoaded) {
-        exteria_status status = [self loadIdentity];
+    if (renew || !_identityLoaded) {
+        exteria_status status = renew ? EXTERIA_E_NOTFOUND : [self loadIdentity];
         if (status == EXTERIA_E_NOTFOUND) {
-            [self log:@"account: none stored, registering"];
+            [self log:@"account: registering"];
             dispatch_async(dispatch_get_main_queue(), ^{ [self registeringRun:run]; });
             status = [self registerIdentityForRun:run];
             if (status != EXTERIA_OK) [self log:@"registration failed: %s", exteria_status_name(status)];
-            dispatch_async(dispatch_get_main_queue(), ^{ [self connectingRun:run]; });
+            else dispatch_async(dispatch_get_main_queue(), ^{ [self connectingRun:run]; });
         } else if (status == EXTERIA_OK) {
             [self log:@"account: loaded from the file"];
         }
@@ -619,9 +673,10 @@ done:
     [self stopEngine];
     /* a run that ended while this block waited its turn must not bring a tunnel up */
     if (![self runIsLive:run]) return;
-    uint32_t ip = 0;
-    uint16_t port = 0;
-    exteria_status status = exteria_warp_endpoint(&_identity, attempt, &ip, &port);
+    exteria_warp_path path;
+    exteria_status status = exteria_warp_next_endpoint(&_identity, &_retry, attempt, &path);
+    uint32_t ip = path.ip;
+    uint16_t port = path.port;
     if (status == EXTERIA_OK) [self log:@"engine: server %u.%u.%u.%u:%u, try %u", ip >> 24, (ip >> 16) & 255u, (ip >> 8) & 255u, ip & 255u, port, attempt + 1u];
     ExteriaShiroContext *context = status == EXTERIA_OK ? calloc(1, sizeof(*context)) : NULL;
     exteria_shiro_engine *engine = NULL;
@@ -630,7 +685,8 @@ done:
         context->run = run;
         context->serial = serial;
         exteria_shiro_events events = {context, ExteriaShiroEngineState, ExteriaShiroEngineTrace};
-        status = exteria_shiro_engine_start(&engine, &_identity, ip, port, &events);
+        context->path = path;
+        status = exteria_shiro_engine_start_path(&engine, &_identity, &context->path, &events);
     } else if (status == EXTERIA_OK) {
         status = EXTERIA_E_NOMEM;
     }

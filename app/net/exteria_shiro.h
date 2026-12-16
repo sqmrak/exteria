@@ -68,6 +68,7 @@ extern NSString *const ExteriaShiroStateDidChangeNotification;
 - (NSString *)logText;
 /* after a failure: tries the account and the servers again from the start */
 - (void)retry;
+- (void)retryWithNewAccount;
 /* NO when the tunnel is not up or the engine is busy; the figures are the ones of the last YES */
 - (BOOL)stats:(ExteriaShiroStats *)stats;
 /* the stream to ip:port on the far side of the tunnel, for a thread that is not the main one */

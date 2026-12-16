@@ -36,8 +36,10 @@
 #define UDP_PORT_FIRST 49152u
 #define UDP_PORT_COUNT 16384u
 #define LOOP_TICK_MS 20
-#define HANDSHAKE_WAIT_MS 4000u
-#define HANDSHAKE_ATTEMPTS 4u
+#define INITIAL_WAIT_MS 1500u
+#define INITIAL_ATTEMPTS 2u
+#define RENEWAL_WAIT_MS 4000u
+#define RENEWAL_ATTEMPTS 4u
 #define LIVENESS_MS 20000u
 #define PREVIOUS_SESSION_MS 15000u
 #define REKEY_RETRY_MS 10000u
@@ -95,6 +97,8 @@ struct exteria_shiro_engine {
     /* everything below belongs to the thread */
     int udp;
     exteria_wg_handshake hs;
+    exteria_wg_handshake initial_hs;
+    uint64_t initial_sent_ms;
     int hs_pending;
     uint64_t hs_sent_ms;
     unsigned hs_attempts;
@@ -174,11 +178,22 @@ static void stack_emit(void *context, const uint8_t *packet, size_t len) {
 static void begin_handshake(exteria_shiro_engine *e, uint64_t now) {
     struct timeval tv;
     exteria_status status;
+    /* a reply to the first initiation can arrive after the second one has gone out */
+    if (!e->session.active) {
+        if (e->hs_pending) e->initial_hs = e->hs;
+        else e->initial_sent_ms = now;
+    }
     gettimeofday(&tv, NULL);
     status = exteria_wg_handshake_begin(&e->hs, &e->wg, (uint64_t)tv.tv_sec, (uint32_t)tv.tv_usec * 1000u, handshake_emit, e);
     if (status != EXTERIA_OK) {
         trace(e, "handshake could not be built (%s)", exteria_status_name(status));
         e->hs_pending = 0;
+        if (!e->session.active) {
+            set_state(e, EXTERIA_SHIRO_DOWN, status);
+        } else {
+            e->hs_attempts = 0;
+            e->next_rekey_ms = now + REKEY_RETRY_MS;
+        }
         return;
     }
     e->hs_pending = 1;
@@ -193,6 +208,8 @@ static void on_handshake_done(exteria_shiro_engine *e, const exteria_wg_session 
         e->previous = e->session;
         e->previous_until = now + PREVIOUS_SESSION_MS;
     }
+    exteria_wg_handshake_clear(&e->initial_hs);
+    exteria_wg_handshake_clear(&e->hs);
     e->session = *fresh;
     e->hs_pending = 0;
     e->hs_attempts = 0;
@@ -204,7 +221,7 @@ static void on_handshake_done(exteria_shiro_engine *e, const exteria_wg_session 
     send_datagram(e, NULL, 0, now);
     if (first) {
         exteria_tcpip_new(&e->stack, e->identity.address, EXTERIA_WARP_MTU, stack_emit, e);
-        trace(e, "tunnel up after %llu ms", (unsigned long long)(now - e->hs_sent_ms));
+        trace(e, "tunnel up after %llu ms", (unsigned long long)(now - e->initial_sent_ms));
         if (!e->stack) {
             set_state(e, EXTERIA_SHIRO_DOWN, EXTERIA_E_NOMEM);
             return;
@@ -225,6 +242,8 @@ static void on_datagram(exteria_shiro_engine *e, const uint8_t *data, size_t len
     if (e->hs_pending) {
         exteria_wg_session fresh;
         status = exteria_wg_handshake_finish(&e->hs, data, len, now, &fresh);
+        if (status == EXTERIA_E_MALFORMED && e->initial_hs.pending)
+            status = exteria_wg_handshake_finish(&e->initial_hs, data, len, now, &fresh);
         if (status == EXTERIA_OK) {
             on_handshake_done(e, &fresh, now);
             exteria_wg_session_clear(&fresh);
@@ -481,9 +500,11 @@ static void pump_relay(exteria_shiro_engine *e, relay *r, uint64_t now) {
 }
 
 static void timers(exteria_shiro_engine *e, uint64_t now) {
+    unsigned wait_ms = e->session.active ? RENEWAL_WAIT_MS : INITIAL_WAIT_MS;
+    unsigned attempts = e->session.active ? RENEWAL_ATTEMPTS : INITIAL_ATTEMPTS;
     if (e->previous.active && now >= e->previous_until) exteria_wg_session_clear(&e->previous);
-    if (e->hs_pending && elapsed_ms(now, e->hs_sent_ms) >= HANDSHAKE_WAIT_MS) {
-        if (e->hs_attempts < HANDSHAKE_ATTEMPTS) {
+    if (e->hs_pending && elapsed_ms(now, e->hs_sent_ms) >= wait_ms) {
+        if (e->hs_attempts < attempts) {
             begin_handshake(e, now);
         } else {
             e->hs_pending = 0;
@@ -549,7 +570,6 @@ static void *run(void *arg) {
     uint8_t datagram[EXTERIA_WG_MAX_DATAGRAM + 64];
     uint64_t now = now_ms();
     begin_handshake(e, now);
-    if (!e->hs_pending) set_state(e, EXTERIA_SHIRO_DOWN, EXTERIA_E_CRYPTO);
     while (!should_stop(e)) {
         size_t nfds = 0, i;
         int rc, burst;
@@ -637,6 +657,7 @@ static void *run(void *arg) {
     exteria_wg_session_clear(&e->session);
     exteria_wg_session_clear(&e->previous);
     exteria_wg_handshake_clear(&e->hs);
+    exteria_wg_handshake_clear(&e->initial_hs);
     return NULL;
 }
 
@@ -657,6 +678,14 @@ static void no_sigpipe(int fd) {
 
 exteria_status exteria_shiro_engine_start(exteria_shiro_engine **out, const exteria_warp_identity *identity, uint32_t endpoint_ip, uint16_t endpoint_port,
                                           const exteria_shiro_events *events) {
+    exteria_warp_path path = {endpoint_ip, endpoint_port, 0};
+    return exteria_shiro_engine_start_path(out, identity, &path, events);
+}
+
+exteria_status exteria_shiro_engine_start_path(exteria_shiro_engine **out, const exteria_warp_identity *identity, exteria_warp_path *path,
+                                               const exteria_shiro_events *events) {
+    uint32_t endpoint_ip = path ? path->ip : 0;
+    uint16_t endpoint_port = path ? path->port : 0;
     exteria_shiro_engine *e;
     struct sockaddr_in server;
     pthread_attr_t attr;
@@ -700,7 +729,17 @@ exteria_status exteria_shiro_engine_start(exteria_shiro_engine **out, const exte
 #ifdef __APPLE__
     server.sin_len = sizeof(server);
 #endif
+    struct sockaddr_in local = server;
+    socklen_t local_len = sizeof(local);
+    if (path->local_port) {
+        local.sin_addr.s_addr = htonl(INADDR_ANY);
+        local.sin_port = htons(path->local_port);
+        /* a different socket may have taken the port since disconnect */
+        if (bind(e->udp, (struct sockaddr *)&local, sizeof(local)) != 0 && errno != EADDRINUSE) goto fail_udp;
+    }
     if (connect(e->udp, (struct sockaddr *)&server, sizeof(server)) != 0) goto fail_udp;
+    if (getsockname(e->udp, (struct sockaddr *)&local, &local_len) != 0 || local_len < sizeof(local) || !local.sin_port) goto fail_udp;
+    path->local_port = ntohs(local.sin_port);
     e->state = EXTERIA_SHIRO_HANDSHAKING;
     pthread_attr_init(&attr);
     pthread_attr_setstacksize(&attr, THREAD_STACK);

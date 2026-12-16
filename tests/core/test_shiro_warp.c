@@ -242,16 +242,10 @@ static void profile_and_endpoints(void) {
     }
     /* later attempts leave the account's endpoint for other WARP addresses, and differ from one another */
     for (i = 4; i < 40; ++i) {
-        size_t k, known = 0;
         CHECK_EQ_INT(exteria_warp_endpoint(&id, (unsigned)i, &ip, &port), EXTERIA_OK);
-        CHECK(ip != 0);
-        CHECK(port >= 500 && port <= 8886);
-        for (k = 0; k < 3; ++k) {
-            static const uint32_t first_octets[] = {162, 188, 8};
-            if ((ip >> 24) == first_octets[k]) known = 1;
-        }
-        CHECK(known);
-        CHECK((ip & 0xFF) >= 1 && (ip & 0xFF) <= 10);
+        CHECK(ip != id.endpoint_ip);
+        CHECK(ip >= 0xa29fc001u && ip <= 0xa29fc0feu);
+        CHECK_EQ_INT(port, 2408);
         if (i == 4) {
             first_ip = ip;
             first_port = port;
@@ -260,6 +254,56 @@ static void profile_and_endpoints(void) {
         }
     }
     CHECK(different > 20);
+
+    exteria_warp_retry retry = {0};
+    exteria_warp_path path;
+    uint32_t original_ip = id.endpoint_ip;
+    id.endpoint_ip = 0xa29fc001u;
+    unsigned seen = 0;
+    for (unsigned alt = 0; alt < 6; ++alt) {
+        CHECK_EQ_INT(exteria_warp_next_endpoint(&id, &retry, 1, &path), EXTERIA_OK);
+        CHECK(path.ip != id.endpoint_ip);
+        if (path.ip == 0xa29fc002u && path.port == 2408) seen |= 1;
+        if (path.ip == 0xa29fc007u && path.port == 2408) seen |= 2;
+        if (path.ip == 0xa29fc009u && path.port == 2408) seen |= 4;
+    }
+    CHECK_EQ_INT(seen, 7);
+    memset(&retry, 0, sizeof(retry));
+    id.endpoint_ip = original_ip;
+    id.endpoint_ip = 0xa29fc007u;
+    CHECK_EQ_INT(exteria_warp_next_endpoint(&id, &retry, 0, &path), EXTERIA_OK);
+    CHECK_EQ_INT(path.ip, id.endpoint_ip);
+    CHECK_EQ_INT(exteria_warp_next_endpoint(&id, &retry, 1, &path), EXTERIA_OK);
+    CHECK_EQ_INT(path.ip, 0xa29fc002u);
+    CHECK_EQ_INT(path.port, 2408);
+    memset(&retry, 0, sizeof(retry));
+    id.endpoint_ip = 0xa29fc002u;
+    id.port_count = EXTERIA_WARP_MAX_PORTS;
+    for (i = 0; i < id.port_count; ++i) id.ports[i] = (uint16_t)(800 + i);
+    for (unsigned round = 0; round < 4; ++round) {
+        for (unsigned attempt = 0; attempt < 5; ++attempt) {
+            CHECK_EQ_INT(exteria_warp_next_endpoint(&id, &retry, attempt, &path), EXTERIA_OK);
+            if (attempt == 1) CHECK(path.ip != id.endpoint_ip);
+            else CHECK_EQ_INT(path.port, 800 + round * 4 + attempt - (attempt > 1));
+        }
+    }
+    retry.preferred = path;
+    retry.preferred.local_port = 51000;
+    CHECK_EQ_INT(exteria_warp_next_endpoint(&id, &retry, 0, &path), EXTERIA_OK);
+    CHECK_EQ_INT(path.port, 815);
+    CHECK_EQ_INT(path.local_port, 51000);
+    CHECK_EQ_INT(exteria_warp_next_endpoint(&id, &retry, 0, &path), EXTERIA_OK);
+    CHECK_EQ_INT(path.port, 800);
+    CHECK_EQ_INT(path.local_port, 0);
+    id.port_count = 0;
+    CHECK_EQ_INT(exteria_warp_next_endpoint(&id, &retry, 0, &path), EXTERIA_OK);
+    CHECK(path.port == 2408 && path.ip == id.endpoint_ip);
+    id.port_count = EXTERIA_WARP_MAX_PORTS + 1;
+    CHECK_EQ_INT(exteria_warp_next_endpoint(&id, &retry, 0, &path), EXTERIA_E_ARG);
+    CHECK_EQ_INT(path.ip, 0);
+    id.port_count = 1;
+    id.ports[0] = 0;
+    CHECK_EQ_INT(exteria_warp_next_endpoint(&id, &retry, 0, &path), EXTERIA_E_ARG);
     id.endpoint_ip = 0;
     CHECK_EQ_INT(exteria_warp_endpoint(&id, 0, &ip, &port), EXTERIA_E_ARG);
 }

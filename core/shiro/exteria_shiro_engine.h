@@ -38,6 +38,10 @@ typedef struct exteria_shiro_engine exteria_shiro_engine;
 exteria_status exteria_shiro_engine_start(exteria_shiro_engine **out, const exteria_warp_identity *identity, uint32_t endpoint_ip, uint16_t endpoint_port,
                                           const exteria_shiro_events *events);
 
+/* reuse a previous local port if available, then report the port the socket actually got */
+exteria_status exteria_shiro_engine_start_path(exteria_shiro_engine **out, const exteria_warp_identity *identity, exteria_warp_path *path,
+                                               const exteria_shiro_events *events);
+
 /* ends everything: the streams are closed, the keys wiped, the thread joined */
 void exteria_shiro_engine_stop(exteria_shiro_engine *engine);
 

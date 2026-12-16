@@ -52,7 +52,22 @@ typedef struct exteria_warp_profile {
    70 bytes, then two that look like SIP (an INVITE and a 100 Trying) before the initiation */
 exteria_status exteria_warp_wg_config(const exteria_warp_identity *identity, exteria_warp_profile *profile, exteria_wg_config *out);
 
-/* the server for an attempt: the first ones are the endpoint the account came with on each of its ports */
+typedef struct exteria_warp_path {
+    uint32_t ip;
+    uint16_t port;
+    uint16_t local_port;
+} exteria_warp_path;
+
+typedef struct exteria_warp_retry {
+    exteria_warp_path preferred;
+    size_t cursor;
+    unsigned alternate;
+    unsigned account_attempts;
+} exteria_warp_retry;
+
+exteria_status exteria_warp_next_endpoint(const exteria_warp_identity *identity, exteria_warp_retry *retry, unsigned attempt, exteria_warp_path *path);
+
+/* try the account ports first, then another consumer WARP address on UDP 2408 */
 exteria_status exteria_warp_endpoint(const exteria_warp_identity *identity, unsigned attempt, uint32_t *ip, uint16_t *port);
 
 #endif

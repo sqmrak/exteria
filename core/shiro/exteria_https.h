@@ -38,10 +38,13 @@ typedef struct exteria_https_request {
     int (*is_cancelled)(void *ctx);
     void *cancel_ctx;
     exteria_status (*connect_socket)(exteria_mt_socket *socket, const char *host, uint16_t port, int timeout_ms);
+    /* two verified TLS connections may compete for one registration POST */
+    int *post_claim;
 } exteria_https_request;
 
 typedef struct exteria_https_response {
     int status;
+    int request_started;               /* a lost reply does not mean a POST can be repeated */
     uint8_t *body;                      /* owned, free with exteria_https_response_free */
     size_t body_len;
     char headers[16385];

@@ -39,6 +39,7 @@ typedef struct server {
     size_t reply_len;
     char request[4096];
     size_t request_len;
+    int *claim;
     size_t first_peek;
     int handshake_ok;
     int masked_payload_ok;
@@ -171,6 +172,8 @@ static void *serve(void *arg) {
         }
     }
     ctx = SSL_CTX_new(TLS_server_method());
+    /* the losing client closes before the server can send TLS 1.3 tickets */
+    if (s->claim && SSL_CTX_set_num_tickets(ctx, 0) != 1) abort();
     SSL_CTX_set_security_level(ctx, 0);
     SSL_CTX_set_min_proto_version(ctx, TLS1_VERSION);
     SSL_CTX_set_max_proto_version(ctx, s->max_version);
@@ -199,7 +202,7 @@ static void *serve(void *arg) {
             if (header_end && n >= want) break;
         }
         s->request_len = n;
-        if (s->behave == BEHAVE_ANSWER) {
+        if (s->behave == BEHAVE_ANSWER && n) {
             size_t sent = 0;
             while (sent < s->reply_len) {
                 size_t part = s->reply_len - sent < 16000 ? s->reply_len - sent : 16000;
@@ -311,12 +314,57 @@ static exteria_status post(const pki *p, server *s, const char *host, int split,
     r.body_len = 7;
     r.roots_pem = roots ? roots : p->roots;
     r.roots_len = roots ? roots_len : p->roots_len;
+    r.post_claim = s->claim;
     r.split_hello = split;
     r.timeout_ms = timeout;
     return exteria_https_post(&r, response);
 }
 
 static const char ok_reply[] = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 11\r\n\r\n{\"ok\":true}";
+
+typedef struct registration_call {
+    pki *keys;
+    server endpoint;
+    int mode;
+    exteria_status status;
+    exteria_https_response response;
+} registration_call;
+
+static void *send_registration(void *arg) {
+    registration_call *call = arg;
+    call->status = post(call->keys, &call->endpoint, "api.test.invalid", call->mode, 3000, &call->response, NULL, 0);
+    return NULL;
+}
+
+static void parallel_registration(pki *p) {
+    for (int bad = 0; bad <= 1; ++bad) {
+        registration_call calls[2] = {0};
+        pthread_t threads[2];
+        int claim = 0;
+        for (int i = 0; i < 2; ++i) {
+            registration_call *call = &calls[i];
+            call->keys = p;
+            call->mode = i ? EXTERIA_HELLO_RECORD : 0;
+            server_start(&call->endpoint, bad && !i ? p->wrong_name : p->leaf, p->leaf_key, BEHAVE_ANSWER,
+                         (const uint8_t *)ok_reply, strlen(ok_reply));
+            call->endpoint.claim = &claim;
+            server_run(&call->endpoint);
+            if (pthread_create(&threads[i], NULL, send_registration, call)) abort();
+        }
+        int sent = 0;
+        for (int i = 0; i < 2; ++i) {
+            registration_call *call = &calls[i];
+            CHECK_EQ_INT(pthread_join(threads[i], NULL), 0);
+            server_stop(&call->endpoint);
+            sent += call->response.request_started;
+            CHECK_EQ_INT(call->endpoint.request_len != 0, call->response.request_started);
+            CHECK_EQ_INT(call->status, call->response.request_started ? EXTERIA_OK :
+                         (bad && !i ? EXTERIA_E_SECURITY : EXTERIA_E_STATE));
+            exteria_https_response_free(&call->response);
+        }
+        CHECK_EQ_INT(sent, 1);
+    }
+}
 
 static void a_good_exchange(pki *p) {
     server s;
@@ -636,6 +684,7 @@ static void broken_servers(pki *p) {
     server_start(&s, p->leaf, p->leaf_key, BEHAVE_CLOSE, NULL, 0);
     server_run(&s);
     CHECK_EQ_INT(post(p, &s, "api.test.invalid", 0, 5000, &r, NULL, 0), EXTERIA_E_IO);
+    CHECK(!r.request_started);
     server_stop(&s);
     server_start(&s, p->leaf, p->leaf_key, BEHAVE_GARBAGE, NULL, 0);
     server_run(&s);
@@ -644,6 +693,7 @@ static void broken_servers(pki *p) {
     server_start(&s, p->leaf, p->leaf_key, BEHAVE_SILENT, NULL, 0);
     server_run(&s);
     CHECK_EQ_INT(post(p, &s, "api.test.invalid", 0, 400, &r, NULL, 0), EXTERIA_E_TIMEOUT);
+    CHECK(r.request_started);
     server_stop(&s);
     huge = (uint8_t *)malloc(head + 300000);
     memcpy(huge, huge_head, head);
@@ -776,6 +826,7 @@ int main(void) {
     pki p;
     pki_make(&p);
     a_good_exchange(&p);
+    parallel_registration(&p);
     websocket_exchange(&p);
     statuses_and_framing(&p);
     large_reply(&p);

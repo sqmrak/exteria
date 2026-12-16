@@ -34,8 +34,8 @@ static ExteriaShiroFailureTarget *ExteriaShiroFailureShown;
     /* the buttons and the tap of the backdrop send to this object, which therefore lives until the fade ends; a second tap meanwhile finds nothing to press */
     shade.userInteractionEnabled = NO;
     plate.userInteractionEnabled = NO;
-    ExteriaAnimateView(shade, CGAffineTransformIdentity, 0, ExteriaPopupCurve(NO), nil);
-    ExteriaAnimateView(plate, CGAffineTransformMakeScale(ExteriaPopupScale(), ExteriaPopupScale()), 0, ExteriaPopupCurve(NO), ^(BOOL finished) {
+    ExteriaAnimateView(shade, CGAffineTransformIdentity, 0, ExteriaAlertCurve(NO), nil);
+    ExteriaAnimateView(plate, ExteriaAlertTransform(NO), 0, ExteriaAlertCurve(NO), ^(BOOL finished) {
         (void)finished;
         [shade removeFromSuperview];
         [plate removeFromSuperview];
@@ -49,6 +49,12 @@ static ExteriaShiroFailureTarget *ExteriaShiroFailureShown;
     ExteriaShiro *tunnel = [[shiro retain] autorelease];
     [self close];
     [tunnel retry];
+}
+
+- (void)renewTapped {
+    ExteriaShiro *tunnel = [[shiro retain] autorelease];
+    [self close];
+    [tunnel retryWithNewAccount];
 }
 
 - (void)copyTapped {
@@ -153,8 +159,9 @@ void ExteriaShowShiroFailure(ExteriaShiro *shiro) {
     text.text = why;
     CGSize fit = [text sizeThatFits:CGSizeMake(inner, 600)];
 
-    /* the picture takes what the screen has left over the words and the three buttons, up to the width of the card */
+    BOOL canRenew = shiro.failure == ExteriaShiroFailureServer;
     CGFloat rest = 22 + ceil(titleFit.height) + 10 + ceil(fit.height) + 20 + 3 * BUTTON_HEIGHT + 2 * 10 + 20;
+    if (canRenew) rest += BUTTON_HEIGHT + 10;
     /* the most the card may take of the screen; the picture is never dropped, and a card that does not fit scrolls, since a small phone has no room for the picture, the words and the buttons together */
     CGFloat room = host.bounds.size.height - 2 * CARD_MARGIN - ExteriaStatusBarHeight();
     CGFloat side = MIN(inner, room - rest - 14);
@@ -187,6 +194,12 @@ void ExteriaShowShiroFailure(ExteriaShiro *shiro) {
     UIButton *retry = ExteriaFailureButton(NSLocalizedString(@"shiro.fail.retry", nil), ExteriaClassicGlossGreen, YES, target, @selector(retryTapped));
     retry.frame = CGRectMake(20, y, inner, BUTTON_HEIGHT);
     [content addSubview:retry];
+    if (canRenew) {
+        y += BUTTON_HEIGHT + 10;
+        UIButton *renew = ExteriaFailureButton(NSLocalizedString(@"shiro.fail.renew", nil), ExteriaClassicGlossSlate, NO, target, @selector(renewTapped));
+        renew.frame = CGRectMake(20, y, inner, BUTTON_HEIGHT);
+        [content addSubview:renew];
+    }
     UIButton *copy = ExteriaFailureButton(NSLocalizedString(@"shiro.fail.copy", nil), ExteriaClassicGlossSlate, NO, target, @selector(copyTapped));
     copy.frame = CGRectMake(20, y + BUTTON_HEIGHT + 10, inner, BUTTON_HEIGHT);
     [content addSubview:copy];
@@ -211,7 +224,7 @@ void ExteriaShowShiroFailure(ExteriaShiro *shiro) {
     [host addSubview:card];
     ExteriaShiroFailureShown = target;
     card.alpha = 0;
-    card.transform = CGAffineTransformMakeScale(ExteriaPopupScale(), ExteriaPopupScale());
-    ExteriaAnimateView(dim, CGAffineTransformIdentity, 0.5f, ExteriaPopupCurve(YES), nil);
-    ExteriaAnimateView(card, CGAffineTransformIdentity, 1, ExteriaPopupCurve(YES), nil);
+    card.transform = ExteriaAlertTransform(YES);
+    ExteriaAnimateView(dim, CGAffineTransformIdentity, 0.5f, ExteriaThemeIsApple() ? EXTERIA_MOTION_APPLE_LINEAR : ExteriaPopupCurve(YES), nil);
+    ExteriaAnimateView(card, CGAffineTransformIdentity, 1, ExteriaAlertCurve(YES), nil);
 }
