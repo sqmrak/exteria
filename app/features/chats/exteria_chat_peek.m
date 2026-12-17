@@ -1,4 +1,5 @@
 #import "exteria_chat_peek.h"
+#import "exteria_dialog_cell.h"
 #import "exteria_apple_surface.h"
 #import "exteria_blur.h"
 #import "exteria_wallpaper.h"
@@ -210,6 +211,18 @@
             if (peek) [peek->_title setNeedsDisplay];
         });
     }
+    if (_dialog.forum) {
+        [_session loadTopicsOfDialog:_dialog completion:^(NSArray *topics, NSString *error) {
+            ExteriaChatPeek *peek = weak.target;
+            if (!peek) return;
+            if (!topics) NSLog(@"exteria: topic preview failed: %@", error);
+            peek->_items = [topics copy];
+            peek->_status.text = topics.count ? @"" : NSLocalizedString(topics ? @"topics.empty" : @"peek.error", nil);
+            [peek->_table reloadData];
+            [peek->_table setContentOffset:CGPointMake(0, -peek->_table.contentInset.top) animated:NO];
+        }];
+        return;
+    }
     [_session loadCachedHistoryOfDialog:_dialog completion:^(NSArray *messages, NSDictionary *people, NSString *error) {
         (void)error;
         ExteriaChatPeek *peek = weak.target;
@@ -344,7 +357,7 @@ static NSArray *ExteriaPeekOrdered(NSArray *messages) {
     }
     CGFloat tableTop = _apple ? 0 : 56;
     _table.frame = CGRectMake(0, tableTop, width, MAX(0, cardHeight - tableTop));
-    if (_items.count && _layoutWidth != width) {
+    if (!_dialog.forum && _items.count && _layoutWidth != width) {
         _layoutWidth = width;
         [_table reloadData];
         [_table layoutIfNeeded];
@@ -360,9 +373,16 @@ static NSArray *ExteriaPeekOrdered(NSArray *messages) {
 }
 - (NSInteger)tableView:(UITableView *)table numberOfRowsInSection:(NSInteger)section { (void)table; (void)section; return (NSInteger)_items.count; }
 - (CGFloat)tableView:(UITableView *)table heightForRowAtIndexPath:(NSIndexPath *)path {
+    if (_dialog.forum) return [ExteriaDialogCell rowHeight];
     ExteriaChatItem *item = [_items objectAtIndex:(NSUInteger)path.row]; [item layoutForWidth:table.bounds.size.width]; return item.height;
 }
 - (UITableViewCell *)tableView:(UITableView *)table cellForRowAtIndexPath:(NSIndexPath *)path {
+    if (_dialog.forum) {
+        ExteriaDialogCell *topic = (ExteriaDialogCell *)[table dequeueReusableCellWithIdentifier:@"topic"];
+        if (!topic) topic = [[[ExteriaDialogCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"topic"] autorelease];
+        [topic configureWithDialog:[_items objectAtIndex:path.row] avatars:_avatars action:ExteriaDialogActionNone];
+        return topic;
+    }
     ExteriaMessageCell *cell = (ExteriaMessageCell *)[table dequeueReusableCellWithIdentifier:@"peek"];
     if (!cell) cell = [[[ExteriaMessageCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"peek"] autorelease];
     ExteriaChatItem *item = [_items objectAtIndex:(NSUInteger)path.row]; [item layoutForWidth:table.bounds.size.width];
