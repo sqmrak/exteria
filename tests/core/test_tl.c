@@ -21,8 +21,8 @@ static void test_schema_tables(void) {
     }
     CHECK(sorted);
     CHECK(names_ok);
-    CHECK_EQ_INT(exteria_tl_layer, 229);
-    CHECK_EQ_INT(EXTERIA_TL_LAYER, 229);
+    CHECK_EQ_INT(exteria_tl_layer, 236);
+    CHECK_EQ_INT(EXTERIA_TL_LAYER, 236);
     CHECK_EQ_INT(EXTERIA_TL_ID_ping, 0x7abe77ecu);
     CHECK_EQ_INT(EXTERIA_TL_ID_boolTrue, 0x997275b5u);
     CHECK(exteria_tl_find_ctor(0x12345678u) == NULL);
@@ -356,7 +356,7 @@ static void test_result_ref(void) {
     exteria_tl_set_i64(&a, init, "msg_id", 1);
     CHECK_EQ_INT(exteria_tl_set(init, "query", inner), EXTERIA_OK);
     layer = exteria_tl_new_obj(&a, "invokeWithLayer");
-    exteria_tl_set_i32(&a, layer, "layer", 229);
+    exteria_tl_set_i32(&a, layer, "layer", EXTERIA_TL_LAYER);
     CHECK_EQ_INT(exteria_tl_set(layer, "query", init), EXTERIA_OK);
     CHECK_EQ_INT(exteria_tl_result_ref(layer, &ref), EXTERIA_OK);
     CHECK_EQ_INT(ref, receipt->result);
