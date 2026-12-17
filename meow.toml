@@ -246,8 +246,50 @@ from = "share"
 output = "build/fat/ExteriaShare"
 entitlements = "packaging/entitlements-share.plist"
 
+[launch.main]
+out = "resources/launch"
+background = "#000000"
+images = [
+    { name = "Default-568h@2x.png", width = 320, height = 568, scale = 2 },
+    { name = "Default-667h@2x.png", width = 375, height = 667, scale = 2 },
+    { name = "Default-736h@3x.png", width = 414, height = 736, scale = 3 },
+    { name = "Default-812h@3x.png", width = 375, height = 812, scale = 3 },
+    { name = "Default-844h@3x.png", width = 390, height = 844, scale = 3 },
+    { name = "Default-852h@3x.png", width = 393, height = 852, scale = 3 },
+    { name = "Default-874h@3x.png", width = 402, height = 874, scale = 3 },
+    { name = "Default-896h@2x.png", width = 414, height = 896, scale = 2 },
+    { name = "Default-896h@3x.png", width = 414, height = 896, scale = 3 },
+    { name = "Default-912h@3x.png", width = 420, height = 912, scale = 3 },
+    { name = "Default-926h@3x.png", width = 428, height = 926, scale = 3 },
+    { name = "Default-932h@3x.png", width = 430, height = 932, scale = 3 },
+    { name = "Default-956h@3x.png", width = 440, height = 956, scale = 3 },
+    { name = "Default-Landscape-1080h@2x.png", width = 1080, height = 810, scale = 2 },
+    { name = "Default-Landscape-1112h@2x.png", width = 1112, height = 834, scale = 2 },
+    { name = "Default-Landscape-1133h@2x.png", width = 1133, height = 744, scale = 2 },
+    { name = "Default-Landscape-1180h@2x.png", width = 1180, height = 820, scale = 2 },
+    { name = "Default-Landscape-1194h@2x.png", width = 1194, height = 834, scale = 2 },
+    { name = "Default-Landscape-1210h@2x.png", width = 1210, height = 834, scale = 2 },
+    { name = "Default-Landscape-1366h@2x.png", width = 1366, height = 1024, scale = 2 },
+    { name = "Default-Landscape-1376h@2x.png", width = 1376, height = 1032, scale = 2 },
+    { name = "Default-Landscape.png", width = 1024, height = 768, scale = 1 },
+    { name = "Default-Landscape@2x.png", width = 1024, height = 768, scale = 2 },
+    { name = "Default-Portrait-1080h@2x.png", width = 810, height = 1080, scale = 2 },
+    { name = "Default-Portrait-1112h@2x.png", width = 834, height = 1112, scale = 2 },
+    { name = "Default-Portrait-1133h@2x.png", width = 744, height = 1133, scale = 2 },
+    { name = "Default-Portrait-1180h@2x.png", width = 820, height = 1180, scale = 2 },
+    { name = "Default-Portrait-1194h@2x.png", width = 834, height = 1194, scale = 2 },
+    { name = "Default-Portrait-1210h@2x.png", width = 834, height = 1210, scale = 2 },
+    { name = "Default-Portrait-1366h@2x.png", width = 1024, height = 1366, scale = 2 },
+    { name = "Default-Portrait-1376h@2x.png", width = 1032, height = 1376, scale = 2 },
+    { name = "Default-Portrait.png", width = 768, height = 1024, scale = 1 },
+    { name = "Default-Portrait@2x.png", width = 768, height = 1024, scale = 2 },
+    { name = "Default.png", width = 320, height = 480, scale = 1 },
+    { name = "Default@2x.png", width = 320, height = 480, scale = 2 },
+]
+
 # the flat resources of the bundle, the same for the ipa and the deb. a removed resource must not survive a rebuild
 [step.stage]
+needs = ["launch-main"]
 run = [["bash", "scripts/stage_bundle.sh", "build/stage/Exteria.app"]]
 inputs = ["resources/**/*"]
 stamp = "build/stamps/stage"

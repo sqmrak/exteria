@@ -66,10 +66,6 @@ QR_LOGOS = {
     "qr_logo@3x.png": 192,
 }
 
-# the icon in the middle of the splash screen, shown SPLASH_POINTS wide; the launch image is dark, the dark screen color of the app, because
-# a launch image cannot follow the chosen theme and a white one flashes on the dark themes
-SPLASH_POINTS = 96
-SPLASH_BACKGROUND = (21, 18, 31)
 SPLASH_ICONS = {
     "splash_icon.png": 96,
     "splash_icon@2x.png": 192,
@@ -466,16 +462,6 @@ def check_layers(rgb, alpha, layers, disks):
         print("%s: centre (%.0f, %.0f) radius %.0f, %d bumps per turn" % (name, disk.cx, disk.cy, disk.radius, disk.bumps))
 
 
-def splash_launch_image(size, scale):
-    """the splash as the app draws it on the dark themes: the icon in the middle of the dark screen color, so the start shows no other picture"""
-    image = Image.new("RGB", size, SPLASH_BACKGROUND)
-    icon = Image.open(os.path.join(ROOT, "resources/icons/splash_icon@3x.png")).convert("RGBA")
-    side = SPLASH_POINTS * scale
-    icon = icon.resize((side, side), Image.LANCZOS)
-    image.paste(icon, ((size[0] - side) // 2, (size[1] - side) // 2), icon)
-    return image
-
-
 def check_launch_plist(plist_path):
     """a launch image the plist does not list is ignored and that screen size gets letterboxed"""
     with open(plist_path, "rb") as handle:
@@ -714,7 +700,7 @@ def build_launch_images(out_dir):
             if orientations[0] == "Landscape":
                 size = (size[1], size[0])
             name = stem + ("@%dx" % scale if scale > 1 else "") + ".png"
-            write_png(splash_launch_image(size, scale), os.path.join(out_dir, name))
+            write_png(Image.new("RGB", size, "black"), os.path.join(out_dir, name))
 
 
 # the device animations paint their cut-outs black, and swaps that black for the color of the circle

@@ -20,12 +20,7 @@ static NSString *const ExteriaIconError = @"ExteriaAppIcon";
 static NSString *const ExteriaIconNameKey = @"ExteriaIconName";
 /* the icon entries of the packaged plist, saved before the first rewrite so that the icon of the app can come back */
 static NSString *const ExteriaIconOriginalKey = @"ExteriaOriginalIcons";
-/* the icon and the screen color the launch images in the bundle were drawn for ("Quack|15121f"), kept in the
-   Info.plist so that a new install, which brings its own launch images and plist, drops it */
 static NSString *const ExteriaLaunchIconKey = @"ExteriaLaunchIcon";
-/* the splash and the launch images draw the icon this wide, in points, on the color of the screen under them (the dark one is also SPLASH_BACKGROUND in tools/make_assets.py) */
-#define LAUNCH_ICON_POINTS 96.0
-
 static BOOL ExteriaNativeIconsSupported(void) {
     UIApplication *application = [UIApplication sharedApplication];
     SEL supports = NSSelectorFromString(@"supportsAlternateIcons");
@@ -263,15 +258,6 @@ static void ExteriaKeepIconChoice(NSString *name) {
     [defaults synchronize];
 }
 
-/* the splash picture of an icon, at the scale asked for; the app's own picture where the icon has none */
-static NSString *ExteriaSplashPath(NSString *name, int scale) {
-    NSString *stem = name.length ? [@"splash_" stringByAppendingString:name.lowercaseString] : @"splash_icon";
-    NSString *suffix = scale >= 3 ? @"@3x" : (scale == 2 ? @"@2x" : @"");
-    NSString *path = [[NSBundle mainBundle] pathForResource:[stem stringByAppendingString:suffix] ofType:@"png"];
-    if (path || !name.length) return path;
-    return ExteriaSplashPath(nil, scale);
-}
-
 /* the size of a png from its header, without decoding it: a launch image of a big phone is some fourteen megabytes of pixels */
 static BOOL ExteriaPNGSize(NSString *path, uint32_t *width, uint32_t *height) {
     NSFileHandle *handle = [NSFileHandle fileHandleForReadingAtPath:path];
@@ -390,15 +376,11 @@ static NSError *ExteriaRewriteSelectedIcon(NSString *name) {
     return error;
 }
 
-/* what the launch images carry: the icon and the color of the screen of the theme that is on now, as hex */
-static NSString *ExteriaLaunchSignature(NSString *name, UIColor *screen) {
-    CGFloat r = 0, g = 0, b = 0, a = 0;
-    [screen getRed:&r green:&g blue:&b alpha:&a];
-    return [NSString stringWithFormat:@"%@|%02x%02x%02x", name ? name : @"", (int)lround(r * 255), (int)lround(g * 255), (int)lround(b * 255)];
+UIColor *ExteriaSplashColor(void) {
+    return ExteriaThemeIsDark() ? [UIColor blackColor] : [UIColor whiteColor];
 }
 
-/* the package's launch images: the app icon on the dark screen color of the modern theme */
-static NSString *const ExteriaPackageLaunchSignature = @"|15121f";
+static NSString *const ExteriaPackageLaunchSignature = @"black";
 
 static NSString *ExteriaMarkedLaunchSignature(void) {
     NSDictionary *plist = [NSDictionary dictionaryWithContentsOfFile:ExteriaBundlePlistPath()];
@@ -407,7 +389,7 @@ static NSString *ExteriaMarkedLaunchSignature(void) {
 }
 
 /* the system shows the launch image of the bundle until the app has a window */
-static NSError *ExteriaWriteLaunchImages(NSString *name, UIColor *screenColor) {
+static NSError *ExteriaWriteLaunchImages(UIColor *screenColor) {
     CGSize screen = [UIScreen mainScreen].bounds.size;
     CGFloat screenScale = [UIScreen mainScreen].scale;
     uint32_t screenWidth = (uint32_t)lround(screen.width * screenScale), screenHeight = (uint32_t)lround(screen.height * screenScale);
@@ -422,13 +404,10 @@ static NSError *ExteriaWriteLaunchImages(NSString *name, UIColor *screenColor) {
         if (!ExteriaPNGSize(path, &width, &height)) continue;
         if (!((width == screenWidth && height == screenHeight) || (width == screenHeight && height == screenWidth))) continue;
         int scale = [file rangeOfString:@"@3x"].location != NSNotFound ? 3 : ([file rangeOfString:@"@2x"].location != NSNotFound ? 2 : 1);
-        UIImage *icon = [UIImage imageWithContentsOfFile:ExteriaSplashPath(name, scale)];
-        if (!icon) return ExteriaIconFailure(5, [NSString stringWithFormat:@"no splash picture for the icon %@", name]);
         CGSize points = CGSizeMake(width / (CGFloat)scale, height / (CGFloat)scale);
         UIGraphicsBeginImageContextWithOptions(points, YES, (CGFloat)scale);
         [screenColor setFill];
         UIRectFill(CGRectMake(0, 0, points.width, points.height));
-        [icon drawInRect:CGRectMake(floor((points.width - LAUNCH_ICON_POINTS) / 2), floor((points.height - LAUNCH_ICON_POINTS) / 2), LAUNCH_ICON_POINTS, LAUNCH_ICON_POINTS)];
         UIImage *made = UIGraphicsGetImageFromCurrentImageContext();
         UIGraphicsEndImageContext();
         NSData *png = made ? UIImagePNGRepresentation(made) : nil;
@@ -438,7 +417,6 @@ static NSError *ExteriaWriteLaunchImages(NSString *name, UIColor *screenColor) {
     return nil;
 }
 
-/* the Info.plist remembers which icon and color the launch images carry: nothing for what the package brings */
 static NSError *ExteriaMarkLaunchSignature(NSString *signature) {
     NSString *path = ExteriaBundlePlistPath();
     NSData *data = [NSData dataWithContentsOfFile:path];
@@ -453,24 +431,18 @@ static NSError *ExteriaMarkLaunchSignature(NSString *signature) {
     return nil;
 }
 
-/* the launch images for the icon, and the mark that says so; a failure is logged and the next launch tries again */
-static void ExteriaSyncLaunchImages(NSString *name, UIColor *screenColor) {
-    NSString *signature = ExteriaLaunchSignature(name, screenColor);
-    NSError *error = ExteriaWriteLaunchImages(name, screenColor);
-    if (!error) error = ExteriaMarkLaunchSignature(signature);
-    if (error) NSLog(@"exteria: the launch images were not drawn for the chosen icon: %@", error);
-}
-
-/* the launch images carry the icon and the screen color of the theme, so a change of the theme draws them again
-   for the next start */
+/* ios displays the static background before UIKit can animate the welcome icon */
 void ExteriaAppIconRefreshLaunchImages(void) {
     if (ExteriaAppIconCurrentMode() != ExteriaAppIconRewrite) return;
-    NSString *shown = ExteriaAlternateIconName();
-    UIColor *screen = ExteriaColorScreen();
-    if ([ExteriaMarkedLaunchSignature() isEqualToString:ExteriaLaunchSignature(shown, screen)]) return;
-    NSString *chosen = [[shown copy] autorelease];
+    UIColor *screen = ExteriaSplashColor();
+    NSString *signature = ExteriaThemeIsDark() ? ExteriaPackageLaunchSignature : @"white";
     dispatch_async(ExteriaIconQueue(), ^{
-        @autoreleasepool { ExteriaSyncLaunchImages(chosen, screen); }
+        @autoreleasepool {
+            if ([ExteriaMarkedLaunchSignature() isEqualToString:signature]) return;
+            NSError *error = ExteriaWriteLaunchImages(screen);
+            if (!error) error = ExteriaMarkLaunchSignature(signature);
+            if (error) NSLog(@"exteria: could not update launch background: %@", error);
+        }
     });
 }
 
@@ -491,22 +463,13 @@ void ExteriaAppIconRestore(void) {
             wanted = shown;
         }
     }
-    BOOL plistWrong = !(wanted == shown || [wanted isEqualToString:shown]);
-    UIColor *screen = ExteriaColorScreen();
-    BOOL launchWrong = ![ExteriaMarkedLaunchSignature() isEqualToString:ExteriaLaunchSignature(wanted, screen)];
-    if (!plistWrong && !launchWrong) return;
+    ExteriaAppIconRefreshLaunchImages();
+    if (wanted == shown || [wanted isEqualToString:shown]) return;
     dispatch_async(ExteriaIconQueue(), ^{
         @autoreleasepool {
-            if (plistWrong) {
-                NSError *error = ExteriaRewriteSelectedIcon(wanted);
-                if (error) {
-                    NSLog(@"exteria: the chosen icon was not put back: %@", error);
-                    return;
-                }
-            }
-            ExteriaSyncLaunchImages(wanted, screen);
-            if (!plistWrong) return;
-            ExteriaScheduleHomeScreenRefresh();
+            NSError *error = ExteriaRewriteSelectedIcon(wanted);
+            if (error) NSLog(@"exteria: the chosen icon was not put back: %@", error);
+            else ExteriaScheduleHomeScreenRefresh();
         }
     });
 }
@@ -530,13 +493,6 @@ void ExteriaAppIconPrepareAfterUpdate(void) {
         NSLog(@"exteria: the chosen icon was not carried into the update: %@", error);
         return;
     }
-    ExteriaSyncLaunchImages(wanted, ExteriaColorScreen());
-}
-
-UIImage *ExteriaSplashIconImage(void) {
-    NSString *name = ExteriaAlternateIconName();
-    UIImage *image = name.length ? [UIImage imageNamed:[@"splash_" stringByAppendingString:name.lowercaseString]] : nil;
-    return image ? image : [UIImage imageNamed:@"splash_icon"];
 }
 
 static void ExteriaFinishIcon(void (^done)(NSError *), NSError *error) {
@@ -558,12 +514,10 @@ void ExteriaRewriteAppIcon(NSString *name, void (^completion)(NSError *)) {
     }
     NSString *chosen = [[name copy] autorelease];
     NSString *previous = [[ExteriaAlternateIconName() copy] autorelease];
-    UIColor *screen = ExteriaColorScreen();
     dispatch_async(ExteriaIconQueue(), ^{
         @autoreleasepool {
             NSError *error = ExteriaRewriteSelectedIcon(chosen);
             if (!error) ExteriaKeepIconChoice(chosen);
-            if (!error) ExteriaSyncLaunchImages(chosen, screen);
             if (!error) {
                 error = ExteriaRefreshHomeScreen();
                 if (error) {
@@ -571,7 +525,6 @@ void ExteriaRewriteAppIcon(NSString *name, void (^completion)(NSError *)) {
                     if (rollback) NSLog(@"exteria: the previous icon could not be restored: %@", rollback);
                     else {
                         ExteriaKeepIconChoice(previous);
-                        ExteriaSyncLaunchImages(previous, screen);
                         char *cache[] = {"uicache", NULL};
                         NSError *refresh = ExteriaRunProgram("/usr/bin/uicache", cache, YES);
                         if (refresh) NSLog(@"exteria: the restored icon cache was not refreshed: %@", refresh);

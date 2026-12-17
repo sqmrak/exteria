@@ -289,12 +289,10 @@ static NSString *ExteriaSharedTextFromURL(NSURL *url) {
                                                       userInfo:[NSDictionary dictionaryWithObject:address forKey:@"url"]];
 }
 
-/* the icon the person chose on the color of the screen under it, light or dark; the launch image of a jailbroken phone is drawn with the same icon and color (see
-   ExteriaAppIconRefreshLaunchImages), so the start is one splash and not a swap */
 - (void)showSplashSignedIn:(BOOL)signedIn {
     /* before ios 8 a window subview does not rotate with the root controller */
     UIView *host = _navigation.view ? _navigation.view : self.window;
-    _splash = [[ExteriaSplashView alloc] initWithFrame:host.bounds color:ExteriaColorScreen()];
+    _splash = [[ExteriaSplashView alloc] initWithFrame:host.bounds color:ExteriaSplashColor()];
     [host addSubview:_splash];
     if (signedIn) {
         [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(dismissSplash)

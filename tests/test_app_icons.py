@@ -14,6 +14,26 @@ ROUNDED_LEGACY_SIDES = set(make_assets.LEGACY_ICON_SIDES) - set(make_assets.OPAQ
 
 
 class AppIconTests(unittest.TestCase):
+    def test_launch_background_before_welcome_animation(self):
+        root = Path(make_assets.ROOT)
+        make_assets.check_launch_plist(root / "packaging/Info.plist")
+        for stem, scales, width, height, _, orientations in make_assets.LAUNCH_IMAGES:
+            if orientations[0] == "Landscape":
+                width, height = height, width
+            for scale in scales:
+                suffix = f"@{scale}x" if scale > 1 else ""
+                path = root / "resources/launch" / f"{stem}{suffix}.png"
+                with self.subTest(path=path.name), Image.open(path) as image:
+                    self.assertEqual(image.size, (width * scale, height * scale))
+                    self.assertEqual(image.convert("RGBA").getcolors(1), [(image.width * image.height, (0, 0, 0, 255))])
+
+    def test_scan_qr_mask(self):
+        for scale, suffix in enumerate(("", "@2x", "@3x"), 1):
+            path = Path(make_assets.ROOT) / "resources/icons" / f"symbol_scanqr{suffix}.png"
+            with self.subTest(path=path.name), Image.open(path) as image:
+                self.assertEqual(image.size, (24 * scale, 24 * scale))
+                self.assertEqual(image.getchannel("A").getextrema(), (0, 255))
+
     def test_apple_symbols_have_visible_masks_at_every_scale(self):
         root = Path(make_assets.ROOT)
         shared = root / "app/ui/shared"

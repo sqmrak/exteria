@@ -30,8 +30,5 @@ void ExteriaAppIconRestore(void);
 /* the bundle files were replaced by an update: put the chosen icon back before the next launch, so the restored icon
    does not restart the home screen when the app opens */
 void ExteriaAppIconPrepareAfterUpdate(void);
-/* the picture the splash shows: the one of the icon chosen, or the splash picture of the app's own icon */
-UIImage *ExteriaSplashIconImage(void);
-/* the launch images carry the icon and the color of the screen of the theme, so the system's first picture is the
-   splash the app then shows */
+UIColor *ExteriaSplashColor(void);
 void ExteriaAppIconRefreshLaunchImages(void);

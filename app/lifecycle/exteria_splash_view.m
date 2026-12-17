@@ -1,5 +1,5 @@
 #import "exteria_splash_view.h"
-#import "exteria_app_icon.h"
+#import "exteria_animated_icon_view.h"
 
 #define ICON_SIDE 96.0
 #define FADE_SECONDS 0.25
@@ -8,18 +8,8 @@
 
 NSString *const ExteriaFirstScreenReadyNotification = @"ExteriaFirstScreenReady";
 
-/* a png decodes on its first draw, which left the first frame of the splash without the icon */
-static UIImage *ExteriaDecodedIcon(UIImage *image) {
-    if (!image) return nil;
-    UIGraphicsBeginImageContextWithOptions(image.size, NO, image.scale);
-    [image drawAtPoint:CGPointZero];
-    UIImage *decoded = UIGraphicsGetImageFromCurrentImageContext();
-    UIGraphicsEndImageContext();
-    return decoded ? decoded : image;
-}
-
 @interface ExteriaSplashView () {
-    UIImageView *_icon;
+    ExteriaAnimatedIconView *_icon;
     BOOL _dismissing;
     NSTimeInterval _shownAt;
 }
@@ -32,7 +22,7 @@ static UIImage *ExteriaDecodedIcon(UIImage *image) {
     if (!self) return nil;
     self.backgroundColor = color;
     self.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    _icon = [[UIImageView alloc] initWithImage:ExteriaDecodedIcon(ExteriaSplashIconImage())];
+    _icon = [[ExteriaAnimatedIconView alloc] init];
     [self addSubview:_icon];
     [self layoutSubviews];
     return self;
@@ -40,7 +30,13 @@ static UIImage *ExteriaDecodedIcon(UIImage *image) {
 
 - (void)didMoveToWindow {
     [super didMoveToWindow];
-    if (self.window && _shownAt == 0) _shownAt = [NSDate timeIntervalSinceReferenceDate];
+    if (self.window && _shownAt == 0) {
+        _shownAt = [NSDate timeIntervalSinceReferenceDate];
+        [_icon layoutIfNeeded];
+        [_icon startAnimating];
+    } else if (!self.window) {
+        [_icon stopAnimating];
+    }
 }
 
 - (void)dealloc {
