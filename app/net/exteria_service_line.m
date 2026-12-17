@@ -29,7 +29,7 @@ static NSString *ExteriaCommunityLine(NSString *actor, NSString *community, int3
     return [NSString stringWithFormat:format, title];
 }
 
-NSString *ExteriaServiceLine(exteria_service_kind kind, NSString *who, NSString *whom, NSString *text, int32_t value, BOOL actorIsTarget) {
+NSString *ExteriaServiceLine(exteria_service_kind kind, NSString *who, NSString *whom, NSString *text, int32_t value, BOOL actorIsTarget, BOOL byMe) {
     NSString *actor = who.length ? who : NSLocalizedString(@"chat.someone", nil);
     NSString *target = whom.length ? whom : NSLocalizedString(@"chat.someone", nil);
     switch (kind) {
@@ -46,7 +46,9 @@ NSString *ExteriaServiceLine(exteria_service_kind kind, NSString *who, NSString 
         if (actorIsTarget) return [NSString stringWithFormat:NSLocalizedString(@"chat.service.left", nil), actor];
         return [NSString stringWithFormat:NSLocalizedString(@"chat.service.removed", nil), actor, target];
     case EXTERIA_SERVICE_JOINED: return [NSString stringWithFormat:NSLocalizedString(@"chat.service.joined", nil), actor];
-    case EXTERIA_SERVICE_PIN: return [NSString stringWithFormat:NSLocalizedString(@"chat.service.pinned", nil), actor];
+    case EXTERIA_SERVICE_PIN:
+        if (byMe) return NSLocalizedString(@"chat.service.pinned.you", nil);
+        return [NSString stringWithFormat:NSLocalizedString(@"chat.service.pinned", nil), actor];
     case EXTERIA_SERVICE_CALL: return NSLocalizedString(@"chat.service.call", nil);
     case EXTERIA_SERVICE_CONTACT_JOINED: return [NSString stringWithFormat:NSLocalizedString(@"chat.service.contact", nil), actor];
     case EXTERIA_SERVICE_SCREENSHOT: return [NSString stringWithFormat:NSLocalizedString(@"chat.service.screenshot", nil), actor];

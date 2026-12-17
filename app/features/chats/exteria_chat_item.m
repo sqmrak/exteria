@@ -231,7 +231,7 @@ static NSString *ExteriaServiceText(ExteriaMessage *message, NSDictionary *peopl
     if (message.outgoing && message.service - 1 == EXTERIA_SERVICE_SHARING_TOGGLE && !!(message.serviceValue & 1) != !!(message.serviceValue & 2))
         return NSLocalizedString((message.serviceValue & 2) ? @"chat.sharing.changed.out.disable" : @"chat.sharing.changed.out.enable", nil);
     return ExteriaServiceLine((exteria_service_kind)(message.service - 1), actor.name, target.name, message.text, message.serviceValue,
-                              message.fromId == message.targetId);
+                              message.fromId == message.targetId, message.outgoing);
 }
 
 BOOL ExteriaMessageIsViewOnce(ExteriaMessage *message) {
@@ -309,7 +309,7 @@ static BOOL ExteriaSameString(NSString *a, NSString *b) {
     NSString *title = _message.serviceCommunity && _message.serviceCommunity == dialog.linkedCommunityId ? dialog.linkedCommunityTitle : nil;
     ExteriaPerson *actor = [people objectForKey:[NSNumber numberWithLongLong:_message.senderKey]];
     [_pillText release];
-    _pillText = [ExteriaServiceLine(EXTERIA_SERVICE_COMMUNITY, actor.name, nil, title, value, NO) copy];
+    _pillText = [ExteriaServiceLine(EXTERIA_SERVICE_COMMUNITY, actor.name, nil, title, value, NO, NO) copy];
 }
 
 - (BOOL)reflectsMessage:(ExteriaMessage *)message {

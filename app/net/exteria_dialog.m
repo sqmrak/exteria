@@ -202,7 +202,7 @@ static NSString *ExteriaPreviewLabel(exteria_preview_kind kind, NSString *text) 
             /* a post of a channel and a line of a bot chat come from the chat itself, as exteraGram words them */
             if (row->kind == EXTERIA_DIALOG_CHANNEL || row->kind == EXTERIA_DIALOG_BOT || (!row->sender[0] && !row->sender_is_self)) value |= ExteriaCommunityUnknownActor;
         }
-        body = ExteriaServiceLine(kind, who, ExteriaUtf8(row->service_target), text, value, row->service_actor_is_target);
+        body = ExteriaServiceLine(kind, who, ExteriaUtf8(row->service_target), text, value, row->service_actor_is_target, row->sender_is_self);
     }
     /* our own last message stands without a name before it; the name of another sender is kept in a group */
     if (row->preview != EXTERIA_PREVIEW_NONE && row->preview != EXTERIA_PREVIEW_SERVICE && row->sender[0] &&

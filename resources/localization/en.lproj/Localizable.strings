@@ -205,6 +205,7 @@
 "chat.service.other" = "Service message";
 "chat.service.photo" = "%@ changed the group photo";
 "chat.service.photo.removed" = "%@ removed the group photo";
+"chat.service.pinned.you" = "You pinned a message";
 "chat.service.pinned" = "%@ pinned a message";
 "chat.service.left" = "%@ left the group";
 "chat.service.removed" = "%@ removed %@";

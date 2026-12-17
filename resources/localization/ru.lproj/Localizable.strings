@@ -205,6 +205,7 @@
 "chat.service.other" = "Служебное сообщение";
 "chat.service.photo" = "%@ сменил(а) фото группы";
 "chat.service.photo.removed" = "%@ удалил(а) фото группы";
+"chat.service.pinned.you" = "Вы закрепили сообщение";
 "chat.service.pinned" = "%@ закрепил(а) сообщение";
 "chat.service.left" = "%@ покинул(а) группу";
 "chat.service.removed" = "%@ удалил(а) %@";
