@@ -1,4 +1,5 @@
 #import "exteria_profile_edit_controller.h"
+#import "exteria_profile_details.h"
 #import "exteria_text_filter.h"
 
 #import <QuartzCore/QuartzCore.h>
@@ -100,7 +101,8 @@
     UIView *_usernameRow;
     UITextField *_username;
     UIControl *_birthdayRow;
-    UIView *_infoLines[2];
+    UIControl *_hoursRow;
+    UIView *_infoLines[3];
     UIControl *_channelRow;
     UIControl *_logoutRow;
     UIView *_channelCard;
@@ -157,6 +159,8 @@
     [_usernameRow release];
     [_username release];
     [_birthdayRow release];
+    [_hoursRow release];
+    [_infoLines[2] release];
     [_infoLines[0] release];
     [_infoLines[1] release];
     [_channelRow release];
@@ -295,7 +299,11 @@ static UILabel *ExteriaEditLabel(UIColor *color, CGFloat size, BOOL bold) {
                                 title:[self birthdayText] subtitle:nil] retain];
     [_birthdayRow addTarget:self action:@selector(chooseBirthday) forControlEvents:UIControlEventTouchUpInside];
     [_infoCard addSubview:_birthdayRow];
-    for (int i = 0; i < 2; ++i) {
+    _hoursRow = [[self rowWithIcon:ExteriaRowIcon(ExteriaSymbolClock, ExteriaColorAccent())
+                             title:NSLocalizedString(@"hours.title", nil) subtitle:nil] retain];
+    [_hoursRow addTarget:self action:@selector(editHours) forControlEvents:UIControlEventTouchUpInside];
+    [_infoCard addSubview:_hoursRow];
+    for (int i = 0; i < 3; ++i) {
         _infoLines[i] = ExteriaLine();
         [_infoCard addSubview:_infoLines[i]];
     }
@@ -353,7 +361,7 @@ static void ExteriaLayoutRow(UIView *row, CGFloat width, CGFloat height) {
     CGSize note = [_aboutNote sizeThatFits:CGSizeMake(inner - 24, 100)];
     _aboutNote.frame = CGRectMake(x + 12, y, inner - 24, note.height);
     y += note.height + GAP;
-    CGFloat infoHeight = CAPTION_HEIGHT + 3 * ROW_HEIGHT - 8;
+    CGFloat infoHeight = CAPTION_HEIGHT + 4 * ROW_HEIGHT - 16;
     _infoCard.frame = CGRectMake(x, y, inner, infoHeight);
     _infoCaption.frame = CGRectMake(16, 8, inner - 32, 18);
     CGFloat rowY = CAPTION_HEIGHT;
@@ -367,6 +375,10 @@ static void ExteriaLayoutRow(UIView *row, CGFloat width, CGFloat height) {
     _birthdayRow.frame = CGRectMake(0, rowY, inner, ROW_HEIGHT - 8);
     ExteriaLayoutRow(_birthdayRow, inner, ROW_HEIGHT - 8);
     CGFloat hair = 1.0 / [UIScreen mainScreen].scale;
+    rowY += ROW_HEIGHT - 8;
+    _hoursRow.frame = CGRectMake(0, rowY, inner, ROW_HEIGHT - 8);
+    ExteriaLayoutRow(_hoursRow, inner, ROW_HEIGHT - 8);
+    _infoLines[2].frame = CGRectMake(62, rowY, inner - 62, hair);
     _infoLines[0].frame = CGRectMake(62, CAPTION_HEIGHT + ROW_HEIGHT, inner - 62, hair);
     _infoLines[1].frame = CGRectMake(62, CAPTION_HEIGHT + 2 * ROW_HEIGHT, inner - 62, hair);
     y += infoHeight + GAP;
@@ -448,6 +460,32 @@ static void ExteriaLayoutRow(UIView *row, CGFloat width, CGFloat height) {
         }
         if (then) then();
     }];
+}
+
+- (void)editHours {
+    if (_working) return;
+    [self.view endEditing:YES];
+    if (!_full) {
+        [self setWorking:YES];
+        [self reloadFull:^{
+            [self setWorking:NO];
+            if (_full) [self editHours];
+            else ExteriaGiftAlert(nil, NSLocalizedString(@"hours.unavailable", nil));
+        }];
+        return;
+    }
+    ExteriaHoursController *editor = [[[ExteriaHoursController alloc] initWithSession:self.session avatars:self.avatars media:self.media] autorelease];
+    editor.hours = _full.hours;
+    ExteriaWeakReference *weak = _weak;
+    editor.saved = ^{ [(ExteriaProfileEditController *)weak.target hoursSaved]; };
+    [self.navigationController pushViewController:editor animated:YES];
+}
+
+- (void)hoursSaved {
+    [_full release];
+    _full = nil;
+    [self reloadFull:nil];
+    [self notifyChanged];
 }
 
 - (void)refreshRows {

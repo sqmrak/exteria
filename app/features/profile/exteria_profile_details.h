@@ -8,3 +8,8 @@
 - (void)insertHoursInRows:(NSMutableArray *)rows inlineRange:(BOOL)inlineRange;
 - (void)schedule:(UIView *)source;
 @end
+
+@interface ExteriaHoursController : ExteriaGiftScreen
+@property (nonatomic, assign) exteria_work_hours hours;
+@property (nonatomic, copy) void (^saved)(void);
+@end

@@ -707,3 +707,156 @@ static NSString *day_text(const exteria_work_hours *hours, int day, int offset, 
     }];
 }
 @end
+
+@interface ExteriaHoursController () <UITextFieldDelegate>
+@end
+
+@implementation ExteriaHoursController {
+    UIScrollView *_scroll;
+    UISwitch *_enabled;
+    UILabel *_hint;
+    UILabel *_names[8];
+    UITextField *_fields[8];
+    BOOL _saving;
+}
+@synthesize hours = _hours, saved = _saved;
+
+- (void)dealloc {
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+    for (int i = 0; i < 8; ++i) _fields[i].delegate = nil;
+    [_saved release];
+    [super dealloc];
+}
+
+- (void)toggle {
+    for (int i = 0; i < 8; ++i) {
+        _fields[i].enabled = _enabled.on;
+        _fields[i].alpha = _enabled.on ? 1 : 0.5;
+    }
+}
+
+- (void)buildBodyInView:(UIView *)root {
+    self.screenTitle = NSLocalizedString(@"hours.title", nil);
+    __block ExteriaHoursController *owner = self;
+    [self setActionTitle:NSLocalizedString(@"profile.edit.save", nil) handler:^{ [owner save]; }];
+    _scroll = [[[UIScrollView alloc] init] autorelease];
+    [root addSubview:_scroll];
+    _enabled = [[[UISwitch alloc] init] autorelease];
+    _enabled.on = _hours.zone[0] != 0;
+    _enabled.accessibilityLabel = self.screenTitle;
+    [_enabled addTarget:self action:@selector(toggle) forControlEvents:UIControlEventValueChanged];
+    [_scroll addSubview:_enabled];
+    _hint = detail_label(_scroll, ExteriaFontRegular(14), ExteriaColorSecondary());
+    _hint.text = NSLocalizedString(@"hours.hint", nil);
+    _hint.textAlignment = ExteriaTextAlignmentLeft;
+    NSDateFormatter *formatter = [[[NSDateFormatter alloc] init] autorelease];
+    for (int i = 0; i < 8; ++i) {
+        _names[i] = detail_label(_scroll, ExteriaFontSemibold(14), ExteriaColorSecondary());
+        _names[i].textAlignment = ExteriaTextAlignmentLeft;
+        _names[i].text = i ? [formatter.weekdaySymbols objectAtIndex:i % 7] : NSLocalizedString(@"hours.zone", nil);
+        UITextField *field = [[[UITextField alloc] init] autorelease];
+        field.delegate = self;
+        field.autocorrectionType = UITextAutocorrectionTypeNo;
+        field.autocapitalizationType = UITextAutocapitalizationTypeNone;
+        field.returnKeyType = UIReturnKeyDone;
+        field.keyboardType = UIKeyboardTypeASCIICapable;
+        field.font = ExteriaFontRegular(16);
+        field.textColor = ExteriaColorTitle();
+        field.backgroundColor = ExteriaColorCard();
+        field.layer.cornerRadius = ExteriaThemeIsClassic() ? 6 : 12;
+        field.contentVerticalAlignment = UIControlContentVerticalAlignmentCenter;
+        field.leftView = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, 12, 1)] autorelease];
+        field.leftViewMode = UITextFieldViewModeAlways;
+        field.accessibilityLabel = _names[i].text;
+        if (i) {
+            field.placeholder = NSLocalizedString(@"hours.closed", nil);
+            field.text = day_text(&_hours, i - 1, 0, YES);
+        } else {
+            field.text = _hours.zone[0] ? [NSString stringWithUTF8String:_hours.zone] : [NSTimeZone localTimeZone].name;
+        }
+        [_scroll addSubview:field];
+        _fields[i] = field;
+    }
+    [self toggle];
+    NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
+    [center addObserver:self selector:@selector(keyboard:) name:UIKeyboardWillShowNotification object:nil];
+    [center addObserver:self selector:@selector(keyboard:) name:UIKeyboardWillHideNotification object:nil];
+}
+
+- (void)layoutBody:(CGRect)body {
+    _scroll.frame = body;
+    CGFloat width = MIN(480, body.size.width - 32);
+    CGFloat x = floor((body.size.width - width) / 2);
+    _enabled.frame = CGRectMake(x, 12, _enabled.bounds.size.width, _enabled.bounds.size.height);
+    CGFloat left = CGRectGetMaxX(_enabled.frame) + 12;
+    CGFloat room = x + width - left;
+    _hint.frame = CGRectMake(left, 10, room, ceil([_hint sizeThatFits:CGSizeMake(room, 250)].height));
+    CGFloat y = MAX(CGRectGetMaxY(_hint.frame), CGRectGetMaxY(_enabled.frame)) + 12;
+    for (int i = 0; i < 8; ++i) {
+        _names[i].frame = CGRectMake(x, y, width, 20);
+        _fields[i].frame = CGRectMake(x, y + 22, width, 44);
+        y += 76;
+    }
+    _scroll.contentSize = CGSizeMake(body.size.width, y + 12);
+}
+
+- (void)keyboard:(NSNotification *)note {
+    if (!self.view.window) return;
+    CGRect frame = [[note.userInfo objectForKey:UIKeyboardFrameEndUserInfoKey] CGRectValue];
+    frame = [self.view convertRect:[self.view.window convertRect:frame fromWindow:nil] fromView:nil];
+    CGFloat height = [note.name isEqualToString:UIKeyboardWillHideNotification] ? 0 : MAX(0, CGRectGetMaxY(_scroll.frame) - CGRectGetMinY(frame));
+    _scroll.contentInset = UIEdgeInsetsMake(0, 0, height, 0);
+    for (int i = 0; i < 8; ++i) {
+        if (_fields[i].isFirstResponder) [_scroll scrollRectToVisible:CGRectInset(_fields[i].frame, 0, -6) animated:YES];
+    }
+}
+
+- (BOOL)textFieldShouldReturn:(UITextField *)field {
+    [field resignFirstResponder];
+    return NO;
+}
+
+- (BOOL)textField:(UITextField *)field shouldChangeCharactersInRange:(NSRange)range replacementString:(NSString *)text {
+    return field.text.length - range.length + text.length <= 4096;
+}
+
+- (void)save {
+    if (_saving) return;
+    [self.view endEditing:YES];
+    exteria_work_hours hours = {0};
+    if (_enabled.on) {
+        NSString *zone = _fields[0].text;
+        if (![NSTimeZone timeZoneWithName:zone] || ![zone getCString:hours.zone maxLength:sizeof(hours.zone) encoding:NSUTF8StringEncoding]) {
+            ExteriaGiftAlert(_names[0].text, NSLocalizedString(@"hours.invalidZone", nil));
+            return;
+        }
+        BOOL any = NO;
+        for (int i = 1; i < 8; ++i) {
+            NSString *text = [_fields[i].text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+            if (exteria_work_day_set(&hours, i - 1, text.length ? text.UTF8String : "") != EXTERIA_OK) {
+                ExteriaGiftAlert(_names[i].text, NSLocalizedString(@"hours.hint", nil));
+                return;
+            }
+            if (text.length) any = YES;
+        }
+        if (!any) {
+            ExteriaGiftAlert(self.screenTitle, NSLocalizedString(@"hours.required", nil));
+            return;
+        }
+    }
+    _saving = YES;
+    _scroll.userInteractionEnabled = NO;
+    [self retain];
+    [self.session updateHours:hours enabled:_enabled.on completion:^(NSString *error) {
+        [self autorelease];
+        _saving = NO;
+        _scroll.userInteractionEnabled = YES;
+        if (error) {
+            ExteriaGiftAlert(self.screenTitle, ExteriaGiftErrorText(error));
+            return;
+        }
+        if (_saved) _saved();
+        if (self.navigationController.topViewController == self) [self goBack];
+    }];
+}
+@end
