@@ -7152,7 +7152,37 @@ static NSString *ExteriaEntitySignature(NSArray *entities) {
     ExteriaForwardMessages(_session, _media, _dialog, _dialog.noForwards || _channelFull.dialog.noForwards, messages, target, hideAuthor, completion);
 }
 
+/* a caption can make any photo the primary message, and a file above the caption owns a mixed album */
+- (NSArray *)messagesForBubble:(ExteriaMessage *)message {
+    if (message.groupedId) {
+        for (ExteriaChatItem *item in _items) {
+            if (!item.albumMessages.count || item.message.messageId != message.messageId) continue;
+            NSMutableArray *parts = [NSMutableArray arrayWithArray:item.albumMessages];
+            if (![parts containsObject:item.message]) [parts addObject:item.message];
+            [parts sortUsingComparator:^NSComparisonResult(ExteriaMessage *a, ExteriaMessage *b) {
+                return a.messageId < b.messageId ? NSOrderedAscending : (a.messageId > b.messageId ? NSOrderedDescending : NSOrderedSame);
+            }];
+            return parts;
+        }
+    }
+    return [NSArray arrayWithObject:message];
+}
+
+- (NSArray *)forwardableBubble:(ExteriaMessage *)message action:(exteria_message_action)action {
+    NSArray *messages = [self messagesForBubble:message];
+    for (ExteriaMessage *part in messages) {
+        exteria_action_context context = [self actionContextOfMessage:part];
+        if (part.messageId <= 0 || !(exteria_message_actions_for(&context) & action)) {
+            [self toast:NSLocalizedString(@"chat.copy.restricted", nil)];
+            return nil;
+        }
+    }
+    return messages;
+}
+
 - (void)forwardMessage:(ExteriaMessage *)message hideAuthor:(BOOL)hideAuthor {
+    NSArray *messages = [self forwardableBubble:message action:(hideAuthor ? EXTERIA_ACTION_FORWARD_HIDDEN : EXTERIA_ACTION_FORWARD)];
+    if (!messages.count) return;
     ExteriaDialogPickerController *picker = [[[ExteriaDialogPickerController alloc] initWithSession:_session avatars:_avatars media:_media] autorelease];
     picker.screenTitle = NSLocalizedString(@"chat.msg.forward.to", nil);
     picker.forwarding = YES;
@@ -7165,7 +7195,7 @@ static NSString *ExteriaEntitySignature(NSArray *entities) {
         ExteriaChatController *chat = weak.target;
         ExteriaDialog *target = [dialogs lastObject];
         if (!chat || !target) return;
-        [chat forwardMessages:[NSArray arrayWithObject:message] toDialog:target hideAuthor:hideAuthor completion:^(NSString *errorName) {
+        [chat forwardMessages:messages toDialog:target hideAuthor:hideAuthor completion:^(NSString *errorName) {
             ExteriaChatController *again = weak.target;
             if (errorName) {
                 NSLog(@"exteria: forward of message %@ failed: %@", messageId, errorName);
@@ -7352,7 +7382,7 @@ static NSDate *ExteriaReminderDate(NSUInteger choice) {
     if (first == NSNotFound || last <= first) return;
     for (NSInteger i = first; i <= last && _selectedIds.count < EXTERIA_MESSAGES_MAX; ++i) {
         ExteriaChatItem *item = [_items objectAtIndex:(NSUInteger)i];
-        if (item.message && item.kind != ExteriaChatItemPill && item.message.messageId > 0) [_selectedIds addObject:[NSNumber numberWithInt:item.message.messageId]];
+        if (item.message && item.kind != ExteriaChatItemPill && item.message.messageId > 0 && ![self selectBubble:item.message]) break;
     }
     [self refreshSelectionBar];
     [self refreshSelectionOnCells];
@@ -7366,12 +7396,28 @@ static NSDate *ExteriaReminderDate(NSUInteger choice) {
     }
 }
 
+- (BOOL)selectBubble:(ExteriaMessage *)message {
+    NSMutableSet *ids = [NSMutableSet set];
+    for (ExteriaMessage *part in [self messagesForBubble:message]) {
+        if (part.messageId <= 0) return NO;
+        [ids addObject:[NSNumber numberWithInt:part.messageId]];
+    }
+    [ids minusSet:_selectedIds];
+    if (_selectedIds.count + ids.count > EXTERIA_MESSAGES_MAX) {
+        [self toast:NSLocalizedString(@"chat.select.limit", nil)];
+        return NO;
+    }
+    [_selectedIds unionSet:ids];
+    return YES;
+}
+
 - (void)beginSelectionWith:(ExteriaMessage *)message {
     [self cancelCompose];
     [self dismissInput];
-    _selecting = YES;
     [_selectedIds release];
-    _selectedIds = [[NSMutableSet alloc] initWithObjects:[NSNumber numberWithInt:message.messageId], nil];
+    _selectedIds = [[NSMutableSet alloc] init];
+    if (![self selectBubble:message]) return;
+    _selecting = YES;
     _inputHiddenBeforeSelection = _input.hidden;
     _input.hidden = YES;
     _selectionBar.hidden = NO;
@@ -7394,14 +7440,10 @@ static NSDate *ExteriaReminderDate(NSUInteger choice) {
 - (void)messageCellDidToggleSelection:(ExteriaMessageCell *)cell {
     NSNumber *identifier = [NSNumber numberWithInt:cell.item.message.messageId];
     if ([_selectedIds containsObject:identifier]) {
-        [_selectedIds removeObject:identifier];
-    } else if (_selectedIds.count >= EXTERIA_MESSAGES_MAX) {
-        /* one request carries this many, which is as many as can be forwarded or deleted together */
-        [self toast:NSLocalizedString(@"chat.select.limit", nil)];
-        return;
-    } else {
-        [_selectedIds addObject:identifier];
-    }
+        for (ExteriaMessage *part in [self messagesForBubble:cell.item.message]) {
+            [_selectedIds removeObject:[NSNumber numberWithInt:part.messageId]];
+        }
+    } else if (![self selectBubble:cell.item.message]) return;
     [cell setSelecting:YES selected:[_selectedIds containsObject:identifier] animated:YES];
     [self refreshSelectionBar];
 }
@@ -7632,6 +7674,8 @@ static NSDate *ExteriaReminderDate(NSUInteger choice) {
 
 /* one tap passes the message to the favorites, with no list of chats to pick from; the favorites are the chat with the account's own user id */
 - (void)saveMessageToFavorites:(ExteriaMessage *)message {
+    NSArray *messages = [self forwardableBubble:message action:(EXTERIA_ACTION_SAVE)];
+    if (!messages.count) return;
     ExteriaWeakReference *weak = _weak;
     NSNumber *messageId = [NSNumber numberWithInt:message.messageId];
     [_session loadSelf:^(NSArray *items, NSString *errorName) {
@@ -7643,7 +7687,7 @@ static NSDate *ExteriaReminderDate(NSUInteger choice) {
             ExteriaGiftAlert(nil, ExteriaGiftErrorText(errorName));
             return;
         }
-        [chat forwardMessages:[NSArray arrayWithObject:message] toDialog:[ExteriaDialog savedMessagesOfUserId:me.userId] hideAuthor:NO
+        [chat forwardMessages:messages toDialog:[ExteriaDialog savedMessagesOfUserId:me.userId] hideAuthor:NO
                    completion:^(NSString *forwardError) {
             ExteriaChatController *again = weak.target;
             if (!again) return;
