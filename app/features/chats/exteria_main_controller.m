@@ -942,17 +942,12 @@ static void ExteriaCollectWaves(UIView *view, NSMutableArray *waves) {
 - (void)layoutTabBar {
     CGSize size = self.view.bounds.size;
     UIEdgeInsets insets = ExteriaLayoutInsets(self);
-    CGFloat height = [ExteriaTabBar barHeight] + insets.bottom;
     CGRect column = ExteriaContentColumn(size, insets, EXTERIA_COLUMN_LIST);
-    if (ExteriaThemeIsApple()) {
-        height += 8;
-        CGFloat width = MIN(480, column.size.width - 16);
-        _tabBar.frame = CGRectMake(floor(CGRectGetMidX(column) - width / 2), size.height - height, width, [ExteriaTabBar barHeight]);
-        _tabBar.itemArea = _tabBar.bounds;
-    } else {
-        _tabBar.frame = CGRectMake(0, size.height - height, size.width, height);
-        _tabBar.itemArea = column;
-    }
+    BOOL apple = ExteriaThemeIsApple();
+    CGFloat gap = apple ? insets.bottom + 2 : MAX(8, MIN(insets.bottom, 22));
+    CGFloat height = [ExteriaTabBar barHeight] + gap;
+    CGFloat width = MAX(0, MIN(480, column.size.width - (apple ? 16 : 24)));
+    _tabBar.frame = CGRectMake(floor(CGRectGetMidX(column) - width / 2), size.height - height, width, [ExteriaTabBar barHeight]);
     for (UIViewController *screen in _screens) {
         if (screen != (id)[NSNull null]) [self setBottomInsetOf:screen to:height];
     }

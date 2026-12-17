@@ -15,19 +15,13 @@
 - (void)tabBar:(ExteriaTabBar *)tabBar didLongPressIndex:(NSInteger)index frame:(CGRect)frame;
 @end
 
-/* the bottom bar of the signed in app: a symbol over a caption per tab, an optional red count on a tab,
-   an opaque plate with a hairline on top */
 @interface ExteriaTabBar : UIView {
     id<ExteriaTabBarDelegate> _delegate;
     NSInteger _selectedIndex;
-    CGRect _itemArea;
 }
 
 @property (nonatomic, assign) id<ExteriaTabBarDelegate> delegate;
 @property (nonatomic, assign) NSInteger selectedIndex;
-/* the strip of the bar the tabs share, in the bar's own coordinates; the plate and the hairline keep the full
-   width */
-@property (nonatomic, assign) CGRect itemArea;
 
 /* titles are localized strings, symbols are ExteriaSymbol values wrapped in NSNumber, or NSNull for a tab that
    shows the profile photo instead of a symbol; both arrays have one entry per tab */

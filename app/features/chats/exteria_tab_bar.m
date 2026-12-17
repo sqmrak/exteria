@@ -232,7 +232,8 @@ static UIImage *ExteriaTabImage(ExteriaSymbol symbol, UIColor *color) {
                         : CGRectMake((width - TAB_ICON_SIZE * 1.4) / 2, 5, TAB_ICON_SIZE * 1.4, TAB_ICON_SIZE);
     _tabAnimation.frame = CGRectMake((width - 51) / 2, -9, 51, 51);
     CGFloat pillHeight = TAB_ICON_SIZE + 2;
-    _pill.frame = CGRectMake((width - 56) / 2, 5 + (TAB_ICON_SIZE - pillHeight) / 2, 56, pillHeight);
+    CGFloat pillWidth = MAX(0, MIN(56, width - 6));
+    _pill.frame = CGRectMake((width - pillWidth) / 2, 5 + (TAB_ICON_SIZE - pillHeight) / 2, pillWidth, pillHeight);
     _pill.layer.cornerRadius = pillHeight / 2;
     /* the ring keeps its place whether or not it is drawn, so the avatar does not jump on selection */
     CGFloat ringSide = TAB_ICON_SIZE + 4;
@@ -259,7 +260,6 @@ static UIImage *ExteriaTabImage(ExteriaSymbol symbol, UIColor *color) {
     NSMutableArray *_items;
     UIView *_indicator;
     BOOL _dragging;
-    UIView *_hairline;
 }
 @end
 
@@ -267,7 +267,6 @@ static UIImage *ExteriaTabImage(ExteriaSymbol symbol, UIColor *color) {
 
 @synthesize delegate = _delegate;
 @synthesize selectedIndex = _selectedIndex;
-@synthesize itemArea = _itemArea;
 
 + (CGFloat)barHeight {
     return TAB_BAR_HEIGHT;
@@ -284,9 +283,14 @@ static UIImage *ExteriaTabImage(ExteriaSymbol symbol, UIColor *color) {
         _indicator.backgroundColor = [ExteriaTabActiveColor() colorWithAlphaComponent:0.14];
         _indicator.layer.cornerRadius = (TAB_BAR_HEIGHT - 6) / 2;
         [self addSubview:_indicator];
+    } else {
+        self.layer.cornerRadius = 18;
+        self.layer.borderWidth = 1.0 / ExteriaScreenScale();
+        self.layer.borderColor = (ExteriaImportedThemeColor("root.tabBar.separator") ?: ExteriaColorHairline()).CGColor;
+        self.layer.shadowOpacity = ExteriaThemeIsDark() ? 0.32f : 0.15f;
+        self.layer.shadowOffset = CGSizeMake(0, 3);
+        self.layer.shadowRadius = 7;
     }
-    _itemArea = CGRectNull;
-    /* the plate under the selected tab, a little lower than the middle of the bar */
     _items = [[NSMutableArray alloc] init];
     for (NSUInteger i = 0; i < [titles count]; ++i) {
         id symbol = [symbols objectAtIndex:i];
@@ -299,10 +303,6 @@ static UIImage *ExteriaTabImage(ExteriaSymbol symbol, UIColor *color) {
         [_items addObject:item];
         [self addSubview:item];
     }
-    _hairline = [[UIView alloc] init];
-    _hairline.backgroundColor = ExteriaImportedThemeColor("root.tabBar.separator") ?: ExteriaColorHairline();
-    _hairline.hidden = _indicator != nil;
-    [self addSubview:_hairline];
     [self setSelectedIndex:0];
     return self;
 }
@@ -310,7 +310,6 @@ static UIImage *ExteriaTabImage(ExteriaSymbol symbol, UIColor *color) {
 - (void)dealloc {
     [_indicator release];
     [_items release];
-    [_hairline release];
     [super dealloc];
 }
 
@@ -395,19 +394,12 @@ static UIImage *ExteriaTabImage(ExteriaSymbol symbol, UIColor *color) {
     [_delegate tabBar:self didLongPressIndex:index frame:hold.view.frame];
 }
 
-- (void)setItemArea:(CGRect)area {
-    if (CGRectEqualToRect(area, _itemArea) || (CGRectIsNull(area) && CGRectIsNull(_itemArea))) return;
-    _itemArea = area;
-    [self setNeedsLayout];
-}
-
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGFloat width = self.bounds.size.width;
-    CGRect area = CGRectIsNull(_itemArea) ? self.bounds : _itemArea;
-    CGFloat each = [_items count] ? area.size.width / (CGFloat)[_items count] : 0;
+    CGFloat each = [_items count] ? width / (CGFloat)[_items count] : 0;
     for (NSUInteger i = 0; i < [_items count]; ++i) {
-        [[_items objectAtIndex:i] setFrame:CGRectMake(area.origin.x + each * (CGFloat)i, 0, each, TAB_BAR_HEIGHT)];
+        [[_items objectAtIndex:i] setFrame:CGRectMake(each * (CGFloat)i, 0, each, TAB_BAR_HEIGHT)];
     }
     if (_indicator) {
         _indicator.hidden = _selectedIndex < 0 || _selectedIndex >= (NSInteger)_items.count;
@@ -416,7 +408,9 @@ static UIImage *ExteriaTabImage(ExteriaSymbol symbol, UIColor *color) {
             _indicator.frame = CGRectInset(item.frame, 3, 3);
         }
     }
-    _hairline.frame = CGRectMake(0, 0, width, 1.0 / ExteriaScreenScale());
+    if (!_indicator) {
+        self.layer.shadowPath = [UIBezierPath bezierPathWithRoundedRect:self.bounds cornerRadius:self.layer.cornerRadius].CGPath;
+    }
 }
 
 @end
