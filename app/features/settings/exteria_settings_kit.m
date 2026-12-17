@@ -1895,15 +1895,15 @@ static UIImage *ExteriaBatteryImage(float fill, UIColor *color) {
     _searchField.font = ExteriaFontRegular(apple ? 17 : 18);
     _searchField.frame = CGRectMake(titleLeft, top + (BAR_HEIGHT - fieldHeight) / 2, MAX(0, edge - 12 - titleLeft), fieldHeight);
     BOOL under = _contentUnderBar && !_searching;
-    CGFloat tableTop = apple ? 0 : (under ? top : top + BAR_HEIGHT);
-    CGFloat reserve = apple ? top + (under ? 0 : BAR_HEIGHT) : 0;
+    CGFloat tableTop = (apple || under) ? top : top + BAR_HEIGHT;
+    CGFloat reserve = apple && !under ? BAR_HEIGHT : 0;
     BOOL followTop = _table.contentInset.top != reserve && _table.contentOffset.y <= -_table.contentInset.top + 0.5;
     _emptyLabel.font = ExteriaFontRegular(16);
     _emptyLabel.frame = CGRectMake(left + 24, tableTop + 60, MAX(0, column.size.width - 48), 24);
     _barBackground.frame = CGRectMake(0, 0, size.width, top + BAR_HEIGHT);
     _table.frame = CGRectMake(left, tableTop, column.size.width, size.height - tableTop);
     _table.contentInset = UIEdgeInsetsMake(reserve, 0, MAX(_bottomInset, insets.bottom) + 16, 0);
-    if (apple) _table.scrollIndicatorInsets = UIEdgeInsetsMake(top + BAR_HEIGHT, 0, _table.contentInset.bottom, 0);
+    if (apple) _table.scrollIndicatorInsets = UIEdgeInsetsMake(BAR_HEIGHT, 0, _table.contentInset.bottom, 0);
     if (followTop) _table.contentOffset = CGPointMake(0, -reserve);
     if (_headerView) {
         CGRect frame = _headerView.frame;

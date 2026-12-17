@@ -48,7 +48,7 @@
 
 /* the identity block starts 58 points under the top, like the one of the profile screen, and the table starts
    under the status bar so that it scrolls up behind the bar list does */
-#define IDENTITY_TOP (ExteriaThemeIsApple() ? 12.0 : EXTERIA_IDENTITY_BAR + EXTERIA_IDENTITY_TOP)
+#define IDENTITY_TOP (EXTERIA_IDENTITY_BAR + EXTERIA_IDENTITY_TOP)
 #define HEADER_HEIGHT (IDENTITY_TOP + EXTERIA_IDENTITY_HEIGHT + 24)
 /* the classic style puts the table under the system navigation bar, so the block needs no room for a bar of ours; the grouped table
    adds a gap of its own above the first section, so the room under the @name is smaller than the 24 points of the modern one */

@@ -509,7 +509,7 @@
             _subtitleLabel.frame = CGRectMake(title.origin.x, insets.top + 28, title.size.width, 18);
         }
     }
-    CGFloat tableTop = _titleSurface ? 0 : (_contentUnderBar ? insets.top : barBottom);
+    CGFloat tableTop = (_titleSurface || _contentUnderBar) ? insets.top : barBottom;
     CGFloat oldTop = _table.contentInset.top;
     CGFloat newTop = barBottom - tableTop;
     BOOL atTop = _table.contentOffset.y <= -oldTop + 0.5;

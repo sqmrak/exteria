@@ -406,7 +406,7 @@
     }
     _title.font = ExteriaFontSemibold(17);
     _subtitle.font = ExteriaFontRegular(13);
-    CGFloat tableTop = _titleSurface ? 0 : barBottom;
+    CGFloat tableTop = _titleSurface ? insets.top : barBottom;
     CGFloat inset = barBottom - tableTop;
     BOOL railAtTop = _railTable.contentOffset.y <= -_railTable.contentInset.top + 0.5;
     BOOL listAtTop = _table.contentOffset.y <= -_table.contentInset.top + 0.5;

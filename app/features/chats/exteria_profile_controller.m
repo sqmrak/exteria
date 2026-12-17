@@ -861,7 +861,7 @@ static UILabel *ExteriaProfileLabel(UIColor *color, UIFont *font, NSInteger alig
     CGFloat contentWidth = MIN(width - 32, 460);
     CGFloat x = (width - contentWidth) / 2;
     BOOL apple = ExteriaThemeIsApple();
-    CGFloat y = apple ? 12 : EXTERIA_IDENTITY_TOP;
+    CGFloat y = EXTERIA_IDENTITY_TOP + (apple ? BAR_HEIGHT : 0);
     CGFloat identityExtra = [_identity extraHeightForWidth:width];
     _identity.frame = CGRectMake(0, y, width, EXTERIA_IDENTITY_HEIGHT + identityExtra);
     [_identity setNeedsLayout];

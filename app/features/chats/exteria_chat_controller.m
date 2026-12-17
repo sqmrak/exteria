@@ -3051,13 +3051,13 @@ static NSString *ExteriaBareEmoji(NSString *emoji) {
         _dock.frame = CGRectMake(left + side, top, width - 2 * side, pinnedHeight + playerHeight);
         _dock.hidden = !any;
         /* the list runs under the card, which keeps its first message clear with the inset below */
-        listTop = floating ? 0 : headerHeight;
+        listTop = floating ? insets.top : headerHeight;
         headerHeight = top + pinnedHeight + playerHeight + (any ? gap : 0);
     } else {
         _pinnedBar.frame = CGRectMake(left, headerHeight, width, pinnedHeight);
         headerHeight += pinnedHeight;
         /* the pinned message stands right under the header and the strip is a pill under it, over the voice bar, as in the android client, which also gives the chat list beside it on a tablet a strip of its own */
-        listTop = floating ? 0 : headerHeight;
+        listTop = floating ? insets.top : headerHeight;
         _miniPlayer.frame = CGRectMake(left, headerHeight, width, playerHeight);
         headerHeight += playerHeight;
     }
