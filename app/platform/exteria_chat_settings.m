@@ -293,10 +293,10 @@ void ExteriaTabLayoutStore(ExteriaTabLayout layout) {
     ExteriaStoreNumber(ExteriaTabLayoutKey, layout);
 }
 
-void ExteriaTabOrderLoad(int order[EXTERIA_TAB_SLOTS]) {
+void ExteriaTabOrderLoad(int order[EXTERIA_TAB_SLOTS], BOOL premium) {
     if (!order) return;
     if (ExteriaThemeIsApple()) {
-        exteria_tab_order_default(order, 1);
+        exteria_tab_order_default(order, 1, premium);
         return;
     }
     NSArray *stored = [[NSUserDefaults standardUserDefaults] objectForKey:ExteriaTabOrderKey];
@@ -306,8 +306,11 @@ void ExteriaTabOrderLoad(int order[EXTERIA_TAB_SLOTS]) {
         if (![value isKindOfClass:[NSNumber class]]) valid = NO;
         else order[i] = [value intValue];
     }
-    if (valid && exteria_tab_order_valid(order, EXTERIA_TAB_SLOTS)) return;
-    exteria_tab_order_default(order, ExteriaTabLayoutStored() == ExteriaTabLayoutCalls);
+    if (valid && exteria_tab_order_valid(order, EXTERIA_TAB_SLOTS)) {
+        exteria_tab_order_for_account(order, premium);
+        return;
+    }
+    exteria_tab_order_default(order, ExteriaTabLayoutStored() == ExteriaTabLayoutCalls, premium);
 }
 
 BOOL ExteriaTabOrderStore(const int order[EXTERIA_TAB_SLOTS]) {

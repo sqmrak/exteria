@@ -66,6 +66,22 @@
 "error.unsupported" = "для этого аккаунта нужно подтверждение по e-mail или шаг восстановления, которые exteria пока не поддерживает.";
 "error.unknown" = "не удалось войти: %@";
 
+"tab.news" = "Новости";
+"news.premium" = "Для просмотра новостей нужна подписка Telegram Premium.";
+"news.settings" = "Настройки новостей";
+"news.compact" = "Свернуть публикации";
+"news.expanded" = "Развернуть публикации";
+"news.hideMedia" = "Скрыть превью";
+"news.showMedia" = "Показывать превью";
+"news.startAdded" = "Начинать с добавленных";
+"news.startForYou" = "Начинать с «Для вас»";
+"news.layout" = "Новости, Чаты, Настройки, Профиль";
+"news.layout.calls" = "Звонки, Новости, Чаты, Настройки";
+"news.forYou" = "Для вас";
+"news.added" = "Добавленные";
+"news.refresh" = "Обновить";
+"news.empty" = "Публикаций пока нет";
+"news.open" = "Открыть пост";
 "tab.chats" = "чаты";
 "tab.contacts" = "контакты";
 "tab.calls" = "звонки";

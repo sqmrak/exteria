@@ -11,6 +11,7 @@
 #import "exteria_expressive_slider.h"
 
 #import "exteria_calls_controller.h"
+#import "exteria_news_controller.h"
 #import "exteria_classic_calls_controller.h"
 #import "exteria_classic_chats_controller.h"
 #import "exteria_classic_chrome.h"
@@ -49,14 +50,15 @@ enum {
     ExteriaTabContacts = EXTERIA_TAB_CONTACTS,
     ExteriaTabSettings = EXTERIA_TAB_SETTINGS,
     ExteriaTabProfile = EXTERIA_TAB_PROFILE,
-    ExteriaTabCalls = EXTERIA_TAB_CALLS
+    ExteriaTabCalls = EXTERIA_TAB_CALLS,
+    ExteriaTabNews = EXTERIA_TAB_NEWS
 };
 #define ExteriaTabCount EXTERIA_TAB_SLOTS
 
 /* the four tabs of a layout, in the order of the bar */
-static void ExteriaTabKinds(NSInteger kinds[ExteriaTabCount]) {
+static void ExteriaTabKinds(NSInteger kinds[ExteriaTabCount], BOOL premium) {
     int order[EXTERIA_TAB_SLOTS];
-    ExteriaTabOrderLoad(order);
+    ExteriaTabOrderLoad(order, premium);
     for (NSUInteger i = 0; i < EXTERIA_TAB_SLOTS; ++i) kinds[i] = order[i];
 }
 
@@ -66,12 +68,12 @@ static NSInteger ExteriaTabIndexOfKind(const NSInteger kinds[ExteriaTabCount], N
 }
 
 static NSString *ExteriaTabTitle(NSInteger kind) {
-    static NSString *const keys[] = {@"tab.chats", @"tab.contacts", @"tab.settings", @"tab.profile", @"tab.calls"};
+    static NSString *const keys[] = {@"tab.chats", @"tab.contacts", @"tab.settings", @"tab.profile", @"tab.calls", @"tab.news"};
     return NSLocalizedString(keys[kind], nil);
 }
 
 static ExteriaSymbol ExteriaTabSymbol(NSInteger kind) {
-    static const ExteriaSymbol symbols[] = {ExteriaSymbolChats, ExteriaSymbolPerson, ExteriaSymbolGear, ExteriaSymbolSmiley, ExteriaSymbolPhone};
+    static const ExteriaSymbol symbols[] = {ExteriaSymbolChats, ExteriaSymbolPerson, ExteriaSymbolGear, ExteriaSymbolSmiley, ExteriaSymbolPhone, ExteriaSymbolNews};
     return symbols[kind];
 }
 
@@ -352,6 +354,9 @@ static void ExteriaPlaceClassicBadge(UITabBar *bar, CGFloat width, NSInteger ind
     for (NSInteger i = 0; i < ExteriaTabCount; ++i) {
         UIViewController *screen = nil;
         switch (_kinds[i]) {
+        case ExteriaTabNews:
+            screen = [[[ExteriaNewsController alloc] initWithSession:_session avatars:_avatars media:_media stickers:_stickers] autorelease];
+            break;
         case ExteriaTabChats:
             chats = [[[ExteriaClassicChatsController alloc] initWithSession:_session folderId:0 avatars:_avatars media:_media stickers:_stickers] autorelease];
             screen = chats;
@@ -423,8 +428,7 @@ static void ExteriaPlaceClassicBadge(UITabBar *bar, CGFloat width, NSInteger ind
     [self pluginTabsBuilt];
     /* the profile tab, when the layout has one, wears the profile photo once it is here */
     NSInteger profileIndex = ExteriaTabIndexOfKind(_kinds, ExteriaTabProfile);
-    if (profileIndex < 0) return;
-    _classicProfileItem = ((UIViewController *)[navigations objectAtIndex:(NSUInteger)profileIndex]).tabBarItem;
+    if (profileIndex >= 0) _classicProfileItem = ((UIViewController *)[navigations objectAtIndex:(NSUInteger)profileIndex]).tabBarItem;
     [self loadClassicProfileTab];
 }
 
@@ -440,12 +444,20 @@ static void ExteriaPlaceClassicBadge(UITabBar *bar, CGFloat width, NSInteger ind
     [item setFinishedSelectedImage:tab withFinishedUnselectedImage:tab];
 }
 
+- (BOOL)updateTabsForPremium:(BOOL)premium {
+    if (!_classicTabs && !_tabBar) return NO;
+    NSInteger next[ExteriaTabCount];
+    ExteriaTabKinds(next, premium);
+    if (ExteriaTabIndexOfKind(next, ExteriaTabNews) == ExteriaTabIndexOfKind(_kinds, ExteriaTabNews)) return NO;
+    [self rebuildContent];
+    return YES;
+}
+
 - (void)loadClassicProfileTab {
     UITabBarItem *profileItem = _classicProfileItem;
-    if (!profileItem) return;
     /* the photo of the last time is on the tab before the answer comes */
     ExteriaPerson *known = [_session ownPerson];
-    if (known.photo) {
+    if (profileItem && known.photo) {
         [_avatars pinPhoto:known.photo];
         [_avatars loadImageForPhoto:known.photo completion:^(UIImage *photo) {
             if (photo && profileItem == _classicProfileItem) [self showClassicProfilePhoto:photo onItem:profileItem];
@@ -461,7 +473,8 @@ static void ExteriaPlaceClassicBadge(UITabBar *bar, CGFloat width, NSInteger ind
         /* the account list shows this face when the account is not the one in use, and then has no connection to ask for it */
         ExteriaAccountKeepPhotoOfPerson(person, _avatars);
         ExteriaLiteSetPremium(ExteriaPremiumEffective(person.premium));
-        if (profileItem != _classicProfileItem) return;
+        if ([self updateTabsForPremium:person.premium]) return;
+        if (!profileItem || profileItem != _classicProfileItem) return;
         if (!person.photo) {
             [self showClassicProfilePhoto:nil onItem:profileItem];
             return;
@@ -555,7 +568,7 @@ static void ExteriaPlaceClassicBadge(UITabBar *bar, CGFloat width, NSInteger ind
 
 /* tab is the place in the bar to land on, or -1 for the chats */
 - (void)buildContentWithTab:(NSInteger)tab {
-    ExteriaTabKinds(_kinds);
+    ExteriaTabKinds(_kinds, [_session ownPerson].premium);
     if (tab < 0 || tab >= ExteriaTabCount) tab = MAX(0, ExteriaTabIndexOfKind(_kinds, ExteriaTabChats));
     if (ExteriaThemeIsClassic()) {
         [self buildClassicWithTab:tab];
@@ -783,9 +796,9 @@ static void ExteriaCollectWaves(UIView *view, NSMutableArray *waves) {
     NSInteger kind = tab >= 0 && tab < ExteriaTabCount ? _kinds[tab] : ExteriaTabSettings;
     ExteriaThemeApplyStored();
     NSInteger next[ExteriaTabCount];
-    ExteriaTabKinds(next);
+    ExteriaTabKinds(next, [_session ownPerson].premium);
     tab = ExteriaTabIndexOfKind(next, kind);
-    if (tab < 0) tab = ExteriaTabIndexOfKind(next, ExteriaTabSettings);
+    if (tab < 0) tab = ExteriaTabIndexOfKind(next, kind == ExteriaTabNews ? ExteriaTabChats : ExteriaTabSettings);
     if (_current) {
         [_current willMoveToParentViewController:nil];
         [_current beginAppearanceTransition:NO animated:NO];
@@ -817,6 +830,7 @@ static void ExteriaCollectWaves(UIView *view, NSMutableArray *waves) {
         [_avatars pinPhoto:person.photo];
         ExteriaAccountKeepPhotoOfPerson(person, _avatars);
         ExteriaLiteSetPremium(ExteriaPremiumEffective(person.premium));
+        if ([self updateTabsForPremium:person.premium]) return;
         if (profileIndex >= 0) [_tabBar setAvatarInitials:person.initials seed:(NSUInteger)(person.userId % 1000003) photo:person.photo cache:_avatars
                                                  forIndex:profileIndex];
     }];
@@ -827,6 +841,12 @@ static void ExteriaCollectWaves(UIView *view, NSMutableArray *waves) {
     if (existing != [NSNull null]) return existing;
     UIViewController *screen = nil;
     switch (_kinds[tab]) {
+    case ExteriaTabNews: {
+        ExteriaNewsController *news = [[[ExteriaNewsController alloc] initWithSession:_session avatars:_avatars media:_media stickers:_stickers] autorelease];
+        news.tabRoot = YES;
+        screen = news;
+        break;
+    }
     case ExteriaTabChats: {
         ExteriaChatsController *chats = [[[ExteriaChatsController alloc] initWithSession:_session] autorelease];
         chats.chatsDelegate = self;
@@ -873,7 +893,8 @@ static void ExteriaCollectWaves(UIView *view, NSMutableArray *waves) {
 }
 
 - (void)setBottomInsetOf:(UIViewController *)screen to:(CGFloat)inset {
-    if ([screen isKindOfClass:[ExteriaListController class]]) [(ExteriaListController *)screen setBottomInset:inset];
+    if ([screen isKindOfClass:[ExteriaNewsController class]]) [(ExteriaNewsController *)screen setBottomInset:inset];
+    else if ([screen isKindOfClass:[ExteriaListController class]]) [(ExteriaListController *)screen setBottomInset:inset];
     else if ([screen isKindOfClass:[ExteriaSettingsController class]]) [(ExteriaSettingsController *)screen setBottomInset:inset];
     else if ([screen isKindOfClass:[ExteriaProfileController class]]) [(ExteriaProfileController *)screen setBottomInset:inset];
 }

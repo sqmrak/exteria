@@ -9,6 +9,7 @@
     int _order[EXTERIA_TAB_SLOTS];
     NSInteger _selected;
     NSInteger _dragFrom;
+    BOOL _premium;
     BOOL _applied;
     ExteriaTabBar *_preview;
     ExteriaWeakReference *_weak;
@@ -17,10 +18,11 @@
 
 @implementation ExteriaTabEditor
 
-- (id)init {
+- (id)initWithPremium:(BOOL)premium {
     self = [super init];
     if (!self) return nil;
-    ExteriaTabOrderLoad(_order);
+    _premium = premium;
+    ExteriaTabOrderLoad(_order, premium);
     _dragFrom = -1;
     _weak = [[ExteriaWeakReference referenceTo:self] retain];
     self.pageTitle = NSLocalizedString(@"tabedit.title", nil);
@@ -72,8 +74,8 @@
 }
 
 - (void)rebuild {
-    static NSString *const keys[] = {@"tab.chats", @"tab.contacts", @"tab.settings", @"tab.profile", @"tab.calls"};
-    static const ExteriaSymbol symbols[] = {ExteriaSymbolChats, ExteriaSymbolPerson, ExteriaSymbolGear, ExteriaSymbolSmiley, ExteriaSymbolPhone};
+    static NSString *const keys[] = {@"tab.chats", @"tab.contacts", @"tab.settings", @"tab.profile", @"tab.calls", @"tab.news"};
+    static const ExteriaSymbol symbols[] = {ExteriaSymbolChats, ExteriaSymbolPerson, ExteriaSymbolGear, ExteriaSymbolSmiley, ExteriaSymbolPhone, ExteriaSymbolNews};
     ExteriaWeakReference *weak = _weak;
     NSMutableArray *titles = [NSMutableArray array], *icons = [NSMutableArray array];
     for (NSUInteger i = 0; i < EXTERIA_TAB_SLOTS; ++i) {
@@ -90,6 +92,7 @@
     ExteriaSettingsRow *preview = [ExteriaSettingsRow viewRowWithView:_preview height:^CGFloat(CGFloat width) { (void)width; return [ExteriaTabBar barHeight]; }];
     NSMutableArray *choices = [NSMutableArray array];
     for (int kind = 0; kind < EXTERIA_TAB_KINDS; ++kind) {
+        if (kind == EXTERIA_TAB_NEWS && !_premium) continue;
         int selectedKind = kind;
         [choices addObject:[ExteriaSettingsRow checkRowWithTitle:NSLocalizedString(keys[kind], nil) subtitle:nil checked:_order[_selected] == kind tap:^{
             ExteriaTabEditor *editor = weak.target;

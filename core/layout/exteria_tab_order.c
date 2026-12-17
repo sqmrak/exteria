@@ -2,11 +2,26 @@
 
 #include <math.h>
 
-void exteria_tab_order_default(int order[EXTERIA_TAB_SLOTS], int calls) {
+void exteria_tab_order_default(int order[EXTERIA_TAB_SLOTS], int calls, int premium) {
     static const int messenger[] = {EXTERIA_TAB_CHATS, EXTERIA_TAB_CONTACTS, EXTERIA_TAB_SETTINGS, EXTERIA_TAB_PROFILE};
     static const int phone[] = {EXTERIA_TAB_CONTACTS, EXTERIA_TAB_CALLS, EXTERIA_TAB_CHATS, EXTERIA_TAB_SETTINGS};
+    static const int news[] = {EXTERIA_TAB_NEWS, EXTERIA_TAB_CHATS, EXTERIA_TAB_SETTINGS, EXTERIA_TAB_PROFILE};
+    static const int news_phone[] = {EXTERIA_TAB_CALLS, EXTERIA_TAB_NEWS, EXTERIA_TAB_CHATS, EXTERIA_TAB_SETTINGS};
+    const int *layout = premium ? (calls ? news_phone : news) : (calls ? phone : messenger);
     if (!order) return;
-    for (size_t i = 0; i < EXTERIA_TAB_SLOTS; ++i) order[i] = calls ? phone[i] : messenger[i];
+    for (size_t i = 0; i < EXTERIA_TAB_SLOTS; ++i) order[i] = layout[i];
+}
+
+/* only adjust the in-memory copy, since another account can still use the saved news tab */
+void exteria_tab_order_for_account(int order[EXTERIA_TAB_SLOTS], int premium) {
+    size_t news = EXTERIA_TAB_SLOTS;
+    int contacts = 0;
+    if (!order || premium) return;
+    for (size_t i = 0; i < EXTERIA_TAB_SLOTS; ++i) {
+        if (order[i] == EXTERIA_TAB_NEWS) news = i;
+        if (order[i] == EXTERIA_TAB_CONTACTS) contacts = 1;
+    }
+    if (news < EXTERIA_TAB_SLOTS) order[news] = contacts ? EXTERIA_TAB_PROFILE : EXTERIA_TAB_CONTACTS;
 }
 
 int exteria_tab_drag_target(int selected, double distance, double velocity, double width) {

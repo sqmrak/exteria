@@ -3,10 +3,11 @@
 
 #include <stddef.h>
 
-enum { EXTERIA_TAB_CHATS, EXTERIA_TAB_CONTACTS, EXTERIA_TAB_SETTINGS, EXTERIA_TAB_PROFILE, EXTERIA_TAB_CALLS, EXTERIA_TAB_KINDS };
+enum { EXTERIA_TAB_CHATS, EXTERIA_TAB_CONTACTS, EXTERIA_TAB_SETTINGS, EXTERIA_TAB_PROFILE, EXTERIA_TAB_CALLS, EXTERIA_TAB_NEWS, EXTERIA_TAB_KINDS };
 enum { EXTERIA_TAB_SLOTS = 4 };
 
-void exteria_tab_order_default(int order[EXTERIA_TAB_SLOTS], int calls);
+void exteria_tab_order_default(int order[EXTERIA_TAB_SLOTS], int calls, int premium);
+void exteria_tab_order_for_account(int order[EXTERIA_TAB_SLOTS], int premium);
 int exteria_tab_drag_target(int selected, double distance, double velocity, double width);
 int exteria_tab_order_valid(const int *order, size_t count);
 int exteria_tab_order_replace(int order[EXTERIA_TAB_SLOTS], size_t slot, int kind);

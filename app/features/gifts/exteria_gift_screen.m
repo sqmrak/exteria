@@ -422,7 +422,7 @@ void ExteriaGiftAlert(NSString *title, NSString *message) {
         _headerLine.frame = CGRectMake(0, height - 1.0 / ExteriaScreenScale(), size.width, 1.0 / ExteriaScreenScale());
         CGRect column = ExteriaContentColumn(size, insets, EXTERIA_COLUMN_PAGE);
         CGFloat left = column.origin.x, edge = CGRectGetMaxX(column);
-        BOOL alone = ExteriaIsDetailRoot(self);
+        BOOL alone = self.tabRoot || ExteriaIsDetailRoot(self);
         _back.hidden = alone;
         _back.frame = CGRectMake(left, insets.top, 52, BAR_HEIGHT);
         CGFloat actionWidth = _action.hidden ? 0 : MIN(column.size.width * 0.42, ceil([_action.title sizeWithFont:ExteriaFontSemibold(17)].width) + 28);

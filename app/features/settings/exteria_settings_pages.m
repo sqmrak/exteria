@@ -1,3 +1,4 @@
+#import "exteria_person.h"
 #import "exteria_settings_pages.h"
 
 #import "exteria_alert.h"
@@ -118,7 +119,8 @@
 - (ExteriaSettingsSection *)layoutSection {
     ExteriaWeakReference *weak = _weak;
     ExteriaTabLayout current = ExteriaTabLayoutStored();
-    NSArray *keys = [NSArray arrayWithObjects:@"look.layout.messenger", @"look.layout.calls", nil];
+    NSArray *keys = [_session ownPerson].premium ? [NSArray arrayWithObjects:@"news.layout", @"news.layout.calls", nil]
+                                               : [NSArray arrayWithObjects:@"look.layout.messenger", @"look.layout.calls", nil];
     NSMutableArray *rows = [NSMutableArray array];
     for (NSUInteger i = 0; i < keys.count; ++i) {
         [rows addObject:[ExteriaSettingsRow checkRowWithTitle:NSLocalizedString([keys objectAtIndex:i], nil) subtitle:nil checked:!ExteriaTabOrderIsCustom() && (NSUInteger)current == i tap:^{

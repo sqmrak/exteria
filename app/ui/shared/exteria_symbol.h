@@ -183,7 +183,8 @@ typedef enum {
     ExteriaSymbolLinkStory,
     ExteriaSymbolSelect,
     ExteriaSymbolTrendingSticker,
-    ExteriaSymbolScanQr
+    ExteriaSymbolScanQr,
+    ExteriaSymbolNews
 } ExteriaSymbol;
 
 /* the glyph in one color, a square of pointSize points; every symbol is a mask cut drawables, so the look is the

@@ -145,6 +145,8 @@ typedef struct exteria_dialog_row {
 exteria_status exteria_dialog_message_row(const exteria_tl_value *message, const exteria_tl_value *users, const exteria_tl_value *chats, int64_t self_id,
                                           exteria_dialog_kind kind, exteria_dialog_row *row);
 
+const exteria_tl_value *exteria_dialog_chat_photo(const exteria_tl_value *chats, int64_t id);
+
 /* fills the title, photo, hash and kind of a row whose peer_kind and peer_id are set, from the users and chats of an answer;
    a peer the answer does not carry is left with an empty title (a user is then marked deleted) */
 void exteria_dialog_peer_read(exteria_dialog_row *row, const exteria_tl_value *users, const exteria_tl_value *chats, int64_t self_id);

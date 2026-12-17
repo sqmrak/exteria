@@ -59,6 +59,7 @@ void ExteriaGiftAlert(NSString *title, NSString *message);
 /* for subclasses: build the body into root once, and lay it out in body each time the view is laid out */
 - (void)buildBodyInView:(UIView *)root;
 - (void)layoutBody:(CGRect)body;
+@property (nonatomic, assign) BOOL tabRoot;
 - (void)goBack;
 
 @end

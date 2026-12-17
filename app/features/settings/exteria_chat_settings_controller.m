@@ -1,3 +1,4 @@
+#import "exteria_person.h"
 #import "exteria_chat_settings_controller.h"
 
 #import "exteria_chat_preview_view.h"
@@ -252,7 +253,7 @@ static NSString *ExteriaNightStateText(void) {
     }]];
     if (!ExteriaThemeIsApple()) [looks addObject:[ExteriaSettingsRow rowWithSymbol:ExteriaSymbolApps tone:ExteriaSettingsTonePurple title:NSLocalizedString(@"tabedit.title", nil) subtitle:nil value:nil tap:^{
         ExteriaChatSettingsController *me = weak.target;
-        if (me) [me.navigationController pushViewController:[[[ExteriaTabEditor alloc] init] autorelease] animated:YES];
+        if (me) [me.navigationController pushViewController:[[[ExteriaTabEditor alloc] initWithPremium:[me->_session ownPerson].premium] autorelease] animated:YES];
     }]];
     [looks addObject:[ExteriaSettingsRow switchRowWithTitle:NSLocalizedString(@"chatset.wallpaper.blurdefault", nil) subtitle:NSLocalizedString(@"chatset.wallpaper.blurdefault.info", nil)
                                                          on:ExteriaChatFlagGet(ExteriaChatFlagBlurWallpaper) toggle:^(BOOL on) {

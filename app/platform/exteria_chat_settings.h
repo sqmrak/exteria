@@ -77,7 +77,7 @@ typedef enum {
 } ExteriaTabLayout;
 ExteriaTabLayout ExteriaTabLayoutStored(void);
 void ExteriaTabLayoutStore(ExteriaTabLayout layout);
-void ExteriaTabOrderLoad(int order[EXTERIA_TAB_SLOTS]);
+void ExteriaTabOrderLoad(int order[EXTERIA_TAB_SLOTS], BOOL premium);
 BOOL ExteriaTabOrderStore(const int order[EXTERIA_TAB_SLOTS]);
 BOOL ExteriaTabOrderIsCustom(void);
 extern NSString *const ExteriaTabOrderDidChangeNotification;

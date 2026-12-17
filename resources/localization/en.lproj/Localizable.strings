@@ -65,6 +65,22 @@
 "error.unsupported" = "This account needs an e-mail confirmation or a recovery step that Exteria does not support yet.";
 "error.unknown" = "Sign in failed: %@";
 
+"tab.news" = "News";
+"news.premium" = "You need Telegram Premium to view the news feed.";
+"news.settings" = "News settings";
+"news.compact" = "Collapse posts";
+"news.expanded" = "Expand posts";
+"news.hideMedia" = "Hide previews";
+"news.showMedia" = "Show previews";
+"news.startAdded" = "Open Added first";
+"news.startForYou" = "Open For You first";
+"news.layout" = "News, Chats, Settings, Profile";
+"news.layout.calls" = "Calls, News, Chats, Settings";
+"news.forYou" = "For You";
+"news.added" = "Added";
+"news.refresh" = "Refresh";
+"news.empty" = "No posts yet";
+"news.open" = "Open post";
 "tab.chats" = "Chats";
 "tab.contacts" = "Contacts";
 "tab.calls" = "Calls";

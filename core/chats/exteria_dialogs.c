@@ -245,6 +245,10 @@ static void read_send_ban(exteria_dialog_row *row, const exteria_tl_value *chat)
     }
 }
 
+const exteria_tl_value *exteria_dialog_chat_photo(const exteria_tl_value *chats, int64_t id) {
+    return exteria_tl_get(find_entity(chats, id), "photo");
+}
+
 static void fill_chat(exteria_dialog_row *row, const exteria_tl_value *chats) {
     const exteria_tl_value *chat = find_entity(chats, row->peer_id);
     row->kind = row->peer_kind == 3 ? EXTERIA_DIALOG_CHANNEL : EXTERIA_DIALOG_GROUP;

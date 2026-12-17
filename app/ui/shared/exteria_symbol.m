@@ -119,6 +119,7 @@ static NSString *ExteriaAppleSymbolMaskName(ExteriaSymbol symbol) {
     case ExteriaSymbolQrMini: return @"apple-glyph-qr";
     case ExteriaSymbolBell: return @"apple-glyph-bell";
     case ExteriaSymbolEye: return @"apple-glyph-eye";
+    case ExteriaSymbolNews: return @"tab-news";
     case ExteriaSymbolApps: return @"apple-glyph-apps";
     case ExteriaSymbolFingerprint: return @"apple-glyph-fingerprint";
     case ExteriaSymbolCrop: return @"apple-glyph-crop";
@@ -245,6 +246,7 @@ static NSString *ExteriaSymbolMaskName(ExteriaSymbol symbol) {
     case ExteriaSymbolBroom: return @"symbol_broom";
     case ExteriaSymbolBack: return @"symbol_back";
     case ExteriaSymbolExternalLink: return @"symbol_externallink";
+    case ExteriaSymbolNews: return @"tab-news";
     case ExteriaSymbolApps: return @"symbol_apps";
     case ExteriaSymbolCopy: return @"symbol_copy";
     case ExteriaSymbolFingerprint: return @"symbol_fingerprint";
