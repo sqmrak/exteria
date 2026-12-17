@@ -1304,6 +1304,9 @@
 "poll.answers.few" = "%d answers";
 "poll.answers.other" = "%d answers";
 "poll.closed" = "This poll is closed";
+"article.read" = "Read article";
+"article.title" = "Article";
+"article.partial" = "Only part of this article is available.";
 "poll.failed" = "The vote was not taken";
 "chat.select.range" = "Select everything between";
 "chatset.forwarddate" = "Date in the header of a forwarded message";

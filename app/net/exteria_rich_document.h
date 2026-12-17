@@ -40,6 +40,8 @@
     NSArray *_blocks;
     BOOL _rtl;
     BOOL _truncated;
+    BOOL _partial;
+    NSString *_pageURL;
 }
 /* nil when the message has no article, or none of its blocks can be shown */
 + (ExteriaRichDocument *)documentOfMessage:(const exteria_tl_value *)message;
@@ -47,4 +49,6 @@
 @property (nonatomic, readonly) BOOL rtl;
 /* the article was longer than the bounds of the reader, and its end is not shown */
 @property (nonatomic, readonly) BOOL truncated;
+@property (nonatomic, readonly) BOOL partial;
+@property (nonatomic, readonly) NSString *pageURL;
 @end

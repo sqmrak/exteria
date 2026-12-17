@@ -367,6 +367,8 @@ typedef void (^ExteriaSearchCompletion)(NSArray *dialogs, int32_t nextRate, NSSt
 /* the same with an effect (zero for none) */
 - (void)sendText:(NSString *)text entities:(NSArray *)entities toDialog:(ExteriaDialog *)dialog randomId:(long long)randomId replyTo:(int32_t)replyTo quote:(NSString *)quote quoteOffset:(int32_t)quoteOffset silent:(BOOL)silent effect:(long long)effect completion:(ExteriaSendCompletion)completion;
 /* the effects a message of a private chat can go with, as ExteriaMessageEffect items in the order of the server; asked once and kept for the session */
+- (void)loadArticle:(int32_t)messageId dialog:(ExteriaDialog *)dialog pageURL:(NSString *)pageURL
+         completion:(void (^)(ExteriaRichDocument *document, NSString *errorName))completion;
 - (void)loadMessageEffects:(void (^)(NSArray *effects, NSString *errorName))completion;
 - (void)sendSticker:(ExteriaMedia *)sticker toDialog:(ExteriaDialog *)dialog randomId:(long long)randomId completion:(ExteriaSendCompletion)completion;
 /* sends a recorded file as a voice note or a round video: the file goes up in parts, then the message names it */

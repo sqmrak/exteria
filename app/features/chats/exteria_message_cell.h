@@ -67,6 +67,7 @@
 - (void)messageCell:(ExteriaMessageCell *)cell didTapCode:(ExteriaTextEntity *)entity;
 /* a tap on a collapsed quote that is longer than its fold; quote is the offset where its entity starts, and the chat folds or opens it */
 - (void)messageCell:(ExteriaMessageCell *)cell didToggleQuote:(NSUInteger)quote;
+- (void)messageCellDidOpenArticle:(ExteriaMessageCell *)cell;
 /* a tap on the summary of a details block of an article, by block index; the chat opens or closes it */
 - (void)messageCell:(ExteriaMessageCell *)cell didToggleArticleDetails:(NSUInteger)block;
 /* a tap on a picture, a video or a map of an article, by its media index in the article */

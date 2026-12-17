@@ -1,4 +1,5 @@
 #import "exteria_rich_document.h"
+#include "exteria_tl_ids.h"
 
 #import "exteria_message.h"
 
@@ -56,10 +57,11 @@
 
 @synthesize blocks = _blocks;
 @synthesize rtl = _rtl;
-@synthesize truncated = _truncated;
+@synthesize truncated = _truncated, partial = _partial, pageURL = _pageURL;
 
 + (ExteriaRichDocument *)documentOfMessage:(const exteria_tl_value *)message {
-    if (!message || !exteria_tl_get(message, "rich_message")) return nil;
+    const exteria_tl_value *content = exteria_rich_content(message);
+    if (!content) return nil;
     /* a few hundred kilobytes at most, so it lives on the heap and only while it is read */
     exteria_rich_doc *doc = calloc(1, sizeof(*doc));
     if (!doc) return nil;
@@ -79,6 +81,14 @@
     if (blocks.count) {
         document = [[[ExteriaRichDocument alloc] init] autorelease];
         document->_blocks = [blocks copy];
+        document->_partial = exteria_tl_has(content, "part");
+        if (exteria_tl_is(content, EXTERIA_TL_ID_page)) {
+            const uint8_t *url;
+            size_t length;
+            if (exteria_tl_get_bytes(content, "url", &url, &length) == EXTERIA_OK && length && length <= 4096 && !memchr(url, 0, length))
+                document->_pageURL = [[NSString alloc] initWithBytes:url length:length encoding:NSUTF8StringEncoding];
+            if (!document->_pageURL) return nil;
+        }
         document->_rtl = doc->rtl != 0;
         document->_truncated = doc->truncated != 0;
         if (doc->truncated) NSLog(@"exteria: article cut at %u blocks, %u bytes of text", (unsigned)doc->block_count, (unsigned)doc->text_length);
@@ -89,6 +99,7 @@
 
 - (void)dealloc {
     [_blocks release];
+    [_pageURL release];
     [super dealloc];
 }
 

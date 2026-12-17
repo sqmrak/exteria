@@ -1,4 +1,5 @@
 #import "exteria_chat_item.h"
+#import "exteria_rich_document.h"
 #import "exteria_album_layout.h"
 #import "exteria_platform.h"
 
@@ -138,7 +139,7 @@
 @synthesize read = _read;
 @synthesize textLayout = _textLayout;
 @synthesize richLayout = _richLayout;
-@synthesize richOrigin = _richOrigin;
+@synthesize richOrigin = _richOrigin, articleFrame = _articleFrame;
 @synthesize captionAbove = _captionAbove;
 @synthesize pillLayout = _pillLayout;
 @synthesize pillShift = _pillShift;
@@ -315,7 +316,7 @@ static BOOL ExteriaSameString(NSString *a, NSString *b) {
 }
 
 - (BOOL)reflectsMessage:(ExteriaMessage *)message {
-    return _message && _message.replyTo == message.replyTo && _message.replyStory == message.replyStory && _message.sendReplyTo == message.sendReplyTo &&
+    return _message && _message.rich == message.rich && _message.replyTo == message.replyTo && _message.replyStory == message.replyStory && _message.sendReplyTo == message.sendReplyTo &&
            _message.replyPeerKind == message.replyPeerKind && _message.replyPeerId == message.replyPeerId && ExteriaSameString(_message.replyQuote, message.replyQuote) &&
            _message.forwarded == message.forwarded && _message.forwardKey == message.forwardKey &&
            _message.forwardDate == message.forwardDate && ExteriaSameString(_message.forwardName, message.forwardName) &&
@@ -1154,7 +1155,20 @@ static NSUInteger ExteriaCustomEmojiOnlyCount(ExteriaMessage *message) {
     /* the collage of pictures over a file: the content is the file's, and the pictures come above its row */
     BOOL albumed = file && _albumMessages.count > 0;
     /* an article takes the place of the words, unless a plugin replaced them, since the blocks would hide what the plugin shows */
-    ExteriaRichDocument *article = !picture && !file && !poll && textSource == _message && _message.rich && [_message.sourceText isEqualToString:_message.text] ? _message.rich : nil;
+    BOOL original = !picture && !file && !poll && textSource == _message && [_message.sourceText isEqualToString:_message.text];
+    ExteriaRichDocument *article = original ? _message.rich : nil;
+    BOOL readable = article != nil;
+    /* Instant View belongs below the original link and must not replace the sender's words */
+    if (article.pageURL) article = nil;
+    /* keep long articles out of the cell's full-height backing store */
+    if (article && (article.blocks.count > 12 || bodyText.length > 1200)) {
+        article = nil;
+        ownText = NO;
+        if (bodyText.length > 320) {
+            NSRange preview = [bodyText rangeOfComposedCharacterSequencesForRange:NSMakeRange(0, 320)];
+            bodyText = [[bodyText substringWithRange:preview] stringByAppendingString:@"…"];
+        }
+    }
     if (article) {
         hasText = NO;
         ownText = NO;
@@ -1321,8 +1335,8 @@ static NSUInteger ExteriaCustomEmojiOnlyCount(ExteriaMessage *message) {
         contentWidth = MAX(contentWidth, _richLayout.size.width);
         y += _richLayout.size.height;
         CGFloat trailing = _richLayout.trailingLineWidth;
-        if (chipsInside) {
-            /* the time is placed with the chips below */
+        if (chipsInside || readable) {
+            /* the chips or reader button own the time below the content */
         } else if (trailing >= 0 && trailing + TIME_GAP + metaWidth <= MAX(textMax, contentWidth)) {
             contentWidth = MAX(contentWidth, trailing + TIME_GAP + metaWidth);
         } else {
@@ -1346,6 +1360,12 @@ static NSUInteger ExteriaCustomEmojiOnlyCount(ExteriaMessage *message) {
         /* a bubble of a file alone keeps a row of its own for the time */
         y += META_HEIGHT - 2;
         contentWidth = MAX(contentWidth, metaWidth);
+    }
+    _articleFrame = CGRectZero;
+    if (readable) {
+        contentWidth = MAX(contentWidth, MIN(190, textMax));
+        _articleFrame = CGRectMake(PAD_X, y + 4, contentWidth, 38);
+        y += 42 + (chipsInside ? 0 : META_HEIGHT);
     }
     _reactionFrame = CGRectZero;
     if (chipsInside) {

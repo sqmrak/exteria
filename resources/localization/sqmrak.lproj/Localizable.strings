@@ -1310,6 +1310,9 @@
 "poll.answers.few" = "%d ответа";
 "poll.answers.other" = "%d ответов";
 "poll.closed" = "опрос закрыт";
+"article.read" = "читать статью";
+"article.title" = "статья";
+"article.partial" = "доступна только часть статьи.";
 "poll.failed" = "голос не принят";
 "chat.select.range" = "выбрать всё между";
 "chatset.forwarddate" = "дата в шапке пересланного сообщения";

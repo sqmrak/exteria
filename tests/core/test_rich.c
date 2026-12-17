@@ -388,9 +388,54 @@ static void test_slideshow(void) {
     free(doc);
 }
 
+static void test_instant_page_and_send(void) {
+    exteria_peer_ref peer = {1, 5, 9, 0, 0};
+    exteria_tl_value *message = obj("message"), *media = obj("messageMediaWebPage"), *web = obj("webPage");
+    exteria_tl_value *page = obj("page"), *block = wrap("pageBlockTitle", plain("Reader")), *request = NULL;
+    exteria_tl_value *answer = obj("messages.webPage");
+    exteria_rich_doc *doc = calloc(1, sizeof(*doc));
+    exteria_writer writer;
+    CHECK(doc != NULL);
+    if (!doc) return;
+    set(message, "media", media);
+    CHECK(exteria_web_page(message) == NULL);
+    set(media, "webpage", obj("webPagePending"));
+    CHECK(exteria_web_page(message) == NULL);
+    set(media, "webpage", web);
+    CHECK(exteria_web_page(message) == web);
+    CHECK_EQ_INT(exteria_rich_read(message, doc), EXTERIA_E_NOTFOUND);
+    set(web, "cached_page", page);
+    set(page, "blocks", vec_of(&block, 1));
+    set_flag(page, "rtl");
+    CHECK_EQ_INT(exteria_rich_read(message, doc), EXTERIA_OK);
+    CHECK(doc->rtl && block_text_is(doc, &doc->blocks[0], "Reader"));
+    set(answer, "webpage", web);
+    CHECK_EQ_INT(exteria_rich_read(answer, doc), EXTERIA_OK);
+    free(doc);
+    char *draft = malloc(EXTERIA_RICH_TEXT_MAX + 2);
+    CHECK(draft != NULL);
+    if (!draft) return;
+    memset(draft, 'x', EXTERIA_RICH_TEXT_MAX + 1);
+    draft[EXTERIA_RICH_TEXT_MAX + 1] = 0;
+    CHECK_EQ_INT(exteria_article_request(&arena, &peer, draft, 5, 0, &request), EXTERIA_E_ARG);
+    CHECK(!request);
+    draft[EXTERIA_RICH_TEXT_MAX] = 0;
+    CHECK_EQ_INT(exteria_article_request(&arena, &peer, draft, 5, 0, &request), EXTERIA_OK);
+    CHECK(!exteria_tl_has(request, "reply_to"));
+    free(draft);
+    CHECK_EQ_INT(exteria_article_request(&arena, &peer, "", 5, 0, &request), EXTERIA_E_ARG);
+    CHECK_EQ_INT(exteria_article_request(&arena, &peer, "# Title", 5, 7, &request), EXTERIA_OK);
+    CHECK(exteria_tl_has(request, "reply_to"));
+    CHECK(exteria_tl_is(exteria_tl_get(request, "rich_message"), EXTERIA_TL_ID_inputRichMessageMarkdown));
+    exteria_writer_init(&writer, 1024);
+    CHECK_EQ_INT(exteria_tl_encode(request, &writer, NULL), EXTERIA_OK);
+    exteria_writer_free(&writer);
+}
+
 int main(void) {
     exteria_arena_init(&arena, 8u << 20);
     test_article();
+    test_instant_page_and_send();
     test_slideshow();
     test_document();
     test_extras();

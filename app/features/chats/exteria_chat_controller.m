@@ -1,3 +1,5 @@
+#import "exteria_rich_document.h"
+#import "exteria_article_view.h"
 #import "exteria_download_log.h"
 #import "exteria_alert_view.h"
 #import "exteria_gift_detail_controller.h"
@@ -425,6 +427,7 @@ static NSString *ExteriaMessageSummary(ExteriaMessage *message);
     int32_t _scrollTarget;
     int _scrollPages;
     UILabel *_toast;
+    ExteriaArticleView *_reader;
     UIButton *_toEnd;
     /* the heart over the way down: the messages that got a reaction not seen yet, oldest last, and the count on its corner */
     UIButton *_reactionJump;
@@ -3138,6 +3141,11 @@ static NSString *ExteriaBareEmoji(NSString *emoji) {
     }
     if (viewportChanged)
         exteria_scroll_begin(&_scroll, _table.contentOffset.y, CFAbsoluteTimeGetCurrent());
+    if (_reader) {
+        _reader.frame = self.view.bounds;
+        _reader.insets = insets;
+        [_reader setNeedsLayout];
+    }
     _layingOutChat = NO;
 }
 
@@ -5681,22 +5689,63 @@ static void ExteriaRedrawTree(UIView *view) {
     [_table endUpdates];
 }
 
+- (void)messageCellDidOpenArticle:(ExteriaMessageCell *)cell {
+    ExteriaMessage *message = cell.item.message;
+    ExteriaRichDocument *document = message.rich;
+    if (!document || _reader) return;
+    [self dismissInput];
+    ExteriaWeakReference *weak = _weak;
+    ExteriaArticleView *reader = [[[ExteriaArticleView alloc] initWithDocument:document cache:_media] autorelease];
+    _reader = reader;
+    reader.closeHandler = ^{
+        ExteriaChatController *chat = weak.target;
+        if (chat) chat->_reader = nil;
+    };
+    reader.openLink = ^(NSString *link) {
+        [(ExteriaChatController *)weak.target openTappedLink:link message:message];
+    };
+    reader.openMedia = ^(ExteriaRichLayout *layout, NSUInteger index) {
+        [(ExteriaChatController *)weak.target openArticleMedia:index layout:layout message:message cell:nil];
+    };
+    reader.insets = ExteriaLayoutInsets(self);
+    reader.frame = self.view.bounds;
+    [self.view addSubview:reader];
+    if (!document.partial) return;
+    [_session loadArticle:message.messageId dialog:_dialog pageURL:document.pageURL completion:^(ExteriaRichDocument *full, NSString *error) {
+        ExteriaChatController *chat = weak.target;
+        if (!chat || chat->_reader != reader || message.rich != document) return;
+        if (error || !full) {
+            ExteriaGiftAlert(NSLocalizedString(@"article.title", nil), ExteriaGiftErrorText(error));
+            return;
+        }
+        message.rich = full;
+        [chat->_media noteMessages:[NSArray arrayWithObject:message] ofDialog:chat->_dialog];
+        [reader replaceDocument:full];
+    }];
+}
+
 /* a map of an article opens the map screen at its point; a picture or a video opens the viewer over all the pictures and videos of the article, with their captions */
 - (void)messageCell:(ExteriaMessageCell *)cell didTapArticleMedia:(NSUInteger)index {
-    ExteriaRichLayout *rich = cell.item.richLayout;
-    ExteriaMessage *message = cell.item.message;
+    [self openArticleMedia:index layout:cell.item.richLayout message:cell.item.message cell:cell];
+}
+
+- (void)openArticleMedia:(NSUInteger)index layout:(ExteriaRichLayout *)rich message:(ExteriaMessage *)message cell:(ExteriaMessageCell *)cell {
     ExteriaMedia *tapped = [rich mediaAtIndex:index];
     if (!tapped || !message) return;
     [self dismissInput];
     if (tapped.kind == EXTERIA_PREVIEW_FILE) {
         if (_openingArticleFile || !tapped.file) return;
+        if ([self isCopyProtectedMessage:message] && !ExteriaChatFlagGet(ExteriaChatFlagAyuCopyProtected)) {
+            ExteriaGiftAlert(nil, NSLocalizedString(@"chat.copy.restricted", nil));
+            return;
+        }
         _openingArticleFile = YES;
         [_media noteMessages:[NSArray arrayWithObject:message] ofDialog:_dialog];
         ExteriaWeakReference *weak = _weak;
         NSInteger messageId = message.messageId;
         /* the rich layout can be rebuilt while the file comes, so its media is not read after the wait */
         NSString *name = [[tapped.name copy] autorelease];
-        ExteriaWeakReference *source = [ExteriaWeakReference referenceTo:cell];
+        ExteriaWeakReference *source = cell ? [ExteriaWeakReference referenceTo:cell] : nil;
         NSUInteger request = [_media loadPathForFile:tapped.file size:tapped.size progress:nil completion:^(NSString *path) {
             ExteriaChatController *chat = weak.target;
             if (!chat) return;

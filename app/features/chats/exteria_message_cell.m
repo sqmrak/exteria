@@ -498,6 +498,16 @@ static void ExteriaDrawCallArrow(CGContextRef context, CGPoint origin, BOOL inco
         CGContextRestoreGState(context);
     }
     if (_item.richLayout) [_item.richLayout drawAtPoint:_item.richOrigin images:_richImages];
+    if (!CGRectIsEmpty(_item.articleFrame)) {
+        UIColor *ink = ExteriaColorBubbleLinkText(outgoing);
+        CGRect frame = _item.articleFrame;
+        UIBezierPath *path = [UIBezierPath bezierPathWithRoundedRect:frame cornerRadius:classic ? 6 : (ExteriaThemeIsApple() ? 19 : 10)];
+        [[ink colorWithAlphaComponent:0.11] setFill];
+        [path fill];
+        [ink set];
+        ExteriaDrawStringIn(NSLocalizedString(@"article.read", nil), ExteriaFontSemibold(15), CGRectInset(frame, 4, 9),
+                            ExteriaStringTailTruncate, ExteriaTextAlignmentCenter);
+    }
     if (_item.textLayout && _pickRange.length) {
         NSArray *boxes = [_item.textLayout rectsForRange:_pickRange];
         if (boxes.count) {
@@ -3496,6 +3506,10 @@ static void ExteriaSwipeTick(void) {
     NSString *url = [self linkAtBodyPoint:inBody];
     if (!_item.message.outgoing) inBody.x -= _body.tailWidth;
     /* a covered spoiler in the words, or a picture of an article under one, shows on a tap, and the whole message shows with it */
+    if (!_selecting && CGRectContainsPoint(_item.articleFrame, inBody) && [_delegate respondsToSelector:@selector(messageCellDidOpenArticle:)]) {
+        [_delegate messageCellDidOpenArticle:self];
+        return;
+    }
     CGPoint inRich = CGPointMake(inBody.x - _item.richOrigin.x, inBody.y - _item.richOrigin.y);
     NSUInteger richMedia = _item.richLayout ? [_item.richLayout mediaIndexAtPoint:inRich] : NSNotFound;
     BOOL coveredPicture = richMedia != NSNotFound && [_item.richLayout mediaAtIndex:richMedia].spoiler && !_item.richLayout.spoilersRevealed;

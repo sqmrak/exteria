@@ -404,8 +404,10 @@ static CGRect ExteriaAspectFill(CGSize image, CGRect box) {
 - (void)drawAtPoint:(CGPoint)origin images:(NSDictionary *)images {
     CGContextRef context = UIGraphicsGetCurrentContext();
     if (!context) return;
+    CGRect clip = CGContextGetClipBoundingBox(context);
     for (ExteriaRichPiece *piece in _pieces) {
         CGRect frame = CGRectOffset(piece->frame, origin.x, origin.y);
+        if (!CGRectIntersectsRect(frame, clip)) continue;
         switch (piece->kind) {
         case ExteriaRichPieceFill:
             [piece->color setFill];

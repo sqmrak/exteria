@@ -702,13 +702,59 @@ static void rich_blocks(rich_ctx *c, const exteria_tl_value *blocks, unsigned de
     for (uint32_t i = 0; i < blocks->u.vec.count && i < RICH_ITEMS_MAX; ++i) rich_block(c, blocks->u.vec.items[i], depth);
 }
 
+const exteria_tl_value *exteria_web_page(const exteria_tl_value *message) {
+    const exteria_tl_value *media, *web;
+    if (!message) return NULL;
+    if (exteria_tl_is(message, EXTERIA_TL_ID_messages_webPage)) web = exteria_tl_get(message, "webpage");
+    else {
+        media = exteria_tl_get(message, "media");
+        if (!exteria_tl_is(media, EXTERIA_TL_ID_messageMediaWebPage)) return NULL;
+        web = exteria_tl_get(media, "webpage");
+    }
+    return exteria_tl_is(web, EXTERIA_TL_ID_webPage) ? web : NULL;
+}
+
+const exteria_tl_value *exteria_rich_content(const exteria_tl_value *message) {
+    const exteria_tl_value *rich, *web, *page;
+    if (!message) return NULL;
+    rich = exteria_tl_get(message, "rich_message");
+    if (exteria_tl_is(rich, EXTERIA_TL_ID_richMessage)) return rich;
+    web = exteria_web_page(message);
+    if (!web) return NULL;
+    page = exteria_tl_get(web, "cached_page");
+    return exteria_tl_is(page, EXTERIA_TL_ID_page) ? page : NULL;
+}
+
+exteria_status exteria_article_request(exteria_arena *arena, const exteria_peer_ref *peer, const char *markdown,
+                                       int64_t random_id, int32_t reply_to, exteria_tl_value **out) {
+    exteria_tl_value *request, *input, *rich;
+    exteria_status status;
+    if (!out) return EXTERIA_E_ARG;
+    *out = NULL;
+    if (!arena || !peer || !markdown || !*markdown || strlen(markdown) > EXTERIA_RICH_TEXT_MAX ||
+        !random_id || reply_to < 0) return EXTERIA_E_ARG;
+    status = exteria_input_peer(arena, peer, &input);
+    if (status != EXTERIA_OK) return status;
+    request = exteria_tl_new_obj(arena, "messages.sendMessage");
+    rich = exteria_tl_new_obj(arena, "inputRichMessageMarkdown");
+    if (!request || !rich) return EXTERIA_E_NOMEM;
+    status = exteria_tl_set_str(arena, rich, "markdown", markdown);
+    if (status == EXTERIA_OK) status = exteria_tl_set(request, "peer", input);
+    if (status == EXTERIA_OK) status = exteria_set_reply(arena, request, peer, reply_to);
+    if (status == EXTERIA_OK) status = exteria_tl_set_str(arena, request, "message", "");
+    if (status == EXTERIA_OK) status = exteria_tl_set_i64(arena, request, "random_id", random_id);
+    if (status == EXTERIA_OK) status = exteria_tl_set(request, "rich_message", rich);
+    if (status == EXTERIA_OK) *out = request;
+    return status;
+}
+
 exteria_status exteria_rich_read(const exteria_tl_value *message, exteria_rich_doc *out) {
     const exteria_tl_value *rich;
     rich_ctx c;
     if (!out) return EXTERIA_E_ARG;
     memset(out, 0, offsetof(exteria_rich_doc, blocks));
-    rich = message ? exteria_tl_get(message, "rich_message") : NULL;
-    if (!rich || !exteria_tl_is(rich, EXTERIA_TL_ID_richMessage)) return EXTERIA_E_NOTFOUND;
+    rich = exteria_rich_content(message);
+    if (!rich) return EXTERIA_E_NOTFOUND;
     memset(&c, 0, sizeof(c));
     c.doc = out;
     c.photos = exteria_tl_get(rich, "photos");

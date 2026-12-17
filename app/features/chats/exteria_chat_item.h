@@ -158,6 +158,7 @@ CGFloat ExteriaPollVotersWidth(NSUInteger count);
     CGPoint _viaOrigin;
     CGPoint _textOrigin;
     CGPoint _richOrigin;
+    CGRect _articleFrame;
     BOOL _captionAbove;
     CGPoint _timeOrigin;
     CGSize _timeSize;
@@ -278,6 +279,7 @@ NSString *ExteriaForwardName(ExteriaMessage *message, NSDictionary *people);
 /* the article of a message that carries one, drawn in the place of its words; textLayout is nil then */
 @property (nonatomic, readonly, retain) ExteriaRichLayout *richLayout;
 @property (nonatomic, readonly) CGPoint richOrigin;
+@property (nonatomic, readonly) CGRect articleFrame;
 /* the short lines of a bubble, laid out like the text so the emoji in a name or a file name are the app's pictures too */
 @property (nonatomic, readonly, retain) ExteriaTextLayout *pillLayout;
 /* how far the centered lines sit right of the layout's own left edge; the capsule is as wide as the text, so draw back by it */

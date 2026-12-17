@@ -164,7 +164,7 @@ void ExteriaApplyMarkupsAndArticles(NSArray *messages, const exteria_tl_value *a
     for (uint32_t i = 0; i < list->u.vec.count; ++i) {
         const exteria_tl_value *value = list->u.vec.items[i];
         int32_t id = 0;
-        BOOL markup = exteria_tl_has(value, "reply_markup"), article = exteria_tl_get(value, "rich_message") != NULL;
+        BOOL markup = exteria_tl_has(value, "reply_markup"), article = exteria_rich_content(value) != NULL;
         if ((!markup && !article) || exteria_tl_get_i32(value, "id", &id) != EXTERIA_OK) continue;
         for (ExteriaMessage *message in messages) {
             if (message.messageId == id) {
@@ -1686,6 +1686,48 @@ NSMutableData *ExteriaPackSendEntities(NSArray *entities, NSMutableData **string
     }];
     [body release];
     [quoted release];
+}
+
+- (void)loadArticle:(int32_t)messageId dialog:(ExteriaDialog *)dialog pageURL:(NSString *)pageURL
+         completion:(void (^)(ExteriaRichDocument *, NSString *))completion {
+    void (^done)(ExteriaRichDocument *, NSString *) = [completion copy];
+    exteria_peer_ref peer = ExteriaPeerRefOfDialog(dialog);
+    [self invokeBuilt:^exteria_status(exteria_arena *arena, exteria_tl_value **request) {
+        *request = exteria_tl_new_obj(arena, pageURL ? "messages.getWebPage" : "messages.getRichMessage");
+        if (!*request) return EXTERIA_E_NOMEM;
+        if (pageURL) {
+            exteria_status status = exteria_tl_set_str(arena, *request, "url", pageURL.UTF8String);
+            return status == EXTERIA_OK ? exteria_tl_set_i32(arena, *request, "hash", 0) : status;
+        }
+        exteria_tl_value *input = NULL;
+        exteria_status status = exteria_input_peer(arena, &peer, &input);
+        if (status == EXTERIA_OK) status = exteria_tl_set(*request, "peer", input);
+        return status == EXTERIA_OK ? exteria_tl_set_i32(arena, *request, "id", messageId) : status;
+    } handler:^(const exteria_mt_rpc_result *result) {
+        ExteriaRichDocument *document = nil;
+        NSString *error = nil;
+        if (result->status != EXTERIA_OK) {
+            error = ExteriaRpcErrorName(result);
+            [self noteRpcError:error];
+        } else if (pageURL) {
+            document = [ExteriaRichDocument documentOfMessage:result->value];
+        } else {
+            const exteria_tl_value *items;
+            if (exteria_tl_get_vec(result->value, "messages", &items) == EXTERIA_OK) {
+                for (uint32_t i = 0; i < items->u.vec.count; ++i) {
+                    const exteria_tl_value *item = items->u.vec.items[i];
+                    int32_t identifier;
+                    if (exteria_tl_get_i32(item, "id", &identifier) == EXTERIA_OK && identifier == messageId) {
+                        document = [ExteriaRichDocument documentOfMessage:item];
+                        break;
+                    }
+                }
+            }
+        }
+        if (!document && !error) error = @"ARTICLE_UNAVAILABLE";
+        NSString *delivered = [[error copy] autorelease];
+        [self deliverMain:^{ done(document, delivered); [done release]; }];
+    }];
 }
 
 /* the list comes once per run: the effects of Telegram change rarely, and the hold on the send button must not wait for the network every time */

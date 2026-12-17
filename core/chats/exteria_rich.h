@@ -85,6 +85,11 @@ typedef struct exteria_rich_doc {
     char urls[EXTERIA_RICH_URLS_MAX];
 } exteria_rich_doc;
 
+const exteria_tl_value *exteria_web_page(const exteria_tl_value *message);
+const exteria_tl_value *exteria_rich_content(const exteria_tl_value *message);
+exteria_status exteria_article_request(exteria_arena *arena, const exteria_peer_ref *peer, const char *markdown,
+                                       int64_t random_id, int32_t reply_to, exteria_tl_value **out);
+
 /* reads the rich_message of a message; EXTERIA_E_NOTFOUND when the message has none, EXTERIA_E_MALFORMED when it has no block to show */
 exteria_status exteria_rich_read(const exteria_tl_value *message, exteria_rich_doc *out);
 
