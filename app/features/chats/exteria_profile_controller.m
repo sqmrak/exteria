@@ -365,6 +365,7 @@ static UILabel *ExteriaProfileLabel(UIColor *color, UIFont *font, NSInteger alig
     [_head addSubview:_channelCard];
 
     _info = [[ExteriaInfoCardView alloc] init];
+    _info.hoursTarget = _details;
     ExteriaWeakReference *infoMe = _weak;
     _info.copyHandler = ^{ [(ExteriaProfileController *)infoMe.target toast:NSLocalizedString(@"profile.copied", nil)]; };
     [_head addSubview:_info];
@@ -562,6 +563,7 @@ static UILabel *ExteriaProfileLabel(UIColor *color, UIFont *font, NSInteger alig
         [NSArray arrayWithObjects:NSLocalizedString(@"profile.username", nil), _person.username.length ? [@"@" stringByAppendingString:_person.username] : @"", nil],
         [NSArray arrayWithObjects:NSLocalizedString(@"profile.birthday", nil), birthday, nil], nil];
     [infoRows addObjectsFromArray:ExteriaIdentityRows(_person.userId, _person.photo)];
+    [_details insertHoursInRows:infoRows inlineRange:NO];
     [_info setRows:infoRows];
     [_info setStarsBalance:_starsImage caption:NSLocalizedString(@"profile.stars", nil)];
     _music.savedTrack = _full.music;

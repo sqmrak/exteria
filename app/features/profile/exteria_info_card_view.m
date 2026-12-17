@@ -1,4 +1,5 @@
 #import "exteria_info_card_view.h"
+#import "exteria_profile_details.h"
 
 #import <QuartzCore/QuartzCore.h>
 
@@ -15,6 +16,7 @@
 #define CODE_SIDE 48.0
 
 @interface ExteriaInfoCardView () {
+    ExteriaProfileDetails *_hoursTarget;
     NSMutableArray *_rows;
     UIView *_starsRow;
     UIImageView *_starsPicture;
@@ -25,6 +27,7 @@
 @end
 
 @implementation ExteriaInfoCardView
+@synthesize hoursTarget = _hoursTarget;
 
 @synthesize copyHandler = _copyHandler;
 @synthesize codeCaption = _codeCaption;
@@ -100,7 +103,15 @@ NSArray *ExteriaInfoMentions(NSString *text) {
         small.tag = 2;
         [row addSubview:value];
         [row addSubview:small];
-        [row addTarget:self action:@selector(copyRow:event:) forControlEvents:UIControlEventTouchUpInside];
+        if (_hoursTarget && [caption isEqualToString:NSLocalizedString(@"hours.title", nil)]) {
+            if ([text isEqualToString:NSLocalizedString(@"hours.open", nil)]) value.textColor = ExteriaColorOfRGB(0x279c56);
+            ExteriaEmojiLabel *range = ExteriaInfoLabel(ExteriaColorSecondary(), 15);
+            range.textAlignment = ExteriaTextAlignmentRight;
+            range.text = [pair objectAtIndex:2];
+            range.tag = 4;
+            [row addSubview:range];
+            [row addTarget:_hoursTarget action:@selector(schedule:) forControlEvents:UIControlEventTouchUpInside];
+        } else [row addTarget:self action:@selector(copyRow:event:) forControlEvents:UIControlEventTouchUpInside];
         if (ExteriaThemeIsApple() && _rows.count) {
             UIView *line = [[[UIView alloc] init] autorelease];
             line.tag = 13;
@@ -187,6 +198,12 @@ NSArray *ExteriaInfoMentions(NSString *text) {
         BOOL apple = ExteriaThemeIsApple();
         value.frame = CGRectMake(16, apple ? 30 : 10, textWidth, fit.height);
         caption.frame = CGRectMake(16, apple ? 11 : 10 + fit.height + 2, textWidth, 16);
+        UIView *range = [row viewWithTag:4];
+        if (range) {
+            CGFloat statusWidth = MIN(ceil(fit.width) + 6, floor(textWidth * 0.43));
+            value.frame = CGRectMake(16, value.frame.origin.y, statusWidth, fit.height);
+            range.frame = CGRectMake(16 + statusWidth, value.frame.origin.y, textWidth - statusWidth, fit.height);
+        }
         if (apple) [row viewWithTag:13].frame = CGRectMake(16, 0, width - 16, 1 / ExteriaScreenScale());
         [row viewWithTag:3].frame = CGRectMake(width - CODE_SIDE - 4, (height - CODE_SIDE) / 2, CODE_SIDE, CODE_SIDE);
         [row viewWithTag:11].frame = CGRectMake(0, 0, width, 1);

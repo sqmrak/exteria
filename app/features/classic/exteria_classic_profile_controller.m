@@ -727,6 +727,7 @@ static UIFont *ExteriaClassicInfoCaptionFont(void) { return [UIFont systemFontOf
     if (_person.phone.length) [rows addObject:[NSArray arrayWithObjects:NSLocalizedString(@"profile.phone", nil), ExteriaOwnPhoneText(_person.phone), nil]];
     if (_about.length) [rows addObject:[NSArray arrayWithObjects:NSLocalizedString(@"profile.about", nil), _about, nil]];
     if (_person.username.length) [rows addObject:[NSArray arrayWithObjects:NSLocalizedString(@"profile.username", nil), [@"@" stringByAppendingString:_person.username], nil]];
+    [_details insertHoursInRows:rows inlineRange:YES];
     if (_full.hasBirthday) {
         NSDateComponents *parts = [[[NSDateComponents alloc] init] autorelease];
         parts.day = _full.birthdayDay;
@@ -828,7 +829,9 @@ enum { SectionInfo, SectionLists, SectionSignOut, SectionCount };
     switch (indexPath.section) {
     case SectionInfo: {
         NSArray *row = [_infoRows objectAtIndex:(NSUInteger)indexPath.row];
-        [UIPasteboard generalPasteboard].string = [row objectAtIndex:1];
+        if ([[row objectAtIndex:0] isEqualToString:NSLocalizedString(@"hours.title", nil)])
+            [_details schedule:[tableView cellForRowAtIndexPath:indexPath]];
+        else [UIPasteboard generalPasteboard].string = [row objectAtIndex:1];
         break;
     }
     case SectionLists:

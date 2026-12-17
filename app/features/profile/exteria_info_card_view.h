@@ -4,6 +4,7 @@ NSArray *ExteriaInfoMentions(NSString *text);
 
 /* a card of rows, each a value over a smaller caption, such as a phone number, a bio or a username; a tap on a row
    copies its value */
+@class ExteriaProfileDetails;
 @interface ExteriaInfoCardView : UIView
 
 /* each row is an NSArray of the caption and the value; rows with an empty value are left out */
@@ -18,4 +19,5 @@ NSArray *ExteriaInfoMentions(NSString *text);
 /* runs on the main thread after a value was copied */
 @property (nonatomic, copy) void (^copyHandler)(void);
 
+@property (nonatomic, assign) ExteriaProfileDetails *hoursTarget;
 @end

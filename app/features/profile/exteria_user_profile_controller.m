@@ -275,6 +275,7 @@ static UILabel *ExteriaUserLabel(UIColor *color, UIFont *font, NSInteger alignme
     [_channelCard addTarget:self action:@selector(openChannel) forControlEvents:UIControlEventTouchUpInside];
     [_head addSubview:_channelCard];
     _info = [[ExteriaInfoCardView alloc] init];
+    _info.hoursTarget = _details;
     ExteriaWeakReference *me = _weak;
     _info.codeCaption = NSLocalizedString(@"profile.username", nil);
     _info.codeHandler = ^{ [(ExteriaUserProfileController *)me.target openCode]; };
@@ -634,6 +635,7 @@ static UIColor *ExteriaDarkenedBackdrop(uint32_t rgb) {
         [NSArray arrayWithObjects:NSLocalizedString(@"profile.birthday", nil), birthday, nil], nil];
     [infoRows addObjectsFromArray:ExteriaIdentityRows(person.userId, person.photo)];
     [_details configure:user];
+    [_details insertHoursInRows:infoRows inlineRange:NO];
     [_info setRows:infoRows];
     /* the line under the name tells that the photo is the person's own pick once the profile says so */
     [self refreshStatus];
