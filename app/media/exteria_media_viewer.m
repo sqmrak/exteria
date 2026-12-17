@@ -498,6 +498,32 @@ static char ExteriaMediaPlayerStatusContext;
     [_mute setImage:ExteriaSymbolImage(ExteriaSymbolSpeaker, 23, [UIColor whiteColor]) forState:UIControlStateNormal];
 }
 
+- (void)decodePhotoAtPath:(NSString *)path upload:(ExteriaMessage *)upload {
+    ExteriaWeakReference *weak = _weak;
+    NSUInteger generation = _generation;
+    dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+        NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
+        /* retain the upload through decoding so closing the viewer cannot unlink the JPEG */
+        NSURL *url = [NSURL fileURLWithPath:upload ? upload.localPhotoPath : path];
+        UIImage *image = [ExteriaDecodeImageAtURL(url, EXTERIA_VIEWER_PHOTO_SIDE_MAX) retain];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            ExteriaMediaViewer *viewer = weak.target;
+            if (viewer && !viewer->_closed && viewer->_generation == generation) {
+                [viewer->_spinner stopAnimating];
+                if (image) {
+                    viewer->_photoReady = YES;
+                    viewer->_image.image = image;
+                    viewer->_more.enabled = YES;
+                    viewer->_forward.enabled = viewer->_headerEdit.enabled = !upload || upload.messageId > 0;
+                    [viewer noteOpened];
+                } else [viewer failed];
+            }
+            [image release];
+        });
+        [pool drain];
+    });
+}
+
 - (void)loadCurrent {
     ++_generation;
     [_media cancelPathRequest:_request]; _request = 0;
@@ -552,6 +578,12 @@ static char ExteriaMediaPlayerStatusContext;
         return;
     }
     ExteriaMedia *content = self.shownMedia;
+    if (!content.file && !_articleMedia && !_oneTime && self.message.localPhotoPath) {
+        _image.image = self.message.localPreview;
+        [_spinner startAnimating];
+        [self decodePhotoAtPath:nil upload:self.message];
+        return;
+    }
     if (!content.file) { [self failed]; return; }
     [_spinner startAnimating];
     ExteriaWeakReference *weak = _weak;
@@ -572,20 +604,7 @@ static char ExteriaMediaPlayerStatusContext;
             if (!me || me->_closed || me->_generation != generation) return;
             me->_request = 0;
             if (!path) { [me failed]; return; }
-            dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
-                NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
-                UIImage *image = [ExteriaDecodeImageAtURL([NSURL fileURLWithPath:path], EXTERIA_VIEWER_PHOTO_SIDE_MAX) retain];
-                dispatch_async(dispatch_get_main_queue(), ^{
-                    ExteriaMediaViewer *viewer = weak.target;
-                    if (viewer && !viewer->_closed && viewer->_generation == generation) {
-                        [viewer->_spinner stopAnimating];
-                        if (image) { viewer->_photoReady = YES; viewer->_image.image = image; viewer->_more.enabled = viewer->_forward.enabled = viewer->_headerEdit.enabled = YES; [viewer noteOpened]; }
-                        else [viewer failed];
-                    }
-                    [image release];
-                });
-                [pool drain];
-            });
+            [me decodePhotoAtPath:path upload:nil];
         }];
     } else {
         if (content.previewFile) [_media loadImageForFile:content.previewFile maxSide:640 completion:^(UIImage *image) {

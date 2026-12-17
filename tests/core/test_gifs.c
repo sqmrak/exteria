@@ -113,6 +113,13 @@ static void test_picture_sources(void) {
 }
 
 static void test_viewer_kinds(void) {
+    CHECK(exteria_media_in_gallery(EXTERIA_PREVIEW_PHOTO, 0, 1, 0));
+    CHECK(exteria_media_in_gallery(EXTERIA_PREVIEW_PHOTO, 1, 0, 0));
+    CHECK(!exteria_media_in_gallery(EXTERIA_PREVIEW_PHOTO, 0, 0, 0));
+    CHECK(!exteria_media_in_gallery(EXTERIA_PREVIEW_PHOTO, 0, 1, 1));
+    CHECK(!exteria_media_in_gallery(EXTERIA_PREVIEW_PHOTO, 1, 0, 1));
+    CHECK(!exteria_media_in_gallery(EXTERIA_PREVIEW_VIDEO, 0, 1, 0));
+    CHECK(exteria_media_in_gallery(EXTERIA_PREVIEW_VIDEO, 1, 0, 0));
     CHECK(exteria_media_opens_viewer(EXTERIA_PREVIEW_PHOTO));
     CHECK(exteria_media_opens_viewer(EXTERIA_PREVIEW_VIDEO));
     CHECK(!exteria_media_opens_viewer(EXTERIA_PREVIEW_GIF));

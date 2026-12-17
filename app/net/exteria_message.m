@@ -530,6 +530,10 @@ NSArray *ExteriaTextEntities(NSString *text, const exteria_entity *entities, siz
     return message;
 }
 
+- (NSString *)localPhotoPath {
+    return _pendingSend && _pendingSend->kind == ExteriaOutgoingPhoto && !_pendingSend->viewOnce ? _pendingSend->path : nil;
+}
+
 - (UIImage *)localPreview {
     return _pendingSend && _pendingSend->preview ? _pendingSend->preview : _localPoster;
 }
@@ -540,6 +544,12 @@ NSArray *ExteriaTextEntities(NSString *text, const exteria_entity *entities, siz
     [_listenedDate release];
     [_markup release];
     [_rich release];
+    /* the gallery can still hold this upload after the server copy replaces it in the chat */
+    if (_state == ExteriaMessageStateSent && _pendingSend && _pendingSend->temporary && self.localPhotoPath) {
+        NSError *error = nil;
+        if (![[NSFileManager defaultManager] removeItemAtPath:_pendingSend->path error:&error] && error.code != NSFileNoSuchFileError)
+            NSLog(@"exteria: cannot remove sent photo: %@", error);
+    }
     [_pendingSend release];
     [_localPoster release];
     [_replyQuote release];

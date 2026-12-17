@@ -350,6 +350,11 @@ int exteria_media_uses_picture(exteria_preview_kind kind, int has_file, int has_
     return 0;
 }
 
+int exteria_media_in_gallery(exteria_preview_kind kind, int has_file, int has_local_photo, int view_once) {
+    if (view_once || !exteria_media_opens_viewer(kind)) return 0;
+    return has_file || (kind == EXTERIA_PREVIEW_PHOTO && has_local_photo);
+}
+
 int exteria_media_opens_viewer(exteria_preview_kind kind) {
     return kind == EXTERIA_PREVIEW_PHOTO || kind == EXTERIA_PREVIEW_VIDEO;
 }

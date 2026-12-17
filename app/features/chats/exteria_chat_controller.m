@@ -572,7 +572,7 @@ static NSString *ExteriaMessageSummary(ExteriaMessage *message);
     [[ExteriaRoundPlayback sharedPlayback] forgetChain:self];
     for (ExteriaMessage *message in _local) {
         ExteriaOutgoing *sent = message.pendingSend;
-        if (message.state == ExteriaMessageStateSent && sent && sent->temporary && sent->path)
+        if (message.state == ExteriaMessageStateSent && sent && sent->kind != ExteriaOutgoingPhoto && sent->temporary && sent->path)
             [[NSFileManager defaultManager] removeItemAtPath:sent->path error:NULL];
         if (message.state == ExteriaMessageStateFailed) [_session keepUnsentMessage:message forDialog:_dialog];
     }
@@ -8627,7 +8627,7 @@ static UIImage *ExteriaRoundTorchImage(UIColor *color) {
         [[NSNotificationCenter defaultCenter] postNotificationName:ExteriaMessageDidSendNotification object:_session];
         if (message.sendEffect) [self playMessageEffect:message.sendEffect];
         ExteriaOutgoing *sent = message.pendingSend;
-        if (sent && sent->temporary && sent->path && (sent->viewOnce || sent->kind == ExteriaOutgoingPhoto))
+        if (sent && sent->temporary && sent->path && sent->viewOnce)
             [[NSFileManager defaultManager] removeItemAtPath:sent->path error:NULL];
         /* the server's copy may have arrived already */
         ExteriaMessage *server = messageId > 0 ? [_server objectForKey:[NSNumber numberWithInt:messageId]] : nil;
@@ -8844,7 +8844,7 @@ static UIImage *ExteriaRoundTorchImage(UIColor *color) {
         /* an album brings all its pictures, in order */
         for (ExteriaMessage *message in (item.albumMessages ? item.albumMessages : (item.message ? [NSArray arrayWithObject:item.message] : nil))) {
             exteria_preview_kind kind = message.media.kind;
-            if (message.media.file && exteria_media_opens_viewer(kind) && !message.media.viewOnce) [messages addObject:message];
+            if (exteria_media_in_gallery(kind, message.media.file != nil, message.localPhotoPath != nil, message.media.viewOnce)) [messages addObject:message];
         }
     }
     /* the cell may still hold the message of a list that was rebuilt since, so the viewer is given the copy that is in the list */

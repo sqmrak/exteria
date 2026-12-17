@@ -288,6 +288,7 @@ typedef enum {
 @property (nonatomic, retain) UIImage *localPoster;
 /* what the bubble shows for a picture of ours while the server has none: the picture of the send, or the poster kept after it */
 - (UIImage *)localPreview;
+- (NSString *)localPhotoPath;
 + (ExteriaMessage *)pendingText:(NSString *)text randomId:(long long)randomId date:(int32_t)date;
 /* with the custom emoji entities the person typed, so the pending bubble draws them as the server's copy will */
 + (ExteriaMessage *)pendingText:(NSString *)text entities:(NSArray *)entities randomId:(long long)randomId date:(int32_t)date;

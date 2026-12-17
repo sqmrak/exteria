@@ -66,6 +66,7 @@ int exteria_media_uses_picture(exteria_preview_kind kind, int has_file, int has_
 
 /* animations play inside the message and stay out of the photo and video gallery */
 int exteria_media_opens_viewer(exteria_preview_kind kind);
+int exteria_media_in_gallery(exteria_preview_kind kind, int has_file, int has_local_photo, int view_once);
 
 /* reads the media of a message and says what it is; a media whose file cannot be fetched (no usable reference, an
    unknown constructor) still names its kind with a source of none */
