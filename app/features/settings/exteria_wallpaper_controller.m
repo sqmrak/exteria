@@ -148,7 +148,7 @@
     _preview.heightHandler = ^{ [(ExteriaWallpaperController *)previewWeak.target updateRowHeights]; };
     [_picker release];
     _picker = nil;
-    if (!_peerId && !ExteriaThemeIsApple()) {
+    if (!_peerId) {
         /* the classic look keeps the square with metal discs; the modern one has the expressive editor */
         _picker = ExteriaThemeIsClassic() ? (UIControl<ExteriaTintControl> *)[[ExteriaTintPicker alloc] init] : (UIControl<ExteriaTintControl> *)[[ExteriaTintEditor alloc] init];
         [_picker addTarget:self action:@selector(tintCommitted:) forControlEvents:UIControlEventTouchUpInside];
@@ -434,9 +434,8 @@ static NSUInteger ExteriaChosenPreset(ExteriaWallpaperSetting stored) {
     ExteriaSettingsRow *picture = [ExteriaSettingsRow viewRowWithView:preview height:^CGFloat(CGFloat width) { return [preview heightForWidth:width]; }];
     [sections addObject:[ExteriaSettingsSection sectionWithHeader:nil footer:nil rows:[NSArray arrayWithObject:picture]]];
 
-    if (tabbed) {
-        /* the purple of the app until a color is picked; the wallpaper does not give the app its color */
-        float hue = 286, saturation = 0.6f, brightness = 1;
+    if (_picker) {
+        float hue = ExteriaThemeIsApple() ? 210 : 286, saturation = ExteriaThemeIsApple() ? 1 : 0.6f, brightness = 1;
         ExteriaThemeStoredCustomTint(&hue, &saturation, &brightness);
         _picker.hue = hue;
         _picker.saturation = saturation;

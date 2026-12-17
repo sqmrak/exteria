@@ -223,28 +223,37 @@ void ExteriaThemeStoreOLED(BOOL enabled) {
     if (![[NSUserDefaults standardUserDefaults] synchronize]) NSLog(@"exteria: oled theme choice was not saved");
 }
 
+static NSString *tint_key(NSString *key) {
+    return ExteriaApple ? [key stringByAppendingString:@".apple"] : key;
+}
+
+UIColor *ExteriaAppleCustomAccent(void) {
+    if (!ExteriaApple || !ExteriaCustomTint) return nil;
+    return ExteriaThemeCustomTintColor(ExteriaTintShift + EXTERIA_PALETTE_HUE, ExteriaTintScale * EXTERIA_PALETTE_SATURATION, ExteriaTintBrightness);
+}
+
 BOOL ExteriaThemeStoredCustomTint(float *hue, float *saturation, float *brightness) {
     NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-    if (![defaults boolForKey:ExteriaCustomTintOnKey]) return NO;
-    if (hue) *hue = [defaults floatForKey:ExteriaCustomTintHueKey];
-    if (saturation) *saturation = [defaults floatForKey:ExteriaCustomTintSaturationKey];
-    if (brightness) *brightness = [defaults objectForKey:ExteriaCustomTintBrightnessKey] ? MIN(1, MAX(0, [defaults floatForKey:ExteriaCustomTintBrightnessKey])) : 1;
+    if (![defaults boolForKey:tint_key(ExteriaCustomTintOnKey)]) return NO;
+    if (hue) *hue = [defaults floatForKey:tint_key(ExteriaCustomTintHueKey)];
+    if (saturation) *saturation = [defaults floatForKey:tint_key(ExteriaCustomTintSaturationKey)];
+    if (brightness) *brightness = [defaults objectForKey:tint_key(ExteriaCustomTintBrightnessKey)] ? MIN(1, MAX(0, [defaults floatForKey:tint_key(ExteriaCustomTintBrightnessKey)])) : 1;
     return YES;
 }
 
 void ExteriaThemeStoreCustomTint(float hue, float saturation, float brightness) {
     NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-    [defaults setBool:YES forKey:ExteriaCustomTintOnKey];
-    [defaults setFloat:fmodf(fmodf(hue, 360) + 360, 360) forKey:ExteriaCustomTintHueKey];
-    [defaults setFloat:MIN(1, MAX(0, saturation)) forKey:ExteriaCustomTintSaturationKey];
-    [defaults setFloat:MIN(1, MAX(0, brightness)) forKey:ExteriaCustomTintBrightnessKey];
+    [defaults setBool:YES forKey:tint_key(ExteriaCustomTintOnKey)];
+    [defaults setFloat:fmodf(fmodf(hue, 360) + 360, 360) forKey:tint_key(ExteriaCustomTintHueKey)];
+    [defaults setFloat:MIN(1, MAX(0, saturation)) forKey:tint_key(ExteriaCustomTintSaturationKey)];
+    [defaults setFloat:MIN(1, MAX(0, brightness)) forKey:tint_key(ExteriaCustomTintBrightnessKey)];
     if (![defaults synchronize]) NSLog(@"exteria: the custom color was not saved");
 }
 
 UIColor *ExteriaThemeCustomTintColor(float hue, float saturation, float brightness) {
     CGFloat red, green, blue;
     /* the light accent of the palette: value 0.745 */
-    ExteriaHSVToRGB(hue, saturation, 0.745 * MIN(1, MAX(0, brightness)), &red, &green, &blue);
+    ExteriaHSVToRGB(hue, saturation, (ExteriaApple ? 1 : 0.745) * MIN(1, MAX(0, brightness)), &red, &green, &blue);
     return [UIColor colorWithRed:red green:green blue:blue alpha:1];
 }
 
@@ -282,13 +291,13 @@ void ExteriaThemeApplyStored(void) {
     ExteriaOLED = [[NSUserDefaults standardUserDefaults] boolForKey:@"exteria.theme.oled"];
     ExteriaTintScale = 1;
     float customHue = 0, customSaturation = 0, customBrightness = 1;
-    ExteriaCustomTint = !ExteriaApple && ExteriaThemeStoredCustomTint(&customHue, &customSaturation, &customBrightness);
+    ExteriaCustomTint = ExteriaThemeStoredCustomTint(&customHue, &customSaturation, &customBrightness);
     if (ExteriaCustomTint) {
         ExteriaTintBrightness = customBrightness;
         ExteriaTintShift = (CGFloat)customHue - EXTERIA_PALETTE_HUE;
         ExteriaTintScale = (CGFloat)customSaturation / EXTERIA_PALETTE_SATURATION;
     }
-    if (ExteriaApple || (!ExteriaClassic && ExteriaImportedThemeSelected(ExteriaDark))) {
+    if (!ExteriaApple && !ExteriaClassic && ExteriaImportedThemeSelected(ExteriaDark)) {
         ExteriaTintShift = 0;
         ExteriaTintScale = 1;
         ExteriaTintBrightness = 1;

@@ -145,6 +145,12 @@ void ExteriaImportedThemeReload(BOOL dark) {
 
 UIColor *ExteriaImportedThemeColor(const char *key) {
     if (ExteriaImportedThemeIsSuspended() || ExteriaThemeIsClassic()) return nil;
+    if (key && (!strcmp(key, "list.accent") || !strcmp(key, "root.navBar.button") ||
+                !strcmp(key, "root.tabBar.selectedIcon") || !strcmp(key, "root.tabBar.selectedText") ||
+                !strcmp(key, "root.tabBar.badgeBackground") || !strcmp(key, "chat.message.outgoing.bubble.withWp.bg"))) {
+        UIColor *accent = ExteriaAppleCustomAccent();
+        if (accent) return accent;
+    }
     pthread_mutex_lock(&ExteriaImportedLock);
     const char *value = exteria_tgios_get(ExteriaImportedActive, key);
     uint32_t argb;
