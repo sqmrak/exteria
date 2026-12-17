@@ -151,6 +151,7 @@
     BOOL _started;
     BOOL _stopping;
     BOOL _connected;
+    BOOL _updatingDialogs;
     BOOL _tunneled;
     /* main thread: the completions waiting on the own profile request that is in flight */
     NSMutableArray *_selfWaiters;
@@ -159,6 +160,8 @@
     exteria_client _client;
     BOOL _clientLive;
     BOOL _linkReported;
+    BOOL _updatingReported;
+    uint64_t _failedDialogsRx;
     exteria_mt_socket _socket;
     exteria_store *_store;
     int32_t _dc;
@@ -222,6 +225,7 @@ NSString *const ExteriaSessionDialogsUpdatedNotification = @"ExteriaSessionDialo
 
 @synthesize delegate = _delegate;
 @synthesize connected = _connected;
+@synthesize updatingDialogs = _updatingDialogs;
 @synthesize tunneled = _tunneled;
 @synthesize callDelegate = _callDelegate;
 @synthesize groupCallDelegate = _groupCallDelegate;
@@ -827,6 +831,8 @@ static NSString *ExteriaMachineName(void) {
             error = ExteriaRpcErrorName(result);
             if (strcmp(method, "messages.getDialogs") == 0) {
                 error = ExteriaDownloadErrorName(result);
+                if (_clientLive && ([error isEqualToString:@"TIMEOUT"] || [error isEqualToString:@"OFFLINE"]))
+                    _failedDialogsRx = _client.mt.last_rx_ms;
                 [self rememberFolderFloodError:error];
             }
         } else {
@@ -1806,11 +1812,13 @@ static void ExteriaAuthChanged(void *ctx, exteria_auth_state state, exteria_stat
 }
 
 /* worker only: tells the main thread when the link starts or stops working */
-- (void)reportLink:(BOOL)works {
-    if (works == _linkReported) return;
+- (void)reportLink:(BOOL)works updating:(BOOL)updating {
+    if (works == _linkReported && updating == _updatingReported) return;
+    _updatingReported = updating;
     _linkReported = works;
     dispatch_async(dispatch_get_main_queue(), ^{
         _connected = works;
+        _updatingDialogs = updating;
         [[NSNotificationCenter defaultCenter] postNotificationName:ExteriaSessionConnectionDidChangeNotification object:self];
     });
 }
@@ -1970,7 +1978,10 @@ static void ExteriaAuthChanged(void *ctx, exteria_auth_state state, exteria_stat
            counts as a link that works */
         BOOL linkWorks = _clientLive && _socket.fd >= 0 && _client.mt.state == EXTERIA_MT_CLIENT_READY && exteria_mt_client_heard(&_client.mt);
         if (linkWorks) _failures = 0;
-        [self reportLink:linkWorks];
+        /* a lost VPN can leave the socket open and heard set until the pong timeout */
+        if (!linkWorks || _client.mt.last_rx_ms != _failedDialogsRx) _failedDialogsRx = 0;
+        BOOL waiting = linkWorks && (_client.sync_id || _client.sync_retry || _syncRetryAt);
+        [self reportLink:linkWorks && !_failedDialogsRx updating:waiting];
         if (next > POLL_CAP_MS) next = POLL_CAP_MS;
         if (_wantLink && _socket.fd < 0) {
             now = ExteriaNowMs();

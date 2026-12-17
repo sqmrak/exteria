@@ -118,7 +118,7 @@
     BOOL linked = _session.connected;
     BOOL connecting = _showsConnection && !linked;
     BOOL fresh = _loadedAt && ![_loadedAt isEqualToDate:[NSDate distantPast]];
-    BOOL updating = _showsConnection && linked && _loading && !fresh;
+    BOOL updating = _showsConnection && linked && (_session.updatingDialogs || (_loading && !fresh));
     _titleLabel.updating = updating;
     _titleLabel.connecting = connecting || updating;
     if (!connecting && !updating) _titleLabel.text = _heading;

@@ -410,7 +410,7 @@
     BOOL linked = _session.connected;
     /* a list kept from the last run (distantPast) or marked stale is on screen, but it is old until the server answers */
     BOOL fresh = _loadedAt && ![_loadedAt isEqualToDate:[NSDate distantPast]];
-    BOOL updating = linked && _loading && !fresh;
+    BOOL updating = linked && (_session.updatingDialogs || (_loading && !fresh));
     if (_folderId != 0 || _selection || (linked && !updating)) {
         self.navigationItem.titleView = nil;
         return;

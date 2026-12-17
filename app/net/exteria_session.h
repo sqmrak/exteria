@@ -195,6 +195,7 @@ extern NSString *const ExteriaOwnProfileDidChangeNotification;
 /* main thread only: whether the link is up and the server has answered on it since it was opened; screens show
    a connecting title while it is NO */
 @property (nonatomic, readonly) BOOL connected;
+@property (nonatomic, readonly) BOOL updatingDialogs;
 /* any thread: whether the last link was opened through the Shiro tunnel. a stream of the tunnel is a local socket pair, which the system cannot keep alive for the
    network, so ios 5 and 6 let the app sleep with nothing to wake it unless the notifier plays its silence */
 @property (atomic, readonly) BOOL tunneled;
