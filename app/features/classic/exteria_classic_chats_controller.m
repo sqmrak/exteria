@@ -8,6 +8,7 @@
 #import "exteria_alert.h"
 #import "exteria_folder_tabs.h"
 #import "exteria_chat_settings.h"
+#include "exteria_scroll.h"
 #import "exteria_chat_controller.h"
 #import "exteria_chat_peek.h"
 #import "exteria_force_touch.h"
@@ -685,7 +686,7 @@
         if (hideVpn) self.navigationItem.rightBarButtonItems = [NSArray arrayWithObject:dots];
         else self.navigationItem.rightBarButtonItems = [NSArray arrayWithObjects:dots, [[[ExteriaShiroBarItem alloc] initWithShiro:_session.shiro host:self] autorelease], nil];
     }
-    BOOL hideSearch = ExteriaChatFlagGet(ExteriaChatFlagHideSearchBar);
+    BOOL hideSearch = !ExteriaChatSearchVisible();
     _search.hidden = hideSearch;
     _searchButton.hidden = hideSearch;
     if (_header) [self layoutHeader];
@@ -760,6 +761,14 @@
     if (_boys) [self.tableView bringSubviewToFront:_boys];
     if (_snow) [self.tableView bringSubviewToFront:_snow];
     if (_foxes) [self.tableView bringSubviewToFront:_foxes];
+}
+
+- (void)scrollViewDidEndDragging:(UIScrollView *)scrollView willDecelerate:(BOOL)decelerate {
+    (void)decelerate;
+    if (_folderId || _selection || !_search.hidden) return;
+    CGFloat end = scrollView.contentOffset.y + scrollView.contentInset.top;
+    if (exteria_scroll_reveals_search(end, scrollView.panGestureRecognizer.state == UIGestureRecognizerStateCancelled) && ExteriaRevealChatSearch())
+        [self syncChromeWithSettings];
 }
 
 - (void)scrollViewDidScroll:(UIScrollView *)scrollView {

@@ -279,6 +279,9 @@ static void follows_a_moving_end(void) {
 }
 
 static void archive_requires_a_completed_pull_from_top(void) {
+    CHECK(exteria_scroll_reveals_search(-24, 0));
+    CHECK(!exteria_scroll_reveals_search(-23, 0));
+    CHECK(!exteria_scroll_reveals_search(-48, 1));
     CHECK(exteria_scroll_opens_archive(0, -48, 0));
     CHECK(exteria_scroll_opens_archive(1, -60, 0));
     CHECK(!exteria_scroll_opens_archive(0, -47, 0));

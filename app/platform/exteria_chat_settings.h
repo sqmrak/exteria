@@ -270,6 +270,8 @@ void ExteriaArchiveSetHidden(BOOL hidden);
 void ExteriaChatSettingsForgetCached(void);
 /* whether the account has Premium as far as the client is concerned: the server says so, or the person turned on the local Premium */
 BOOL ExteriaPremiumEffective(BOOL serverPremium);
+BOOL ExteriaChatSearchVisible(void);
+BOOL ExteriaRevealChatSearch(void);
 BOOL ExteriaChatFlagGet(ExteriaChatFlag flag);
 void ExteriaChatFlagSet(ExteriaChatFlag flag, BOOL on);
 

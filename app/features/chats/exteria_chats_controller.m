@@ -60,10 +60,6 @@
 /* the room above the folders when the field of search is hidden */
 #define HEADER_HEIGHT_NO_SEARCH 6.0
 
-static CGFloat ExteriaChatsHeaderTop(void) {
-    return ExteriaChatFlagGet(ExteriaChatFlagHideSearchBar) ? HEADER_HEIGHT_NO_SEARCH : HEADER_HEIGHT;
-}
-
 @interface ExteriaChatsController () <ExteriaDialogCellDelegate, UIAlertViewDelegate> {
     ExteriaWeakReference *_badgeWeak;
     int32_t _folderId;
@@ -706,7 +702,8 @@ static void ExteriaChatsBarSurface(UIButton *button) {
     CGFloat width = self.table.bounds.size.width;
     CGRect frame = _header.frame;
     CGFloat promptHeight = [_prompt heightForWidth:width];
-    CGFloat top = ExteriaChatsHeaderTop();
+    BOOL hideSearch = (_folderId || self.showsBack) ? ExteriaChatFlagGet(ExteriaChatFlagHideSearchBar) : !ExteriaChatSearchVisible();
+    CGFloat top = hideSearch ? HEADER_HEIGHT_NO_SEARCH : HEADER_HEIGHT;
     CGFloat player = _miniPlayer.showing ? [ExteriaMiniPlayer height] : 0;
     CGFloat height = top + player + _folders.height + _stories.height + (promptHeight > 0 ? promptHeight + 8 : 0);
     if (frame.size.width != width || frame.size.height != height) {
@@ -717,7 +714,7 @@ static void ExteriaChatsBarSurface(UIButton *button) {
     }
     CGFloat margin = ExteriaThemeIsApple() ? 16 : 14;
     _search.frame = CGRectMake(margin, 4, width - 2 * margin, SEARCH_HEIGHT);
-    _search.hidden = ExteriaChatFlagGet(ExteriaChatFlagHideSearchBar);
+    _search.hidden = hideSearch;
     _miniPlayer.frame = CGRectMake(0, top, width, player);
     _folders.frame = CGRectMake(0, top + player, width, _folders.height);
     [_stories layoutInWidth:width];
@@ -1358,11 +1355,15 @@ static NSString *ExteriaDialogRowKey(ExteriaDialog *dialog) {
 
 - (void)scrollViewDidEndDragging:(UIScrollView *)scrollView willDecelerate:(BOOL)decelerate {
     [super scrollViewDidEndDragging:scrollView willDecelerate:decelerate];
-    if (scrollView != self.table || _folderId || self.showsBack || _folders.selectedFolder.folderId ||
+    if (scrollView != self.table || _folderId || self.showsBack ||
         self.navigationController.topViewController != self) return;
     CGFloat end = scrollView.contentOffset.y + scrollView.contentInset.top;
     BOOL cancelled = scrollView.panGestureRecognizer.state == UIGestureRecognizerStateCancelled;
-    if (exteria_scroll_opens_archive(_archivePullStart, end, cancelled)) [self openArchive:nil];
+    if (exteria_scroll_reveals_search(end, cancelled) && ExteriaRevealChatSearch()) {
+        [self.view setNeedsLayout];
+        return;
+    }
+    if (!_folders.selectedFolder.folderId && exteria_scroll_opens_archive(_archivePullStart, end, cancelled)) [self openArchive:nil];
 }
 
 - (void)viewDidAppear:(BOOL)animated {

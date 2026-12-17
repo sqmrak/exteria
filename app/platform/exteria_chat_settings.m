@@ -417,6 +417,19 @@ static const struct { NSString *key; BOOL fallback; } ExteriaChatFlagTable[Exter
     [ExteriaChatFlagBlurWallpaper] = {@"exteria.chat.blurwallpaper", YES},
 };
 
+/* the first pull reveals search across tabs and themes until the process exits */
+static BOOL ExteriaSearchRevealed;
+
+BOOL ExteriaChatSearchVisible(void) {
+    return ExteriaSearchRevealed && !ExteriaChatFlagGet(ExteriaChatFlagHideSearchBar);
+}
+
+BOOL ExteriaRevealChatSearch(void) {
+    if (ExteriaSearchRevealed || ExteriaChatFlagGet(ExteriaChatFlagHideSearchBar)) return NO;
+    ExteriaSearchRevealed = YES;
+    return YES;
+}
+
 BOOL ExteriaChatFlagGet(ExteriaChatFlag flag) {
     if ((NSUInteger)flag >= ExteriaChatFlagCount) return NO;
     return ExteriaStoredFlag(ExteriaChatFlagTable[flag].key, ExteriaChatFlagTable[flag].fallback);

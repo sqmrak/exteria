@@ -24,6 +24,10 @@ static inline double exteria_scroll_readable_height(double height, double inset,
     return height > cover ? height - cover : 0;
 }
 
+static inline int exteria_scroll_reveals_search(double end, int cancelled) {
+    return !cancelled && end <= -24.0;
+}
+
 /* open the archive only on a completed pull that began at the top of the list */
 static inline int exteria_scroll_opens_archive(double start, double end, int cancelled) {
     return !cancelled && start <= 1.0 && end <= -48.0;
