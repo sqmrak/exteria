@@ -218,9 +218,10 @@
     [_session loadHistoryOfDialog:_dialog beforeId:0 limit:PEEK_COUNT completion:^(NSArray *messages, NSDictionary *people, NSString *error) {
         ExteriaChatPeek *peek = weak.target;
         if (!peek) return;
-        peek->_networkFinished = messages != nil;
-        if (messages) [peek showMessages:messages people:people];
-        else {
+        if (messages) {
+            [peek showMessages:messages people:people];
+            peek->_networkFinished = YES;
+        } else {
             NSLog(@"exteria: chat preview failed: %@", error);
             if (!peek->_items.count) peek->_status.text = NSLocalizedString(@"peek.error", nil);
         }
@@ -241,18 +242,50 @@ static NSArray *ExteriaPeekOrdered(NSArray *messages) {
     return items;
 }
 - (void)showMessages:(NSArray *)messages people:(NSDictionary *)people {
+    NSArray *visible = _table.indexPathsForVisibleRows;
+    NSIndexPath *first = visible.count ? [visible objectAtIndex:0] : nil;
+    BOOL reading = first && (_table.dragging || _table.decelerating || _table.contentOffset.y + _table.bounds.size.height < _table.contentSize.height - 2);
+    int32_t anchor = reading ? ((ExteriaChatItem *)[_items objectAtIndex:first.row]).message.messageId : 0;
+    CGFloat delta = reading ? _table.contentOffset.y - [_table rectForRowAtIndexPath:first].origin.y : 0;
     NSArray *ordered = ExteriaPeekOrdered(messages);
     NSUInteger start = ordered.count > PEEK_COUNT ? ordered.count - PEEK_COUNT : 0;
     NSArray *shown = [ordered subarrayWithRange:NSMakeRange(start, ordered.count - start)];
-    [_people release]; _people = [people mutableCopy];
-    _oldestId = shown.count ? [(ExteriaMessage *)[shown objectAtIndex:0] messageId] : 0;
+    /* keep the cached rows above the first network page while the reader is on one of them */
+    int32_t oldest = shown.count ? [(ExteriaMessage *)[shown objectAtIndex:0] messageId] : 0;
+    NSMutableArray *prefix = nil;
+    if (anchor && anchor < oldest) {
+        prefix = [NSMutableArray array];
+        for (ExteriaChatItem *item in _items) {
+            if (item.message.messageId >= oldest) break;
+            [prefix addObject:item];
+        }
+    }
+    [_people release]; _people = people ? [people mutableCopy] : [[NSMutableDictionary alloc] init];
+    if (!prefix.count) _oldestId = oldest;
     _reachedStart = NO;
     _pages = 0;
-    [_items release]; _items = [[self itemsForMessages:shown people:_people] copy];
+    NSArray *next = [self itemsForMessages:shown people:_people];
+    if (prefix.count) next = [prefix arrayByAddingObjectsFromArray:next];
+    NSUInteger row = 0;
+    if (anchor) {
+        for (ExteriaChatItem *item in next) {
+            if (item.message.messageId >= anchor) break;
+            ++row;
+        }
+    }
+    _layoutWidth = _table.bounds.size.width;
+    [_items release]; _items = [next copy];
+    BOOL animations = [UIView areAnimationsEnabled];
+    [UIView setAnimationsEnabled:NO];
     _status.text = _items.count ? @"" : NSLocalizedString(@"peek.empty", nil);
     [_table reloadData]; [_table layoutIfNeeded];
     CGFloat end = MAX(-_table.contentInset.top, _table.contentSize.height - _table.bounds.size.height);
+    if (anchor && row < next.count) {
+        NSIndexPath *path = [NSIndexPath indexPathForRow:row inSection:0];
+        end = MIN(end, [_table rectForRowAtIndexPath:path].origin.y + delta);
+    }
     [_table setContentOffset:CGPointMake(0, end) animated:NO];
+    [UIView setAnimationsEnabled:animations];
 }
 /* the page that came before what is on the list goes above it, and the list keeps showing the same messages where they were */
 - (void)loadOlder {
@@ -263,12 +296,13 @@ static NSArray *ExteriaPeekOrdered(NSArray *messages) {
     [_session loadHistoryOfDialog:_dialog beforeId:_oldestId limit:PEEK_PAGE completion:^(NSArray *messages, NSDictionary *people, NSString *error) {
         ExteriaChatPeek *peek = weak.target;
         if (!peek) return;
-        peek->_loadingOlder = NO;
         if (!messages) {
+            peek->_loadingOlder = NO;
             NSLog(@"exteria: older messages of the chat preview failed: %@", error);
             return;
         }
         [peek prependMessages:messages people:people];
+        peek->_loadingOlder = NO;
     }];
 }
 - (void)prependMessages:(NSArray *)messages people:(NSDictionary *)people {
@@ -288,7 +322,7 @@ static NSArray *ExteriaPeekOrdered(NSArray *messages) {
     [_table setContentOffset:CGPointMake(0, offset + _table.contentSize.height - height) animated:NO];
 }
 - (void)scrollViewDidScroll:(UIScrollView *)scroll {
-    if (scroll == _table && scroll.contentOffset.y + scroll.contentInset.top < 120) [self loadOlder];
+    if (scroll == _table && (scroll.dragging || scroll.decelerating) && scroll.contentOffset.y + scroll.contentInset.top < 120) [self loadOlder];
 }
 - (void)layoutSubviews {
     [super layoutSubviews];
