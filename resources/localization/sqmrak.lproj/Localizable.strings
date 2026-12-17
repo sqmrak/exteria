@@ -520,8 +520,6 @@
 "profile.qr.scan" = "сканировать";
 "profile.qr.colors" = "цвета";
 "profile.qr.hint" = "наведи камеру на qr-код профиля telegram";
-"profile.qr.day" = "светлая";
-"profile.qr.night" = "тёмная";
 "emoji.premium.loading" = "загрузка эмодзи…";
 "emoji.premium.failed" = "не удалось загрузить эмодзи. откройте вкладку ещё раз :#";
 "emoji.premium.none" = "в этом наборе нет эмодзи.";

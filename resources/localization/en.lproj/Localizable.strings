@@ -518,8 +518,6 @@
 "profile.qr.scan" = "Scan";
 "profile.qr.colors" = "Colors";
 "profile.qr.hint" = "Point the camera at a Telegram profile QR code";
-"profile.qr.day" = "Day";
-"profile.qr.night" = "Night";
 "emoji.premium.loading" = "Loading custom emoji…";
 "emoji.premium.failed" = "Could not load custom emoji. Open the tab again to retry.";
 "emoji.premium.none" = "This set has no emoji.";

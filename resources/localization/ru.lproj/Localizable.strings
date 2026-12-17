@@ -519,8 +519,6 @@
 "profile.qr.scan" = "Сканировать";
 "profile.qr.colors" = "Цвета";
 "profile.qr.hint" = "Наведите камеру на QR-код профиля Telegram";
-"profile.qr.day" = "Светлая";
-"profile.qr.night" = "Тёмная";
 "emoji.premium.loading" = "Загрузка эмодзи…";
 "emoji.premium.failed" = "Не удалось загрузить эмодзи. Откройте вкладку ещё раз.";
 "emoji.premium.none" = "В этом наборе нет эмодзи.";

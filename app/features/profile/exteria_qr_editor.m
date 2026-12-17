@@ -1,5 +1,6 @@
 #import "exteria_qr_editor.h"
 
+#import "exteria_theme.h"
 #import "exteria_apple_surface.h"
 #import "exteria_emoji_store.h"
 #import "exteria_emoji_picker.h"
@@ -73,7 +74,8 @@ static const ExteriaQrPalette ExteriaQrPalettes[] = {
     UIView *surface = [[[UIView alloc] initWithFrame:self.bounds] autorelease];
     surface.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     surface.userInteractionEnabled = NO;
-    ExteriaAppleSurfaceFill(surface, 0.88);
+    if (ExteriaThemeIsApple()) ExteriaAppleSurfaceFill(surface, 0.88);
+    else surface.backgroundColor = ExteriaColorCard();
     [self addSubview:surface];
     _tabs = [[UIView alloc] init];
     [self addSubview:_tabs];
@@ -325,7 +327,7 @@ static const ExteriaQrPalette ExteriaQrPalettes[] = {
     [super layoutSubviews];
     CGFloat width = self.bounds.size.width;
     CGFloat height = self.bounds.size.height;
-    self.layer.cornerRadius = self.expanded ? 27 : 22;
+    self.layer.cornerRadius = ExteriaThemeIsClassic() ? 7 : (self.expanded ? 27 : 22);
     _tabs.frame = CGRectMake((width - 152) / 2, 0, 152, 44);
     _tabs.hidden = self.expanded;
     _handle.hidden = !self.expanded;
