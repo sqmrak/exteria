@@ -1,5 +1,6 @@
 #import "exteria_custom_emoji.h"
 #import "exteria_message_cell.h"
+#import "exteria_rich_document.h"
 #import "exteria_plural.h"
 #import "exteria_map_view.h"
 
@@ -3200,7 +3201,12 @@ static void ExteriaSwipeTick(void) {
 /* the target of the link under a point of the body view, nil where the words are plain */
 - (NSString *)linkAtBodyPoint:(CGPoint)inBody {
     if (!_item.message.outgoing) inBody.x -= _body.tailWidth;
-    if (_item.richLayout) return [_item.richLayout linkAtPoint:CGPointMake(inBody.x - _item.richOrigin.x, inBody.y - _item.richOrigin.y)];
+    if (_item.richLayout) {
+        CGPoint point = CGPointMake(inBody.x - _item.richOrigin.x, inBody.y - _item.richOrigin.y);
+        if (!_item.message.webPage) return [_item.richLayout linkAtPoint:point];
+        CGRect card = {CGPointZero, _item.richLayout.size};
+        if (CGRectContainsPoint(card, point)) return _item.message.webPage.url;
+    }
     if (!_item.textLayout) return nil;
     return [_item.textLayout linkAtPoint:CGPointMake(inBody.x - _item.textOrigin.x, inBody.y - _item.textOrigin.y)];
 }

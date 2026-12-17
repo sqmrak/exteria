@@ -309,6 +309,7 @@ static NSMutableDictionary *ExteriaCustomTexts(void) {
 @synthesize effectId = _effectId;
 @synthesize markup = _markup;
 @synthesize rich = _rich;
+@synthesize webPage = _webPage;
 @synthesize hasMarkup = _hasMarkup;
 
 - (NSString *)markupKey {
@@ -544,6 +545,7 @@ NSArray *ExteriaTextEntities(NSString *text, const exteria_entity *entities, siz
     [_listenedDate release];
     [_markup release];
     [_rich release];
+    [_webPage release];
     /* the gallery can still hold this upload after the server copy replaces it in the chat */
     if (_state == ExteriaMessageStateSent && _pendingSend && _pendingSend->temporary && self.localPhotoPath) {
         NSError *error = nil;

@@ -70,10 +70,11 @@ typedef enum {
     return piece;
 }
 
-- (void)addFill:(CGRect)frame color:(UIColor *)color radius:(CGFloat)radius {
+- (ExteriaRichPiece *)addFill:(CGRect)frame color:(UIColor *)color radius:(CGFloat)radius {
     ExteriaRichPiece *piece = [self addPiece:ExteriaRichPieceFill frame:frame];
     piece->color = [color retain];
     piece->radius = radius;
+    return piece;
 }
 
 - (void)addStroke:(CGRect)frame color:(UIColor *)color {
@@ -119,9 +120,7 @@ static NSArray *ExteriaRichEntities(ExteriaRichBlock *block) {
     return entities;
 }
 
-+ (ExteriaRichLayout *)layoutForDocument:(ExteriaRichDocument *)document width:(CGFloat)width textSize:(CGFloat)textSize color:(UIColor *)color
-                               secondary:(UIColor *)secondary linkColor:(UIColor *)linkColor revealed:(BOOL)revealed toggled:(NSIndexSet *)toggled {
-    if (!document.blocks.count || width < 40) return nil;
++ (ExteriaRichLayout *)layoutWithColor:(UIColor *)color revealed:(BOOL)revealed {
     ExteriaRichLayout *layout = [[[ExteriaRichLayout alloc] init] autorelease];
     layout->_pieces = [[NSMutableArray alloc] init];
     layout->_media = [[NSMutableArray alloc] init];
@@ -130,6 +129,48 @@ static NSArray *ExteriaRichEntities(ExteriaRichBlock *block) {
     layout->_details = [[NSMutableArray alloc] init];
     layout->_spoilersRevealed = revealed;
     layout->_placeholder = [[color colorWithAlphaComponent:0.12f] retain];
+    return layout;
+}
+
++ (ExteriaRichLayout *)layoutForPage:(ExteriaWebPage *)page width:(CGFloat)width textSize:(CGFloat)size color:(UIColor *)color accent:(UIColor *)accent {
+    if (!page || width < 40) return nil;
+    ExteriaRichLayout *layout = [self layoutWithColor:color revealed:NO];
+    CGFloat inner = width - 14, y = 5;
+    NSString *lines[] = {page.site, page.title, page.summary};
+    NSUInteger limits[] = {1, 3, 5};
+    ExteriaRichPiece *background = [layout addFill:CGRectZero color:[accent colorWithAlphaComponent:0.14f] radius:5];
+    ExteriaRichPiece *stripe = [layout addFill:CGRectZero color:accent radius:1];
+    for (NSUInteger i = 0; i < 3; ++i) {
+        if (!lines[i].length) continue;
+        UIFont *font = i == 2 ? ExteriaFontRegular(size - 1) : ExteriaFontSemibold(size - 1);
+        ExteriaTextLayout *text = [ExteriaTextLayout layoutForText:lines[i] entities:nil font:font color:i ? color : accent
+                                                       linkColor:accent width:inner maxLines:limits[i] flush:0];
+        [layout addText:text at:CGPointMake(9, y)];
+        y += text.size.height + 2;
+    }
+    if (page.photo) {
+        CGFloat height = round(MIN(RICH_MEDIA_HEIGHT_MAX, MAX(RICH_MEDIA_HEIGHT_MIN, inner * page.photo.height / page.photo.width)));
+        if (y > 5) y += 3;
+        ExteriaRichPiece *piece = [layout addPiece:ExteriaRichPieceMedia frame:CGRectMake(9, y, inner, height)];
+        piece->slides = 1;
+        piece->media = 0;
+        [layout->_media addObject:page.photo];
+        [layout->_captions addObject:@""];
+        [layout->_zooms addObject:[NSNumber numberWithInt:0]];
+        y += height + 2;
+    }
+    y += 3;
+    background->frame = CGRectMake(0, 0, width, y);
+    stripe->frame = CGRectMake(0, 0, 2, y);
+    layout->_size = CGSizeMake(width, y);
+    layout->_trailingLineWidth = -1;
+    return layout;
+}
+
++ (ExteriaRichLayout *)layoutForDocument:(ExteriaRichDocument *)document width:(CGFloat)width textSize:(CGFloat)textSize color:(UIColor *)color
+                               secondary:(UIColor *)secondary linkColor:(UIColor *)linkColor revealed:(BOOL)revealed toggled:(NSIndexSet *)toggled {
+    if (!document.blocks.count || width < 40) return nil;
+    ExteriaRichLayout *layout = [self layoutWithColor:color revealed:revealed];
     [layout layoutBlocks:document.blocks width:width textSize:textSize color:color secondary:secondary linkColor:linkColor rtl:document.rtl toggled:toggled];
     return layout;
 }

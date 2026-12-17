@@ -3,6 +3,48 @@
 
 #import "exteria_message.h"
 
+static NSString *ExteriaPageString(const exteria_tl_value *web, const char *key, size_t limit) {
+    const uint8_t *bytes;
+    size_t length;
+    if (exteria_tl_get_bytes(web, key, &bytes, &length) != EXTERIA_OK || !length || length > limit || memchr(bytes, 0, length)) return nil;
+    return [[[NSString alloc] initWithBytes:bytes length:length encoding:NSUTF8StringEncoding] autorelease];
+}
+
+@implementation ExteriaWebPage
+@synthesize url = _url, site = _site, title = _title, summary = _summary, photo = _photo;
+
++ (ExteriaWebPage *)pageOfMessage:(const exteria_tl_value *)message {
+    const exteria_tl_value *web = exteria_web_page(message);
+    if (!web) return nil;
+    NSString *url = ExteriaPageString(web, "url", 4096);
+    NSURL *target = url.length ? [NSURL URLWithString:url] : nil;
+    NSString *scheme = [target.scheme lowercaseString];
+    if (!target.host.length || (![scheme isEqualToString:@"https"] && ![scheme isEqualToString:@"http"])) return nil;
+    ExteriaWebPage *page = [[[ExteriaWebPage alloc] init] autorelease];
+    page->_url = [url copy];
+    page->_site = [ExteriaPageString(web, "site_name", 512) copy];
+    page->_title = [ExteriaPageString(web, "title", 2048) copy];
+    page->_summary = [ExteriaPageString(web, "description", 8192) copy];
+    const exteria_tl_value *photo = exteria_tl_get(web, "photo");
+    if (photo) {
+        exteria_media_info info;
+        exteria_photo_read(photo, 800, &info);
+        ExteriaMedia *image = [ExteriaMedia mediaWithInfo:&info];
+        if (image.width > 0 && image.height > 0 && image.file) page->_photo = [image retain];
+    }
+    return page.site || page.title || page.summary || page.photo ? page : nil;
+}
+
+- (void)dealloc {
+    [_url release];
+    [_site release];
+    [_title release];
+    [_summary release];
+    [_photo release];
+    [super dealloc];
+}
+@end
+
 @implementation ExteriaRichBlock
 
 @synthesize kind = _kind;

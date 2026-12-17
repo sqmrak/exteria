@@ -165,11 +165,12 @@ void ExteriaApplyMarkupsAndArticles(NSArray *messages, const exteria_tl_value *a
         const exteria_tl_value *value = list->u.vec.items[i];
         int32_t id = 0;
         BOOL markup = exteria_tl_has(value, "reply_markup"), article = exteria_rich_content(value) != NULL;
-        if ((!markup && !article) || exteria_tl_get_i32(value, "id", &id) != EXTERIA_OK) continue;
+        if ((!markup && !article && !exteria_web_page(value)) || exteria_tl_get_i32(value, "id", &id) != EXTERIA_OK) continue;
         for (ExteriaMessage *message in messages) {
             if (message.messageId == id) {
                 if (markup) message.markup = [ExteriaMarkup markupWithValue:exteria_tl_get(value, "reply_markup")];
                 if (article) message.rich = [ExteriaRichDocument documentOfMessage:value];
+                message.webPage = [ExteriaWebPage pageOfMessage:value];
                 break;
             }
         }
@@ -1888,6 +1889,7 @@ static exteria_status ExteriaCollectMessage(void *ctx, int64_t id, const exteria
         ExteriaMessage *message = [ExteriaMessage messageWithRow:row];
         if (message && row->has_markup) message.markup = [ExteriaMarkup markupWithValue:exteria_tl_get(value, "reply_markup")];
         if (message) message.rich = [ExteriaRichDocument documentOfMessage:value];
+        if (message) message.webPage = [ExteriaWebPage pageOfMessage:value];
         if (message) [messages addObject:message];
     }
     free(row);
@@ -2246,6 +2248,7 @@ static exteria_status ExteriaCollectMessage(void *ctx, int64_t id, const exteria
                     ExteriaMessage *refreshed = [ExteriaMessage messageWithRow:row];
                     if (row->has_markup) refreshed.markup = [ExteriaMarkup markupWithValue:exteria_tl_get(value, "reply_markup")];
                     refreshed.rich = [ExteriaRichDocument documentOfMessage:value];
+                    refreshed.webPage = [ExteriaWebPage pageOfMessage:value];
                     [messages addObject:refreshed];
                 }
                 else {

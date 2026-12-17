@@ -1,6 +1,7 @@
 #import <UIKit/UIKit.h>
 
 @class ExteriaMedia;
+@class ExteriaWebPage;
 @class ExteriaMediaCache;
 @class ExteriaRichDocument;
 
@@ -16,6 +17,8 @@
     BOOL _spoilersRevealed;
     UIColor *_placeholder;
 }
+
++ (ExteriaRichLayout *)layoutForPage:(ExteriaWebPage *)page width:(CGFloat)width textSize:(CGFloat)size color:(UIColor *)color accent:(UIColor *)accent;
 
 /* toggled holds the indexes of the details blocks the reader opened or closed against how the author left them */
 + (ExteriaRichLayout *)layoutForDocument:(ExteriaRichDocument *)document width:(CGFloat)width textSize:(CGFloat)textSize color:(UIColor *)color

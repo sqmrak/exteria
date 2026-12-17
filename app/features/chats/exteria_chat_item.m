@@ -316,7 +316,7 @@ static BOOL ExteriaSameString(NSString *a, NSString *b) {
 }
 
 - (BOOL)reflectsMessage:(ExteriaMessage *)message {
-    return _message && _message.rich == message.rich && _message.replyTo == message.replyTo && _message.replyStory == message.replyStory && _message.sendReplyTo == message.sendReplyTo &&
+    return _message && _message.rich == message.rich && _message.webPage == message.webPage && _message.replyTo == message.replyTo && _message.replyStory == message.replyStory && _message.sendReplyTo == message.sendReplyTo &&
            _message.replyPeerKind == message.replyPeerKind && _message.replyPeerId == message.replyPeerId && ExteriaSameString(_message.replyQuote, message.replyQuote) &&
            _message.forwarded == message.forwarded && _message.forwardKey == message.forwardKey &&
            _message.forwardDate == message.forwardDate && ExteriaSameString(_message.forwardName, message.forwardName) &&
@@ -1191,7 +1191,7 @@ static NSUInteger ExteriaCustomEmojiOnlyCount(ExteriaMessage *message) {
     CGFloat textSize = (CGFloat)ExteriaChatTextSize();
     NSUInteger emojis = 0;
     _bare = NO;
-    if (ownText && !picture && !file && !poll) {
+    if (ownText && !picture && !file && !poll && !_message.webPage) {
         emojis = ExteriaCustomEmojiOnlyCount(_message);
         static const CGFloat sizes[] = {0, 82, 82, 55, 41, 34, 26, 23, 23, 23};
         if (emojis >= 1 && emojis <= 9 && sizes[emojis] > textSize) textSize = sizes[emojis];
@@ -1202,7 +1202,9 @@ static NSUInteger ExteriaCustomEmojiOnlyCount(ExteriaMessage *message) {
     _textLayout.spoilersRevealed = textSource.spoilersRevealed;
     _textLayout.highlight = _highlightQuery;
     [_richLayout release];
-    _richLayout = [[ExteriaRichLayout layoutForDocument:article width:MAX(40, textMax) textSize:textSize color:textColor secondary:ExteriaColorBubbleMeta(outgoing)
+    ExteriaWebPage *page = original && !article ? _message.webPage : nil;
+    if (page) _richLayout = [[ExteriaRichLayout layoutForPage:page width:MAX(40, textMax) textSize:textSize color:textColor accent:linkColor] retain];
+    else _richLayout = [[ExteriaRichLayout layoutForDocument:article width:MAX(40, textMax) textSize:textSize color:textColor secondary:ExteriaColorBubbleMeta(outgoing)
                                               linkColor:linkColor revealed:textSource.spoilersRevealed toggled:_message.toggledDetails] retain];
 
     /* a run of messages from one person names them once, on the first bubble, and the picture stands under the last */
@@ -1331,6 +1333,10 @@ static NSUInteger ExteriaCustomEmojiOnlyCount(ExteriaMessage *message) {
         }
     }
     if (_richLayout) {
+        if (page && hasText) {
+            _textOrigin = CGPointMake(PAD_X, y);
+            y += _textLayout.size.height + 5;
+        }
         _richOrigin = CGPointMake(PAD_X, y);
         contentWidth = MAX(contentWidth, _richLayout.size.width);
         y += _richLayout.size.height;

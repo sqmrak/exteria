@@ -1,6 +1,7 @@
 #import <Foundation/Foundation.h>
 
 @class ExteriaRichDocument;
+@class ExteriaWebPage;
 @class UIImage;
 #import "exteria_poll_model.h"
 
@@ -271,6 +272,7 @@ typedef enum {
     long long _effectId;
     ExteriaMarkup *_markup;
     ExteriaRichDocument *_rich;
+    ExteriaWebPage *_webPage;
     BOOL _reactionsPossible;
     BOOL _hasReactions;
     ExteriaOutgoing *_pendingSend;
@@ -414,6 +416,7 @@ typedef enum {
 /* the article the message carries (its rich_message), laid out in blocks; nil for an ordinary message. text keeps the article as plain words for the list,
    search and copying */
 @property (nonatomic, retain) ExteriaRichDocument *rich;
+@property (nonatomic, retain) ExteriaWebPage *webPage;
 /* the message carries a reply markup that has not been read yet */
 @property (nonatomic, readonly) BOOL hasMarkup;
 /* a string that differs when what the buttons show differs, empty without markup */

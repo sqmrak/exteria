@@ -4,6 +4,21 @@
 
 @class ExteriaMedia;
 
+@interface ExteriaWebPage : NSObject {
+    NSString *_url;
+    NSString *_site;
+    NSString *_title;
+    NSString *_summary;
+    ExteriaMedia *_photo;
+}
+@property (nonatomic, readonly) NSString *url;
+@property (nonatomic, readonly) NSString *site;
+@property (nonatomic, readonly) NSString *title;
+@property (nonatomic, readonly) NSString *summary;
+@property (nonatomic, readonly) ExteriaMedia *photo;
++ (ExteriaWebPage *)pageOfMessage:(const exteria_tl_value *)message;
+@end
+
 /* one block of an article, as exteria_rich_read laid it out: its words with their entities, or the picture it shows */
 @interface ExteriaRichBlock : NSObject {
     exteria_rich_kind _kind;
