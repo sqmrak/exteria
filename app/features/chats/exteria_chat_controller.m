@@ -5101,7 +5101,7 @@ static void ExteriaRedrawTree(UIView *view) {
     if (!moving) _stickToBottom = follows;
     /* a list that follows its end goes there at once under the rows that slide, or the two movements would add up */
     /* a full reload has no anchor, and animating from its old offset would show a jump */
-    if (follows && newCount) [self scrollToBottomAnimated:!reactionsChanged && !slide && simple && !bulk && oldCount > 0 && !(inserted && !prefix && suffix) && [self rowChangesMayAnimate]];
+    if (follows && newCount) [self scrollToBottomAnimated:NO];
     if (slide) {
         [_table layoutIfNeeded];
         for (NSIndexPath *path in [_table indexPathsForVisibleRows]) {
