@@ -4,6 +4,7 @@
 
 #include "exteria_avatars.h"
 #include "exteria_store.h"
+#include "exteria_warp.h"
 #include "exteria_tl_ids.h"
 
 exteria_status exteria_full_user_request(exteria_arena *arena, exteria_tl_value **out) {
@@ -74,6 +75,179 @@ static void copy_field(char *dst, size_t cap, const exteria_tl_value *object, co
     dst[len] = 0;
 }
 
+int exteria_work_open(const exteria_work_hours *hours, int minute) {
+    if (!hours || minute < 0 || minute >= EXTERIA_WEEK_MINUTES) return 0;
+    return (hours->minutes[minute / 8] >> (minute % 8)) & 1;
+}
+
+static int read_clock(const char **cursor) {
+    const char *s = *cursor;
+    int hour, minute;
+    if (s[0] < '0' || s[0] > '9' || s[1] < '0' || s[1] > '9' || s[2] != ':' ||
+        s[3] < '0' || s[3] > '9' || s[4] < '0' || s[4] > '9') return -1;
+    hour = (s[0] - '0') * 10 + s[1] - '0';
+    minute = (s[3] - '0') * 10 + s[4] - '0';
+    if (hour > 24 || minute > 59 || (hour == 24 && minute)) return -1;
+    *cursor += 5;
+    return hour * 60 + minute;
+}
+
+exteria_status exteria_work_day_set(exteria_work_hours *hours, int day, const char *text) {
+    uint8_t bits[180] = {0};
+    int previous = 0;
+    if (!hours || day < 0 || day > 6 || !text || strlen(text) > 4096) return EXTERIA_E_ARG;
+    while (*text == ' ') ++text;
+    while (*text) {
+        int start = read_clock(&text), end;
+        if (start < previous || *text != '-') return EXTERIA_E_ARG;
+        ++text;
+        end = read_clock(&text);
+        if (end <= start) return EXTERIA_E_ARG;
+        previous = end;
+        for (; start < end; ++start) bits[start / 8] |= (uint8_t)(1u << (start % 8));
+        while (*text == ' ') ++text;
+        if (!*text) break;
+        if (*text++ != ',') return EXTERIA_E_ARG;
+        while (*text == ' ') ++text;
+        if (!*text) return EXTERIA_E_ARG;
+    }
+    memcpy(hours->minutes + day * 180, bits, sizeof(bits));
+    return EXTERIA_OK;
+}
+
+exteria_status exteria_hours_request(exteria_arena *arena, const exteria_work_hours *hours, exteria_tl_value **out) {
+    exteria_tl_value *request, *value, *week;
+    exteria_status status;
+    uint32_t count = 0, index = 0;
+    int minute;
+    if (!out) return EXTERIA_E_ARG;
+    *out = NULL;
+    if (!arena) return EXTERIA_E_ARG;
+    request = exteria_tl_new_obj(arena, "account.updateBusinessWorkHours");
+    if (!request) return EXTERIA_E_NOMEM;
+    if (!hours) {
+        *out = request;
+        return EXTERIA_OK;
+    }
+    if (!hours->zone[0] || !memchr(hours->zone, 0, sizeof(hours->zone))) return EXTERIA_E_ARG;
+    for (minute = 0; minute < EXTERIA_WEEK_MINUTES; ++minute) {
+        if (exteria_work_open(hours, minute) && !exteria_work_open(hours, minute - 1)) ++count;
+    }
+    if (!count || count > 256) return EXTERIA_E_ARG;
+    value = exteria_tl_new_obj(arena, "businessWorkHours");
+    week = exteria_tl_new_vec(arena, count);
+    if (!value || !week) return EXTERIA_E_NOMEM;
+    status = exteria_tl_set_str(arena, value, "timezone_id", hours->zone);
+    for (minute = 0; minute < EXTERIA_WEEK_MINUTES && status == EXTERIA_OK; ++minute) {
+        exteria_tl_value *range;
+        int start;
+        if (!exteria_work_open(hours, minute)) continue;
+        start = minute;
+        while (exteria_work_open(hours, minute)) ++minute;
+        range = exteria_tl_new_obj(arena, "businessWeeklyOpen");
+        if (!range) return EXTERIA_E_NOMEM;
+        status = exteria_tl_set_i32(arena, range, "start_minute", start);
+        if (status == EXTERIA_OK) status = exteria_tl_set_i32(arena, range, "end_minute", minute);
+        if (status == EXTERIA_OK) status = exteria_tl_vec_set(week, index++, range);
+    }
+    if (status == EXTERIA_OK) status = exteria_tl_set(value, "weekly_open", week);
+    if (status == EXTERIA_OK) status = exteria_tl_set(request, "business_work_hours", value);
+    if (status == EXTERIA_OK) *out = request;
+    return status;
+}
+
+static exteria_status parse_hours(const exteria_tl_value *value, exteria_work_hours *out) {
+    const exteria_tl_value *week = exteria_tl_get(value, "weekly_open");
+    const uint8_t *zone;
+    size_t len, i;
+    if (!exteria_tl_is(value, EXTERIA_TL_ID_businessWorkHours) || !week || week->kind != EXTERIA_TL_V_VEC ||
+        week->u.vec.count > 256 || exteria_tl_get_bytes(value, "timezone_id", &zone, &len) != EXTERIA_OK ||
+        !len || len >= sizeof(out->zone) || memchr(zone, 0, len)) return EXTERIA_E_MALFORMED;
+    memcpy(out->zone, zone, len);
+    out->open_now = exteria_tl_has(value, "open_now") ? 1 : 0;
+    for (i = 0; i < week->u.vec.count; ++i) {
+        const exteria_tl_value *range = week->u.vec.items[i];
+        int32_t start, end;
+        if (!exteria_tl_is(range, EXTERIA_TL_ID_businessWeeklyOpen) ||
+            exteria_tl_get_i32(range, "start_minute", &start) != EXTERIA_OK ||
+            exteria_tl_get_i32(range, "end_minute", &end) != EXTERIA_OK ||
+            start < 0 || start >= EXTERIA_WEEK_MINUTES || end <= start || end > EXTERIA_WEEK_MINUTES + 1440)
+            return EXTERIA_E_MALFORMED;
+        /* a sunday shift may end on monday */
+        for (; start < end; ++start) {
+            int m = start % EXTERIA_WEEK_MINUTES;
+            out->minutes[m / 8] |= 1u << (m % 8);
+        }
+    }
+    return EXTERIA_OK;
+}
+
+/* truncate the public balance without rounding up to money the wallet cannot spend */
+int64_t exteria_gram_display_balance(int64_t nanotons) {
+    int64_t step = nanotons >= 1000000000 ? 10000000 : 1000000;
+    return nanotons - nanotons % step;
+}
+
+exteria_status exteria_gram_provider(const exteria_tl_value *providers, char *out, size_t capacity) {
+    if (!out || !capacity) return EXTERIA_E_ARG;
+    out[0] = 0;
+    if (!providers || providers->kind != EXTERIA_TL_V_VEC || providers->u.vec.count > 128) return EXTERIA_E_MALFORMED;
+    for (uint32_t i = 0; i < providers->u.vec.count; ++i) {
+        const exteria_tl_value *item = providers->u.vec.items[i], *currencies;
+        const uint8_t *id;
+        size_t length;
+        if (!exteria_tl_is(item, EXTERIA_TL_ID_onrampProviderInfo) ||
+            exteria_tl_get_vec(item, "crypto_currencies", &currencies) != EXTERIA_OK || currencies->u.vec.count > 1024 ||
+            exteria_tl_get_bytes(item, "id", &id, &length) != EXTERIA_OK || !length || length >= capacity || memchr(id, 0, length))
+            return EXTERIA_E_MALFORMED;
+        if (!exteria_tl_has(item, "supports_base_currencies")) continue;
+        for (uint32_t j = 0; j < currencies->u.vec.count; ++j) {
+            const exteria_tl_value *currency = currencies->u.vec.items[j];
+            if (!currency || currency->kind != EXTERIA_TL_V_BYTES) return EXTERIA_E_MALFORMED;
+            if (currency->u.bytes.len != 4 || (memcmp(currency->u.bytes.data, "GRAM", 4) && memcmp(currency->u.bytes.data, "gram", 4))) continue;
+            memcpy(out, id, length);
+            out[length] = 0;
+            return EXTERIA_OK;
+        }
+    }
+    return EXTERIA_OK;
+}
+
+exteria_status exteria_wallet_parse(const exteria_tl_value *value, exteria_wallet *out) {
+    const uint8_t *address;
+    size_t len, i;
+    int64_t balance;
+    if (!out) return EXTERIA_E_ARG;
+    memset(out, 0, sizeof(*out));
+    if (!exteria_tl_is(value, EXTERIA_TL_ID_wallet_card) && !exteria_tl_is(value, EXTERIA_TL_ID_walletState))
+        return EXTERIA_E_MALFORMED;
+    if (exteria_tl_get_i64(value, "balance", &balance) != EXTERIA_OK || balance < 0 ||
+        exteria_tl_get_bytes(value, "address", &address, &len) != EXTERIA_OK || len != sizeof(out->address) - 1)
+        return EXTERIA_E_MALFORMED;
+    for (i = 0; i < len; ++i) {
+        uint8_t c = address[i];
+        if (!(c >= 'A' && c <= 'Z') && !(c >= 'a' && c <= 'z') && !(c >= '0' && c <= '9') && c != '-' && c != '_')
+            return EXTERIA_E_MALFORMED;
+    }
+    /* a friendly TON address ends with a big endian CRC16-XMODEM */
+    char encoded[48];
+    uint8_t bytes[36];
+    size_t count;
+    uint16_t crc = 0;
+    for (i = 0; i < len; ++i) encoded[i] = address[i] == '-' ? '+' : (address[i] == '_' ? '/' : (char)address[i]);
+    if (exteria_base64_decode(encoded, len, bytes, sizeof(bytes), &count) != EXTERIA_OK || count != sizeof(bytes) ||
+        (bytes[0] != 0x11 && bytes[0] != 0x51)) return EXTERIA_E_MALFORMED;
+    for (i = 0; i < 34; ++i) {
+        int bit;
+        crc ^= (uint16_t)bytes[i] << 8;
+        for (bit = 0; bit < 8; ++bit) crc = (uint16_t)((crc << 1) ^ ((crc & 0x8000) ? 0x1021 : 0));
+    }
+    if (crc != ((unsigned)bytes[34] << 8 | bytes[35])) return EXTERIA_E_MALFORMED;
+    memcpy(out->address, address, len);
+    out->balance = balance;
+    return EXTERIA_OK;
+}
+
 exteria_status exteria_full_user_parse(const exteria_tl_value *answer, exteria_full_user *out) {
     const exteria_tl_value *full, *users, *chats, *entity, *birthday;
     const uint8_t *data;
@@ -84,6 +258,10 @@ exteria_status exteria_full_user_parse(const exteria_tl_value *answer, exteria_f
     if (!exteria_tl_is(answer, EXTERIA_TL_ID_users_userFull)) return EXTERIA_E_MALFORMED;
     full = exteria_tl_get(answer, "full_user");
     if (!exteria_tl_is(full, EXTERIA_TL_ID_userFull)) return EXTERIA_E_MALFORMED;
+    if (exteria_tl_has(full, "business_work_hours") &&
+        parse_hours(exteria_tl_get(full, "business_work_hours"), &out->hours) != EXTERIA_OK) return EXTERIA_E_MALFORMED;
+    if (exteria_tl_has(full, "wallet_card") &&
+        exteria_wallet_parse(exteria_tl_get(full, "wallet_card"), &out->wallet) != EXTERIA_OK) return EXTERIA_E_MALFORMED;
     if (exteria_tl_has(full, "stars_rating")) {
         if (rating_parse(exteria_tl_get(full, "stars_rating"), &out->rating) != EXTERIA_OK) return EXTERIA_E_MALFORMED;
         out->has_rating = 1;

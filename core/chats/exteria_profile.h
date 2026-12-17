@@ -24,7 +24,29 @@ typedef struct exteria_star_rating {
     uint8_t has_next;
 } exteria_star_rating;
 
+#define EXTERIA_WEEK_MINUTES 10080
+
+typedef struct {
+    char zone[96];
+    uint8_t open_now;
+    uint8_t minutes[EXTERIA_WEEK_MINUTES / 8];
+} exteria_work_hours;
+
+typedef struct {
+    char address[49];
+    int64_t balance;
+} exteria_wallet;
+
+exteria_status exteria_work_day_set(exteria_work_hours *hours, int day, const char *text);
+exteria_status exteria_hours_request(exteria_arena *arena, const exteria_work_hours *hours, exteria_tl_value **out);
+int exteria_work_open(const exteria_work_hours *hours, int minute);
+int64_t exteria_gram_display_balance(int64_t nanotons);
+exteria_status exteria_gram_provider(const exteria_tl_value *providers, char *out, size_t capacity);
+exteria_status exteria_wallet_parse(const exteria_tl_value *value, exteria_wallet *out);
+
 typedef struct exteria_full_user {
+    exteria_work_hours hours;
+    exteria_wallet wallet;
     char about[EXTERIA_ABOUT_MAX];  /* the bio, empty when there is none; line breaks stay */
     uint8_t has_person;
     exteria_person_row person;      /* the user's own entry of the answer: name, username, phone when visible, photo */

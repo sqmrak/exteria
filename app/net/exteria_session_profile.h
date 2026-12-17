@@ -21,6 +21,8 @@
 
 /* everything users.getFullUser tells about a person: the bio, the birthday and the personal channel */
 @interface ExteriaFullUser : NSObject {
+    exteria_work_hours _hours;
+    exteria_wallet _wallet;
     NSString *_about;
     ExteriaPerson *_person;
     BOOL _requiresPremium;
@@ -46,6 +48,8 @@
     ExteriaMedia *_publicPhoto;
     int32_t _commonChats;
 }
+@property (nonatomic, readonly) exteria_work_hours hours;
+@property (nonatomic, readonly) exteria_wallet wallet;
 @property (nonatomic, readonly, copy) NSString *about;
 /* how many groups the signed in person and this one are both in, zero when the answer does not say */
 @property (nonatomic, readonly) int32_t commonChats;
@@ -85,6 +89,11 @@
 /* the signed in person's own profile: the bio, the name, the username and the photo; implemented in
    exteria_session_profile.m; USERNAME_INVALID is this layer's own */
 @interface ExteriaSession (Profile)
+- (void)updateHours:(exteria_work_hours)hours enabled:(BOOL)enabled completion:(void (^)(NSString *error))completion;
+- (void)loadGramUsdRate:(void (^)(double rate, NSString *error))completion;
+- (void)loadGramWallet:(void (^)(exteria_wallet wallet, NSString *error))completion;
+- (void)loadGramPurchaseForAddress:(NSString *)address completion:(void (^)(NSURL *url, NSString *error))completion;
+- (void)loadGramHistory:(void (^)(NSArray *transactions, NSString *error))completion;
 
 /* the full profile of the person a chat is with, or of oneself for the chat with oneself; the personal channel comes with its
    newest message when the profile shows one */

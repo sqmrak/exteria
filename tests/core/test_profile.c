@@ -1,5 +1,6 @@
 #include "test_util.h"
 #include "exteria_profile.h"
+#include "exteria_app_config.h"
 #include "exteria_tl_ids.h"
 
 static exteria_arena arena;
@@ -593,9 +594,98 @@ static void test_birthday_channels(void) {
     CHECK(request == NULL);
 }
 
+static void test_gram_display(void) {
+    CHECK(exteria_gram_display_balance(0) == 0);
+    CHECK(exteria_gram_display_balance(999999) == 0);
+    CHECK(exteria_gram_display_balance(1000000) == 1000000);
+    CHECK(exteria_gram_display_balance(999999999) == 999000000);
+    CHECK(exteria_gram_display_balance(1009999999) == 1000000000);
+    CHECK(exteria_gram_display_balance(12345678901LL) == 12340000000LL);
+    exteria_tl_value *answer = obj("help.appConfig"), *config = obj("jsonObject"), *entry = obj("jsonObjectValue"), *number = obj("jsonNumber");
+    double rate;
+    int32_t integer;
+    set(answer, "config", config);
+    set(config, "value", vec_of(&entry, 1));
+    str(entry, "key", "ton_usd_rate");
+    set(entry, "value", number);
+    CHECK_EQ_INT(exteria_tl_set_f64(&arena, number, "value", 0.875), EXTERIA_OK);
+    CHECK_EQ_INT(exteria_app_config_number(answer, "ton_usd_rate", &rate), EXTERIA_OK);
+    CHECK(rate == 0.875);
+    CHECK_EQ_INT(exteria_app_config_i32(answer, "ton_usd_rate", &integer), EXTERIA_E_MALFORMED);
+    CHECK_EQ_INT(exteria_app_config_number(answer, "absent", &rate), EXTERIA_E_NOTFOUND);
+    CHECK(rate == 0);
+    CHECK_EQ_INT(exteria_tl_set_f64(&arena, number, "value", -1), EXTERIA_OK);
+    CHECK_EQ_INT(exteria_app_config_number(answer, "ton_usd_rate", &rate), EXTERIA_E_MALFORMED);
+}
+
+static void test_gram_provider(void) {
+    char id[16];
+    exteria_tl_value *provider = obj("onrampProviderInfo"), *list = vec_of(&provider, 1);
+    exteria_tl_value *currency = exteria_tl_new_str(&arena, "GRAM");
+    CHECK_EQ_INT(exteria_gram_provider(list, id, sizeof(id)), EXTERIA_E_MALFORMED);
+    str(provider, "id", "example");
+    set(provider, "crypto_currencies", vec_of(&currency, 1));
+    CHECK_EQ_INT(exteria_gram_provider(list, id, sizeof(id)), EXTERIA_OK);
+    CHECK(!id[0]);
+    CHECK_EQ_INT(exteria_tl_set_flag(provider, "supports_base_currencies"), EXTERIA_OK);
+    CHECK_EQ_INT(exteria_gram_provider(list, id, sizeof(id)), EXTERIA_OK);
+    CHECK(!strcmp(id, "example"));
+    CHECK_EQ_INT(exteria_gram_provider(list, id, 7), EXTERIA_E_MALFORMED);
+    CHECK(!id[0]);
+    currency = exteria_tl_new_str(&arena, "OTHER");
+    set(provider, "crypto_currencies", vec_of(&currency, 1));
+    CHECK_EQ_INT(exteria_gram_provider(list, id, sizeof(id)), EXTERIA_OK);
+    CHECK(!id[0]);
+}
+
+static void test_hours_wallet(void) {
+    exteria_full_user full;
+    exteria_tl_value *answer = obj("users.userFull"), *inner = obj("userFull"), *hours = obj("businessWorkHours");
+    exteria_tl_value *shift = obj("businessWeeklyOpen"), *card = obj("wallet.card");
+    set(answer, "full_user", inner);
+    set(inner, "business_work_hours", hours);
+    str(hours, "timezone_id", "Europe/Moscow");
+    set(hours, "weekly_open", vec_of(&shift, 1));
+    CHECK_EQ_INT(exteria_tl_set_i32(&arena, shift, "start_minute", 10020), EXTERIA_OK);
+    CHECK_EQ_INT(exteria_tl_set_i32(&arena, shift, "end_minute", 10140), EXTERIA_OK);
+    set(inner, "wallet_card", card);
+    str(card, "address", "EQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAM9c");
+    CHECK_EQ_INT(exteria_tl_set_i64(&arena, card, "balance", 12345678901LL), EXTERIA_OK);
+    CHECK_EQ_INT(exteria_full_user_parse(answer, &full), EXTERIA_OK);
+    CHECK(full.wallet.balance == 12345678901LL);
+    CHECK(exteria_work_open(&full.hours, 10020));
+    CHECK(exteria_work_open(&full.hours, 59));
+    CHECK(!exteria_work_open(&full.hours, 60));
+    CHECK(!exteria_work_open(&full.hours, -1));
+    CHECK(!exteria_work_open(&full.hours, 10080));
+    exteria_tl_value *request;
+    CHECK_EQ_INT(exteria_work_day_set(&full.hours, 1, "09:00-13:00, 14:00-24:00"), EXTERIA_OK);
+    CHECK_EQ_INT(exteria_work_day_set(&full.hours, 1, "09:00-13:00, 12:00-14:00"), EXTERIA_E_ARG);
+    CHECK_EQ_INT(exteria_work_day_set(&full.hours, 1, "23:00-24:01"), EXTERIA_E_ARG);
+    CHECK_EQ_INT(exteria_work_day_set(&full.hours, 1, "01:00-"), EXTERIA_E_ARG);
+    CHECK_EQ_INT(exteria_work_day_set(&full.hours, 7, ""), EXTERIA_E_ARG);
+    CHECK(exteria_work_open(&full.hours, 1440 + 540));
+    CHECK(!exteria_work_open(&full.hours, 1440 + 780));
+    CHECK_EQ_INT(exteria_hours_request(&arena, &full.hours, &request), EXTERIA_OK);
+    roundtrip(request, EXTERIA_TL_ID_account_updateBusinessWorkHours);
+    CHECK_EQ_INT(exteria_hours_request(&arena, NULL, &request), EXTERIA_OK);
+    CHECK(!exteria_tl_has(request, "business_work_hours"));
+    roundtrip(request, EXTERIA_TL_ID_account_updateBusinessWorkHours);
+    CHECK_EQ_INT(exteria_tl_set_i32(&arena, shift, "end_minute", 1), EXTERIA_OK);
+    CHECK_EQ_INT(exteria_full_user_parse(answer, &full), EXTERIA_E_MALFORMED);
+    str(card, "address", "EQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAM9d");
+    CHECK_EQ_INT(exteria_wallet_parse(card, &full.wallet), EXTERIA_E_MALFORMED);
+    CHECK(!full.wallet.address[0]);
+    str(card, "address", "short");
+    CHECK_EQ_INT(exteria_wallet_parse(card, &full.wallet), EXTERIA_E_MALFORMED);
+}
+
 int main(void) {
     exteria_arena_init(&arena, 16u * 1024u * 1024u);
     test_full_user();
+    test_gram_display();
+    test_gram_provider();
+    test_hours_wallet();
     test_update();
     test_username();
     test_photo();

@@ -5,7 +5,7 @@
 
 #include "exteria_tl_ids.h"
 
-exteria_status exteria_app_config_i32(const exteria_tl_value *answer, const char *key, int32_t *out) {
+exteria_status exteria_app_config_number(const exteria_tl_value *answer, const char *key, double *out) {
     const exteria_tl_value *config, *entries;
     size_t key_len;
     if (out) *out = 0;
@@ -22,9 +22,20 @@ exteria_status exteria_app_config_i32(const exteria_tl_value *answer, const char
             !name || len != key_len || memcmp(name, key, len)) continue;
         value = exteria_tl_get(entry, "value");
         if (!exteria_tl_is(value, EXTERIA_TL_ID_jsonNumber) || exteria_tl_get_f64(value, "value", &number) != EXTERIA_OK ||
-            !isfinite(number) || number < 0 || number > INT32_MAX || floor(number) != number) return EXTERIA_E_MALFORMED;
-        *out = (int32_t)number;
+            !isfinite(number) || number < 0) return EXTERIA_E_MALFORMED;
+        *out = number;
         return EXTERIA_OK;
     }
     return EXTERIA_E_NOTFOUND;
+}
+
+exteria_status exteria_app_config_i32(const exteria_tl_value *answer, const char *key, int32_t *out) {
+    double number;
+    if (!out) return EXTERIA_E_MALFORMED;
+    *out = 0;
+    exteria_status status = exteria_app_config_number(answer, key, &number);
+    if (status != EXTERIA_OK) return status;
+    if (number > INT32_MAX || floor(number) != number) return EXTERIA_E_MALFORMED;
+    *out = (int32_t)number;
+    return EXTERIA_OK;
 }

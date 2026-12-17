@@ -2,6 +2,7 @@
 
 #include "exteria_avatars.h"
 #include "exteria_profile.h"
+#include "exteria_app_config.h"
 #include "exteria_tl_ids.h"
 
 #import "exteria_rpc.h"
@@ -36,6 +37,7 @@ static NSString *ExteriaProfileUtf8(const char *bytes) {
 @end
 
 @implementation ExteriaFullUser
+@synthesize hours = _hours, wallet = _wallet;
 @synthesize about = _about;
 @synthesize note = _note, hasPersonalPhoto = _hasPersonalPhoto, publicPhoto = _publicPhoto;
 @synthesize person = _person;
@@ -55,6 +57,8 @@ static NSString *ExteriaProfileUtf8(const char *bytes) {
 - (id)initWithRow:(const exteria_full_user *)row channel:(ExteriaPersonalChannel *)channel {
     self = [super init];
     if (!self) return nil;
+    _hours = row->hours;
+    _wallet = row->wallet;
     _about = [ExteriaProfileUtf8(row->about) copy];
     _note = [ExteriaProfileUtf8(row->note) copy];
     _hasPersonalPhoto = row->has_personal_photo != 0;
@@ -114,6 +118,141 @@ NSString *ExteriaPreviewWord(exteria_preview_kind kind) {
 }
 
 @implementation ExteriaSession (Profile)
+
+- (void)updateHours:(exteria_work_hours)hours enabled:(BOOL)enabled completion:(void (^)(NSString *))completion {
+    void (^done)(NSString *) = [completion copy];
+    [self invokeBuilt:^exteria_status(exteria_arena *arena, exteria_tl_value **request) {
+        return exteria_hours_request(arena, enabled ? &hours : NULL, request);
+    } handler:^(const exteria_mt_rpc_result *result) {
+        NSString *error = result->status == EXTERIA_OK ? (exteria_tl_is(result->value, EXTERIA_TL_ID_boolTrue) ? nil : @"REFUSED") : ExteriaRpcErrorName(result);
+        [self noteRpcError:error];
+        NSString *delivered = [[error copy] autorelease];
+        [self deliverMain:^{ done(delivered); [done release]; }];
+    }];
+}
+
+- (void)loadGramUsdRate:(void (^)(double rate, NSString *error))completion {
+    void (^done)(double, NSString *) = [completion copy];
+    [self invokeBuilt:^exteria_status(exteria_arena *arena, exteria_tl_value **request) {
+        *request = exteria_tl_new_obj(arena, "help.getAppConfig");
+        return *request ? exteria_tl_set_i32(arena, *request, "hash", 0) : EXTERIA_E_NOMEM;
+    } handler:^(const exteria_mt_rpc_result *result) {
+        double rate = 0;
+        NSString *error = nil;
+        if (result->status != EXTERIA_OK) {
+            error = ExteriaRpcErrorName(result);
+            [self noteRpcError:error];
+        } else if (exteria_app_config_number(result->value, "ton_usd_rate", &rate) != EXTERIA_OK || rate <= 0) {
+            error = @"GRAM_RATE_UNAVAILABLE";
+        }
+        [self deliverMain:^{ done(rate, error); [done release]; }];
+    }];
+}
+
+- (void)loadGramWallet:(void (^)(exteria_wallet, NSString *))completion {
+    void (^done)(exteria_wallet, NSString *) = [completion copy];
+    [self invokeBuilt:^exteria_status(exteria_arena *arena, exteria_tl_value **request) {
+        *request = exteria_tl_new_obj(arena, "wallet.getState");
+        return *request ? EXTERIA_OK : EXTERIA_E_NOMEM;
+    } handler:^(const exteria_mt_rpc_result *result) {
+        exteria_wallet wallet = {0};
+        NSString *error = nil;
+        if (result->status != EXTERIA_OK) error = ExteriaRpcErrorName(result);
+        else if (exteria_tl_is(result->value, EXTERIA_TL_ID_walletStateEmpty)) {
+            error = NSLocalizedString(exteria_tl_has(result->value, "creating") ? @"profile.loading" : @"gram.empty", nil);
+        } else if (exteria_wallet_parse(result->value, &wallet) != EXTERIA_OK) error = @"INVALID_WALLET";
+        if (result->status != EXTERIA_OK) [self noteRpcError:error];
+        NSString *delivered = [[error copy] autorelease];
+        [self deliverMain:^{ done(wallet, delivered); [done release]; }];
+    }];
+}
+
+- (void)loadGramPurchaseForAddress:(NSString *)address completion:(void (^)(NSURL *url, NSString *error))completion {
+    void (^done)(NSURL *, NSString *) = [completion copy];
+    [self invokeBuilt:^exteria_status(exteria_arena *arena, exteria_tl_value **request) {
+        *request = exteria_tl_new_obj(arena, "payments.getOnrampProviders");
+        return *request ? EXTERIA_OK : EXTERIA_E_NOMEM;
+    } handler:^(const exteria_mt_rpc_result *result) {
+        char identifier[128];
+        NSString *error = nil, *provider = nil;
+        if (result->status != EXTERIA_OK) {
+            [self noteRpcError:ExteriaRpcErrorName(result)];
+            error = ExteriaRpcErrorName(result);
+        } else if (exteria_gram_provider(result->value, identifier, sizeof(identifier)) == EXTERIA_OK && identifier[0]) {
+            provider = [NSString stringWithUTF8String:identifier];
+        }
+        if (!provider.length) {
+            [self deliverMain:^{ done(nil, error ?: NSLocalizedString(@"gram.unavailable", nil)); [done release]; }];
+            return;
+        }
+        [self deliverMain:^{
+            [self invokeBuilt:^exteria_status(exteria_arena *arena, exteria_tl_value **request) {
+                *request = exteria_tl_new_obj(arena, "payments.createOnrampSession");
+                if (!*request) return EXTERIA_E_NOMEM;
+                exteria_status status = exteria_tl_set_str(arena, *request, "provider", provider.UTF8String);
+                if (status == EXTERIA_OK) status = exteria_tl_set_str(arena, *request, "crypto_currency", "gram");
+                if (status == EXTERIA_OK) status = exteria_tl_set_str(arena, *request, "address", address.UTF8String);
+                return status;
+            } handler:^(const exteria_mt_rpc_result *answer) {
+                const uint8_t *bytes;
+                size_t length;
+                NSURL *url = nil;
+                NSString *failure = nil;
+                if (answer->status != EXTERIA_OK) {
+                    failure = ExteriaRpcErrorName(answer);
+                    [self noteRpcError:failure];
+                } else if (exteria_tl_is(answer->value, EXTERIA_TL_ID_onrampSession) &&
+                           exteria_tl_get_bytes(answer->value, "url", &bytes, &length) == EXTERIA_OK && length && length <= 8192) {
+                    NSString *text = [[[NSString alloc] initWithBytes:bytes length:length encoding:NSUTF8StringEncoding] autorelease];
+                    NSURL *candidate = text ? [NSURL URLWithString:text] : nil;
+                    if ([candidate.scheme.lowercaseString isEqualToString:@"https"] && candidate.host.length && !candidate.user && !candidate.password)
+                        url = candidate;
+                }
+                if (!url && !failure) failure = NSLocalizedString(@"gram.unavailable", nil);
+                [self deliverMain:^{ done(url, failure); [done release]; }];
+            }];
+        }];
+    }];
+}
+
+- (void)loadGramHistory:(void (^)(NSArray *, NSString *))completion {
+    void (^done)(NSArray *, NSString *) = [completion copy];
+    [self invokeBuilt:^exteria_status(exteria_arena *arena, exteria_tl_value **request) {
+        *request = exteria_tl_new_obj(arena, "wallet.getTransactions");
+        if (!*request) return EXTERIA_E_NOMEM;
+        exteria_status status = exteria_tl_set_str(arena, *request, "offset", "");
+        return status == EXTERIA_OK ? exteria_tl_set_i32(arena, *request, "limit", 20) : status;
+    } handler:^(const exteria_mt_rpc_result *result) {
+        NSMutableArray *rows = [NSMutableArray array];
+        NSString *error = nil;
+        if (result->status != EXTERIA_OK) {
+            error = ExteriaRpcErrorName(result);
+            [self noteRpcError:error];
+        } else {
+            const exteria_tl_value *items = exteria_tl_get(result->value, "transactions");
+            if (!exteria_tl_is(result->value, EXTERIA_TL_ID_wallet_transactions) || !items ||
+                items->kind != EXTERIA_TL_V_VEC || items->u.vec.count > 20) error = @"INVALID_HISTORY";
+            for (size_t i = 0; !error && i < items->u.vec.count; ++i) {
+                const exteria_tl_value *item = items->u.vec.items[i];
+                int32_t date;
+                int64_t amount;
+                if (!exteria_tl_is(item, EXTERIA_TL_ID_walletTransaction) ||
+                    exteria_tl_get_i32(item, "date", &date) != EXTERIA_OK || date <= 0 ||
+                    exteria_tl_get_i64(item, "amount", &amount) != EXTERIA_OK || amount < 0) {
+                    error = @"INVALID_TRANSACTION";
+                    break;
+                }
+                [rows addObject:[NSDictionary dictionaryWithObjectsAndKeys:
+                    [NSDate dateWithTimeIntervalSince1970:date], @"date", [NSNumber numberWithLongLong:amount], @"amount",
+                    [NSNumber numberWithBool:exteria_tl_has(item, "incoming")], @"incoming",
+                    [NSNumber numberWithBool:exteria_tl_has(item, "failed")], @"failed", nil]];
+            }
+        }
+        NSString *delivered = [[error copy] autorelease];
+        [self deliverMain:^{ done(delivered ? nil : rows, delivered); [done release]; }];
+    }];
+}
+
 
 - (void)loadFullUserOfDialog:(ExteriaDialog *)dialog completion:(void (^)(ExteriaFullUser *, NSString *))completion {
     void (^done)(ExteriaFullUser *, NSString *) = [completion copy];
