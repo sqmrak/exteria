@@ -336,6 +336,20 @@ static UIColor *ExteriaPlateColor(UIColor *cover) {
         _glass.frame = self.bounds;
         [CATransaction commit];
     }
+    if (size.height == 30) {
+        self.layer.cornerRadius = 15;
+        _cover.layer.cornerRadius = 10;
+        _cover.frame = CGRectMake(5, 5, 20, 20);
+        _note.image = ExteriaSymbolImage(ExteriaSymbolMusic, 15, [UIColor whiteColor]);
+        _note.frame = _cover.frame;
+        _title.font = ExteriaFontSemibold(13);
+        _title.text = self.accessibilityLabel;
+        _title.frame = CGRectMake(30, 0, MAX(0, size.width - (active ? 92 : 40)), 30);
+        _artist.hidden = YES;
+        _toggle.frame = CGRectMake(size.width - 60, 0, 30, 30);
+        _close.frame = CGRectMake(size.width - 30, 0, 30, 30);
+        return;
+    }
     CGFloat reach = floor(size.width * PATTERN_REACH);
     _pattern.frame = CGRectMake(size.width - reach, 0, reach, size.height);
     /* the marks fade out toward the left edge of their area */

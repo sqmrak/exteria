@@ -1,3 +1,4 @@
+#import "exteria_profile_details.h"
 #import <QuartzCore/QuartzCore.h>
 #import "exteria_developers.h"
 #import "exteria_classic_profile_controller.h"
@@ -40,7 +41,6 @@
 #define BLOCK_MARGIN 10.0
 #define BLOCK_GAP 8.0
 #define ACTION_HEIGHT 62.0
-#define MUSIC_HEIGHT 56.0
 #define MUSIC_COVER 40.0
 
 /* a lit plate with the symbol over its word, the three blocks under the name; the plate is drawn by the classic chrome so it follows the theme */
@@ -98,13 +98,12 @@
 
 @end
 
-/* the song the profile shows first, on the same plate: the cover, the title over the performer; a tap opens the list of the music */
+/* the first song shares its row with the wallet */
 @interface ExteriaClassicMusicPlate : UIControl {
     UIImageView *_plate;
     UIImageView *_cover;
     UIImageView *_note;
     ExteriaEmojiLabel *_title;
-    ExteriaEmojiLabel *_performer;
     ExteriaMedia *_track;
     ExteriaMediaCache *_media;
 }
@@ -141,12 +140,6 @@
     _title.dropsUndrawable = YES;
     _title.userInteractionEnabled = NO;
     [self addSubview:_title];
-    _performer = [[ExteriaEmojiLabel alloc] init];
-    _performer.font = [UIFont systemFontOfSize:13];
-    _performer.textColor = dark ? ExteriaColorSecondary() : [UIColor grayColor];
-    _performer.dropsUndrawable = YES;
-    _performer.userInteractionEnabled = NO;
-    [self addSubview:_performer];
     self.hidden = YES;
     return self;
 }
@@ -156,7 +149,6 @@
     [_cover release];
     [_note release];
     [_title release];
-    [_performer release];
     [_track release];
     [_media release];
     [super dealloc];
@@ -167,8 +159,8 @@
     [_track release];
     _track = [track retain];
     self.hidden = track == nil;
-    _title.text = track ? ExteriaTrackTitle(track) : @"";
-    _performer.text = track ? ExteriaTrackPerformer(track) : @"";
+    _title.text = track ? ExteriaTrackLine(track) : @"";
+    _title.font = ExteriaFontSemibold(13);
     _cover.image = nil;
     _note.hidden = NO;
     self.accessibilityLabel = track ? ExteriaTrackLine(track) : nil;
@@ -182,20 +174,13 @@
     }];
 }
 
-- (BOOL)hasContent { return _track != nil; }
-
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGSize size = self.bounds.size;
     _plate.frame = self.bounds;
-    CGFloat inset = floor((size.height - MUSIC_COVER) / 2);
-    _cover.frame = CGRectMake(inset, inset, MUSIC_COVER, MUSIC_COVER);
+    _cover.frame = CGRectMake(6, 5, 20, 20);
     _note.frame = _cover.frame;
-    CGFloat left = CGRectGetMaxX(_cover.frame) + 10;
-    CGFloat width = MAX(0, size.width - left - 12);
-    BOOL hasPerformer = _performer.text.length > 0;
-    _title.frame = CGRectMake(left, hasPerformer ? 9 : floor((size.height - 20) / 2), width, 20);
-    _performer.frame = CGRectMake(left, 29, width, hasPerformer ? 18 : 0);
+    _title.frame = CGRectMake(32, 0, MAX(0, size.width - 39), size.height);
 }
 
 - (void)setHighlighted:(BOOL)highlighted {
@@ -338,6 +323,7 @@ static UIFont *ExteriaClassicInfoCaptionFont(void) { return [UIFont systemFontOf
     ExteriaClassicProfileAction *_photoAction;
     ExteriaClassicProfileAction *_editAction;
     ExteriaClassicProfileAction *_settingsAction;
+    ExteriaProfileDetails *_details;
     ExteriaClassicMusicPlate *_musicPlate;
     UIActivityIndicatorView *_spinner;
     BOOL _working;
@@ -460,11 +446,8 @@ static UIFont *ExteriaClassicInfoCaptionFont(void) { return [UIFont systemFontOf
     _editAction.frame = CGRectMake(BLOCK_MARGIN + slot + BLOCK_GAP, y, slot, ACTION_HEIGHT);
     _settingsAction.frame = CGRectMake(BLOCK_MARGIN + 2 * (slot + BLOCK_GAP), y, room - 2 * slot, ACTION_HEIGHT);
     y += ACTION_HEIGHT;
-    if (_musicPlate.hasContent) {
-        y += BLOCK_GAP;
-        _musicPlate.frame = CGRectMake(BLOCK_MARGIN, y, MAX(0, width - 2 * BLOCK_MARGIN), MUSIC_HEIGHT);
-        y += MUSIC_HEIGHT;
-    }
+    CGFloat strip = [_details layoutMusic:_musicPlate x:BLOCK_MARGIN y:y + BLOCK_GAP width:MAX(0, width - 2 * BLOCK_MARGIN)];
+    if (strip) y += BLOCK_GAP + strip;
     return y + 6;
 }
 
@@ -543,6 +526,7 @@ static UIFont *ExteriaClassicInfoCaptionFont(void) { return [UIFont systemFontOf
     [_photoAction release];
     [_editAction release];
     [_settingsAction release];
+    [_details release];
     [_musicPlate release];
     [_spinner release];
     [super dealloc];
@@ -588,6 +572,8 @@ static UIFont *ExteriaClassicInfoCaptionFont(void) { return [UIFont systemFontOf
     _settingsAction = [[ExteriaClassicProfileAction alloc] initWithSymbol:ExteriaSymbolGear title:NSLocalizedString(@"tab.settings", nil)];
     [_settingsAction addTarget:self action:@selector(openSettings) forControlEvents:UIControlEventTouchUpInside];
     [header addSubview:_settingsAction];
+    _details = [[ExteriaProfileDetails alloc] initWithSession:_session own:YES];
+    [header addSubview:_details];
     _musicPlate = [[ExteriaClassicMusicPlate alloc] init];
     _musicPlate.media = _media;
     [_musicPlate addTarget:self action:@selector(openMusic) forControlEvents:UIControlEventTouchUpInside];
@@ -718,6 +704,7 @@ static UIFont *ExteriaClassicInfoCaptionFont(void) { return [UIFont systemFontOf
             return;
         }
         [_full release];
+        [_details configure:user];
         _full = [user retain];
         _hero.publicPhoto = user.publicPhoto;
         _ratingBadge.hidden = !user.hasRating;

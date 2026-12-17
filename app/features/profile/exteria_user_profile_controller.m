@@ -1,3 +1,4 @@
+#import "exteria_profile_details.h"
 #import "exteria_user_profile_controller.h"
 #import "exteria_media_viewer.h"
 #import "exteria_notifications_chat_controller.h"
@@ -108,6 +109,7 @@
     ExteriaUserAction *_storiesAction;
     ExteriaMusicPill *_music;
     ExteriaProfileGiftsView *_pinnedGifts;
+    ExteriaProfileDetails *_details;
     ExteriaChannelCard *_channelCard;
     ExteriaInfoCardView *_info;
     /* gifts, Media, Files and Links of the chat with this person */
@@ -167,6 +169,7 @@
     [_storiesAction release];
     [_music release];
     [_pinnedGifts release];
+    [_details release];
     [_channelCard release];
     [_info release];
     _tabs.delegate = nil;
@@ -265,6 +268,8 @@ static UILabel *ExteriaUserLabel(UIColor *color, UIFont *font, NSInteger alignme
     _music.contentHandler = ^{ [(ExteriaUserProfileController *)musicMe.target musicContentChanged]; };
     [_head addSubview:_music];
 
+    _details = [[ExteriaProfileDetails alloc] initWithSession:self.session own:_dialog.saved];
+    [_head addSubview:_details];
     _channelCard = [[ExteriaChannelCard alloc] init];
     _channelCard.hidden = YES;
     [_channelCard addTarget:self action:@selector(openChannel) forControlEvents:UIControlEventTouchUpInside];
@@ -628,6 +633,7 @@ static UIColor *ExteriaDarkenedBackdrop(uint32_t rgb) {
         [NSArray arrayWithObjects:NSLocalizedString(@"contact.note.caption", nil), user.note ? user.note : @"", nil],
         [NSArray arrayWithObjects:NSLocalizedString(@"profile.birthday", nil), birthday, nil], nil];
     [infoRows addObjectsFromArray:ExteriaIdentityRows(person.userId, person.photo)];
+    [_details configure:user];
     [_info setRows:infoRows];
     /* the line under the name tells that the photo is the person's own pick once the profile says so */
     [self refreshStatus];
@@ -785,11 +791,8 @@ static UIColor *ExteriaDarkenedBackdrop(uint32_t rgb) {
         _backdrop.frame = CGRectMake(0, -above, width, above + _backdropBottom);
         _backdrop.focus = CGPointMake(width / 2, above + CGRectGetMidY(_avatar.frame));
     }
-    if (_music.hasContent) {
-        CGFloat pillWidth = [_music widthWithin:contentWidth];
-        _music.frame = CGRectMake(x + floor((contentWidth - pillWidth) / 2), y - GAP + 8, pillWidth, [ExteriaMusicPill height]);
-        y += [ExteriaMusicPill height] + 8;
-    }
+    CGFloat strip = [_details layoutMusic:_music x:x y:y - GAP + 8 width:contentWidth];
+    if (strip) y += strip + 8;
     if (!_channelCard.hidden) {
         _channelCard.frame = CGRectMake(x, y, contentWidth, [ExteriaChannelCard height]);
         y += [ExteriaChannelCard height] + GAP;

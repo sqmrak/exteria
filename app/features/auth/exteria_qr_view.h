@@ -17,6 +17,7 @@
 @property (nonatomic, assign) BOOL stillMode;
 /* a picture, such as a profile photo, to show in the middle disc in place of the logo; nil goes back to the logo */
 @property (nonatomic, retain) UIImage *centerImage;
+@property (nonatomic, readonly) CGRect logoFrame;
 
 /* the disc in the middle gets a polished metal rim and a gloss, as the classic style draws its buttons and bars */
 @property (nonatomic, assign) BOOL metallic;

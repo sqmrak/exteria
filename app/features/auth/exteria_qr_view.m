@@ -76,6 +76,8 @@ static CGFloat ExteriaEaseOutBack(CGFloat t) {
 
 #pragma mark logo
 
+- (CGRect)logoFrame { return _logo.frame; }
+
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGFloat side = floor(self.bounds.size.width * LOGO_SHARE);

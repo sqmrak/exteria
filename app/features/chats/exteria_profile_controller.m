@@ -1,3 +1,4 @@
+#import "exteria_profile_details.h"
 #import "exteria_developers.h"
 #import "exteria_alert_view.h"
 #import "exteria_emoji_label.h"
@@ -103,6 +104,7 @@
     NSString *_about;
     ExteriaFullUser *_full;
     ExteriaMusicPill *_music;
+    ExteriaProfileDetails *_details;
     ExteriaChannelCard *_channelCard;
     UIButton *_qrButton;
     UIButton *_moreButton;
@@ -257,6 +259,7 @@
     [_stickerLibrary release];
     [_full release];
     [_music release];
+    [_details release];
     [_channelCard release];
     [_qrButton release];
     [_moreButton release];
@@ -354,6 +357,8 @@ static UILabel *ExteriaProfileLabel(UIColor *color, UIFont *font, NSInteger alig
     _music.contentHandler = ^{ [(ExteriaProfileController *)musicMe.target layoutHead]; };
     [_head addSubview:_music];
 
+    _details = [[ExteriaProfileDetails alloc] initWithSession:_session own:YES];
+    [_head addSubview:_details];
     _channelCard = [[ExteriaChannelCard alloc] init];
     _channelCard.hidden = YES;
     [_channelCard addTarget:self action:@selector(openChannel) forControlEvents:UIControlEventTouchUpInside];
@@ -510,6 +515,7 @@ static UILabel *ExteriaProfileLabel(UIColor *color, UIFont *font, NSInteger alig
             return;
         }
         [_full release];
+        [_details configure:user];
         _full = [user retain];
         [_about release];
         _about = [user.about copy];
@@ -884,11 +890,8 @@ static UILabel *ExteriaProfileLabel(UIColor *color, UIFont *font, NSInteger alig
         _ground.focus = CGPointMake(width / 2, above + CGRectGetMidY([_identity convertRect:_avatar.frame toView:_head]));
     }
     if (_heroOpen) y = wideHeight + GAP;
-    if (_music.hasContent) {
-        CGFloat pillWidth = [_music widthWithin:contentWidth];
-        _music.frame = CGRectMake(x + floor((contentWidth - pillWidth) / 2), y - GAP + 8, pillWidth, [ExteriaMusicPill height]);
-        y += [ExteriaMusicPill height] + 8;
-    }
+    CGFloat strip = [_details layoutMusic:_music x:x y:y - GAP + 8 width:contentWidth];
+    if (strip) y += strip + 8;
     if (!_channelCard.hidden) {
         _channelCard.frame = CGRectMake(x, y, contentWidth, [ExteriaChannelCard height]);
         y += [ExteriaChannelCard height] + GAP;
