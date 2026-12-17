@@ -165,6 +165,8 @@
 @synthesize callVideo = _callVideo;
 @synthesize senderOrigin = _senderOrigin;
 @synthesize forwardOrigin = _forwardOrigin;
+@synthesize forwardPerson = _forwardPerson;
+@synthesize forwardAvatarFrame = _forwardAvatarFrame;
 @synthesize viaOrigin = _viaOrigin;
 @synthesize textOrigin = _textOrigin;
 @synthesize timeOrigin = _timeOrigin;
@@ -315,6 +317,8 @@ static BOOL ExteriaSameString(NSString *a, NSString *b) {
 - (BOOL)reflectsMessage:(ExteriaMessage *)message {
     return _message && _message.replyTo == message.replyTo && _message.replyStory == message.replyStory && _message.sendReplyTo == message.sendReplyTo &&
            _message.replyPeerKind == message.replyPeerKind && _message.replyPeerId == message.replyPeerId && ExteriaSameString(_message.replyQuote, message.replyQuote) &&
+           _message.forwarded == message.forwarded && _message.forwardKey == message.forwardKey &&
+           _message.forwardDate == message.forwardDate && ExteriaSameString(_message.forwardName, message.forwardName) &&
            _message.senderKey == message.senderKey && ExteriaSameString(_message.senderRank, message.senderRank) &&
            _builtMessageId == message.messageId && _builtRandomId == message.randomId &&
            _builtState == message.state && _builtEdited == message.edited && _builtDeleted == message.deletedLocally && _builtService == message.service && _builtServiceValue == message.serviceValue &&
@@ -352,6 +356,11 @@ static NSString *ExteriaViaLine(ExteriaMessage *message, NSDictionary *people) {
 - (BOOL)reflectsPeople:(NSDictionary *)people role:(NSString *)role {
     /* the bot of a message may come in after the message did, and the line is then missing from the row that was laid out without it */
     if (!ExteriaSameString(_viaText, ExteriaViaLine(_message, people))) return NO;
+    if (_forwardText.length && _message.forwardKey) {
+        ExteriaPerson *author = [people objectForKey:[NSNumber numberWithLongLong:_message.forwardKey]];
+        if (!ExteriaSameString(_forwardPerson.name, author.name) || !ExteriaSameString(_forwardPerson.initials, author.initials) ||
+            !ExteriaSameString(_forwardPerson.photo.key, author.photo.key) || _forwardPerson.deleted != author.deleted) return NO;
+    }
     if (!_avatarColumn) return YES;
     ExteriaPerson *sender = [people objectForKey:[NSNumber numberWithLongLong:_message.senderKey]];
     return ExteriaSameString(_senderTag, ExteriaSenderTag(_message, sender, role)) &&
@@ -571,7 +580,16 @@ static NSString *ExteriaAlbumKey(NSArray *messages) {
     }
     if (message.forwarded) {
         NSString *origin = ExteriaForwardName(message, people);
-        NSString *line = origin.length ? [NSString stringWithFormat:NSLocalizedString(@"chat.forwarded.from", nil), origin] : NSLocalizedString(@"chat.forwarded", nil);
+        NSString *format = NSLocalizedString(@"chat.forwarded.from", nil);
+        if (message.forwardKey) item->_forwardPerson = [[people objectForKey:[NSNumber numberWithLongLong:message.forwardKey]] retain];
+        NSRange placeholder = [format rangeOfString:@"%@"];
+        if (origin.length && item->_forwardPerson && placeholder.location != NSNotFound) {
+            /* keep the avatar with the name when the localized prefix fills the first line */
+            NSString *space = @"\u00a0\u00a0\u00a0\u00a0\u00a0";
+            item->_forwardAvatarRange = NSMakeRange(placeholder.location, space.length);
+            origin = [space stringByAppendingString:origin];
+        }
+        NSString *line = origin.length ? [NSString stringWithFormat:format, origin] : NSLocalizedString(@"chat.forwarded", nil);
         if (message.forwardDate > 0 && ExteriaChatFlagGet(ExteriaChatFlagForwardDate)) line = [NSString stringWithFormat:@"%@ \u00b7 %@", line, ExteriaDayText(message.forwardDate)];
         item->_forwardText = [line copy];
     }
@@ -695,6 +713,9 @@ static NSString *ExteriaAlbumKey(NSArray *messages) {
 - (void)dropForwardText {
     [_forwardText release];
     _forwardText = nil;
+    [_forwardPerson release];
+    _forwardPerson = nil;
+    _forwardAvatarFrame = CGRectZero;
 }
 
 - (void)dealloc {
@@ -714,6 +735,7 @@ static NSString *ExteriaAlbumKey(NSArray *messages) {
     [_senderTagColor release];
     [_senderTagLayout release];
     [_senderPerson release];
+    [_forwardPerson release];
     [_senderColor release];
     [_forwardText release];
     [_viaText release];
@@ -1210,6 +1232,15 @@ static NSUInteger ExteriaCustomEmojiOnlyCount(ExteriaMessage *message) {
         _forwardLayout = [[ExteriaTextLayout layoutForText:_forwardText entities:nil font:ExteriaFontRegular(12) color:forwardColor
                                                  linkColor:forwardColor width:textMax maxLines:2 flush:0 dropsUndrawable:YES] retain];
         _forwardOrigin = CGPointMake(PAD_X, y);
+        _forwardAvatarFrame = CGRectZero;
+        if (_forwardAvatarRange.length) {
+            NSArray *slots = [_forwardLayout rectsForRange:_forwardAvatarRange];
+            if (slots.count == 1) {
+                CGRect slot = [[slots objectAtIndex:0] CGRectValue];
+                CGFloat side = MIN(14, floor(slot.size.width - 2));
+                if (side > 0) _forwardAvatarFrame = CGRectMake(PAD_X + floor(slot.origin.x), y + floor(CGRectGetMidY(slot) - side / 2), side, side);
+            }
+        }
         contentWidth = MAX(contentWidth, _forwardLayout.size.width);
         y += 16 + (_forwardLayout.lineCount > 1 ? ceil(_forwardLayout.size.height / _forwardLayout.lineCount) * (_forwardLayout.lineCount - 1) : 0);
     }

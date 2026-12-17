@@ -982,6 +982,7 @@ static float ExteriaSpoilerRandom(void) {
     BOOL _replayRequested;
     BOOL _animationLoading;
     ExteriaAvatarView *_avatar;
+    ExteriaAvatarView *_forwardAvatar;
     UIButton *_avatarButton;
     UIButton *_senderButton;
     ExteriaAvatarCache *_avatars;
@@ -1255,6 +1256,7 @@ static float ExteriaSpoilerRandom(void) {
     [_media release];
     [_stickerLibrary release];
     [_avatar release];
+    [_forwardAvatar release];
     [_avatarButton release];
     [_senderButton release];
     [_avatars release];
@@ -1642,6 +1644,27 @@ static CGFloat ExteriaPictureSide(ExteriaChatItem *item) {
 }
 
 /* the sender's picture stands at the left edge, level with the bottom of the last bubble of a run */
+- (void)configureForwardAvatarForItem:(ExteriaChatItem *)item {
+    ExteriaPerson *author = item.forwardPerson;
+    if (item.kind != ExteriaChatItemBubble || !author || CGRectIsEmpty(item.forwardAvatarFrame)) {
+        _forwardAvatar.hidden = YES;
+        [_forwardAvatar setPhoto:nil cache:nil];
+        return;
+    }
+    if (!_forwardAvatar) {
+        _forwardAvatar = [[ExteriaAvatarView alloc] init];
+        _forwardAvatar.circular = YES;
+        _forwardAvatar.userInteractionEnabled = NO;
+        [_body addSubview:_forwardAvatar];
+    }
+    _forwardAvatar.frame = item.forwardAvatarFrame;
+    _forwardAvatar.hidden = NO;
+    _forwardAvatar.seed = (NSUInteger)(llabs(item.message.forwardKey) % 1000003);
+    _forwardAvatar.initials = author.initials;
+    _forwardAvatar.deleted = author.deleted;
+    [_forwardAvatar setPhoto:author.photo cache:_avatars];
+}
+
 - (void)configureAvatarForItem:(ExteriaChatItem *)item bubble:(CGRect)bubble {
     _senderButton.hidden = !item.senderPerson || !item.senderName.length || !item.senderLayout;
     _senderButton.frame = CGRectMake(bubble.origin.x + item.senderOrigin.x, bubble.origin.y + item.senderOrigin.y - 3,
@@ -1843,6 +1866,7 @@ static CGFloat ExteriaPictureSide(ExteriaChatItem *item) {
     _avatars = [avatars retain];
     CGRect bubble = item.bubbleFrame;
     [self configureAvatarForItem:item bubble:bubble];
+    [self configureForwardAvatarForItem:item];
     _body.item = item;
     [self loadRichImagesForItem:item];
     [self placeRichMapsForItem:item bubble:bubble];

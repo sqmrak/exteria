@@ -56,6 +56,9 @@ CGFloat ExteriaPollVotersWidth(NSUInteger count);
     BOOL _avatarColumn;
     UIColor *_senderColor;
     NSString *_forwardText;
+    ExteriaPerson *_forwardPerson;
+    NSRange _forwardAvatarRange;
+    CGRect _forwardAvatarFrame;
     NSString *_viaText;
     NSString *_replyTitle;
     NSString *_replyText;
@@ -309,6 +312,8 @@ NSString *ExteriaForwardName(ExteriaMessage *message, NSDictionary *people);
 /* the name over the bubble ends in the hammer of the developers */
 @property (nonatomic, readonly) NSUInteger senderDeveloper;
 @property (nonatomic, readonly) CGPoint forwardOrigin;
+@property (nonatomic, readonly, retain) ExteriaPerson *forwardPerson;
+@property (nonatomic, readonly) CGRect forwardAvatarFrame;
 @property (nonatomic, readonly) CGPoint viaOrigin;
 @property (nonatomic, readonly) CGPoint textOrigin;
 /* the words stand above the picture (the sender's choice), so the time sits over the picture and the picture's top corners meet the words, not the bubble's edge */
