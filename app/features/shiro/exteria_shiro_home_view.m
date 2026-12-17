@@ -1,3 +1,4 @@
+#import "exteria_symbol.h"
 #import "exteria_shiro_home_view.h"
 
 #import <QuartzCore/QuartzCore.h>
@@ -153,6 +154,7 @@
     UILabel *_tagline;
     ExteriaShiroPowerButton *_power;
     UIButton *_connect;
+    CAGradientLayer *_raspberry;
     ExteriaShiroShield *_shield;
     UIImageView *_provider;
     UILabel *_stateLabel;
@@ -191,6 +193,21 @@ static UILabel *ExteriaShiroLabel(UIView *host, int alignment) {
         [self addSubview:_shield];
         _connect = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
         _connect.layer.cornerRadius = 25;
+        _connect.layer.shadowColor = ExteriaColorOfRGB(0xd4115b).CGColor;
+        _connect.layer.shadowRadius = 10;
+        _connect.layer.shadowOpacity = 0.24;
+        _connect.layer.shadowOffset = CGSizeMake(0, 5);
+        _raspberry = [CAGradientLayer layer];
+        _raspberry.cornerRadius = 25;
+        _raspberry.startPoint = CGPointMake(0, 0);
+        _raspberry.endPoint = CGPointMake(1, 0.8);
+        _raspberry.colors = [NSArray arrayWithObjects:(id)ExteriaColorOfRGB(0xec2265).CGColor, (id)ExteriaColorOfRGB(0xc80d53).CGColor, nil];
+        _raspberry.borderWidth = 0.5;
+        _raspberry.borderColor = [UIColor colorWithWhite:1 alpha:0.32].CGColor;
+        [_connect.layer insertSublayer:_raspberry atIndex:0];
+        [_connect setImage:ExteriaSymbolImage(ExteriaSymbolSettingsPower, 21, [UIColor whiteColor]) forState:UIControlStateNormal];
+        _connect.imageEdgeInsets = UIEdgeInsetsMake(0, -12, 0, 0);
+        [_connect setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
         _connect.titleLabel.font = ExteriaFontSemibold(17);
         ExteriaAttachBounce(_connect, -0.04);
         [self addSubview:_connect];
@@ -241,7 +258,6 @@ static UILabel *ExteriaShiroLabel(UIView *host, int alignment) {
     _power.powerState = state;
     [self setNeedsLayout];
     if (!_connect) return;
-    BOOL changed = _shield.state != state;
     _shield.state = state;
     BOOL failed = state == ExteriaShiroPowerFailed;
     BOOL on = state == ExteriaShiroPowerOn;
@@ -250,13 +266,6 @@ static UILabel *ExteriaShiroLabel(UIView *host, int alignment) {
     NSString *title = NSLocalizedString(key, nil);
     [_connect setTitle:title forState:UIControlStateNormal];
     _connect.accessibilityLabel = title;
-    UIColor *fill = on ? ExteriaColorBadgeRed() : ExteriaColorAccent();
-    if (changed && self.window && !ExteriaReduceMotionEnabled()) {
-        [UIView animateWithDuration:0.24 delay:0 options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction
-                         animations:^{ _connect.backgroundColor = fill; } completion:nil];
-    } else {
-        _connect.backgroundColor = fill;
-    }
     _provider.hidden = failed;
     _cardTitle.textAlignment = failed ? ExteriaTextAlignmentCenter : ExteriaTextAlignmentLeft;
     _cardTitle.textColor = failed ? ExteriaColorBadgeRed() : ExteriaColorTitle();
@@ -301,6 +310,11 @@ static UILabel *ExteriaShiroLabel(UIView *host, int alignment) {
         CGFloat y = split ? floor((size.height - 132) / 2) : size.height - 148;
         _card.frame = CGRectMake(x, y, width, 68);
         _connect.frame = CGRectMake(x, y + 82, width, 50);
+        [CATransaction begin];
+        [CATransaction setDisableActions:YES];
+        _raspberry.frame = _connect.bounds;
+        _connect.layer.shadowPath = [UIBezierPath bezierPathWithRoundedRect:_connect.bounds cornerRadius:25].CGPath;
+        [CATransaction commit];
         _provider.frame = CGRectMake(14, 14, 40, 40);
         _cardTitle.frame = _provider.hidden ? _card.bounds : CGRectMake(64, 12, width - 76, 22);
         _cardSubtitle.frame = CGRectMake(64, 34, width - 76, 21);
