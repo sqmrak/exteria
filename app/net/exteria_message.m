@@ -304,7 +304,7 @@ static NSMutableDictionary *ExteriaCustomTexts(void) {
 @synthesize sentAfterId = _sentAfterId;
 @synthesize sendQuote = _sendQuote;
 @synthesize sendQuoteOffset = _sendQuoteOffset;
-@synthesize sendSilent = _sendSilent;
+@synthesize sendSilent = _sendSilent, sendArticle = _sendArticle;
 @synthesize sendEffect = _sendEffect;
 @synthesize effectId = _effectId;
 @synthesize markup = _markup;

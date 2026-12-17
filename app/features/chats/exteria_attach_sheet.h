@@ -2,7 +2,7 @@
 
 #import "exteria_attach_options.h"
 
-typedef enum { ExteriaAttachGallery, ExteriaAttachFile, ExteriaAttachLocation, ExteriaAttachGift, ExteriaAttachContact, ExteriaAttachCamera } ExteriaAttachChoice;
+typedef enum { ExteriaAttachGallery, ExteriaAttachFile, ExteriaAttachLocation, ExteriaAttachGift, ExteriaAttachContact, ExteriaAttachArticle, ExteriaAttachCamera } ExteriaAttachChoice;
 
 @class ExteriaAttachSheet;
 

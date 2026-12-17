@@ -3,6 +3,7 @@
 typedef enum {
     ExteriaSendMenuSilent = 0,
     ExteriaSendMenuLater,
+    ExteriaSendMenuArticle,
     ExteriaSendMenuEffect
 } ExteriaSendMenuChoice;
 

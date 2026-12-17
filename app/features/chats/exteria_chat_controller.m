@@ -1,5 +1,6 @@
 #import "exteria_rich_document.h"
 #import "exteria_article_view.h"
+#import "exteria_article_editor.h"
 #import "exteria_download_log.h"
 #import "exteria_alert_view.h"
 #import "exteria_gift_detail_controller.h"
@@ -6439,10 +6440,31 @@ static void ExteriaRedrawTree(UIView *view) {
     [sheet showInView:self.view];
 }
 
+- (void)openArticleEditor {
+    NSString *file = [NSString stringWithFormat:@"article-%d-%lld-%d.md", (int)_dialog.peerKind, _dialog.peerId, (int)_dialog.topicId];
+    ExteriaWeakReference *weak = _weak;
+    ExteriaArticleEditor *editor = [[[ExteriaArticleEditor alloc] initWithDraftPath:[_session.directory stringByAppendingPathComponent:file]
+        send:^BOOL(NSString *text) {
+            ExteriaChatController *chat = weak.target;
+            if (!chat || !chat->_input.writable) {
+                ExteriaShowNotice(nil, NSLocalizedString(@"article.readonly", nil));
+                return NO;
+            }
+            int32_t reply = chat->_replyToId ? chat->_replyToId : [chat->_bots replyTargetForText];
+            if (![chat sendText:text entities:nil replyTo:reply quote:chat->_replyQuote quoteOffset:chat->_replyQuoteOffset silent:NO article:YES]) return NO;
+            if (chat->_replyToId) [chat cancelCompose];
+            [chat->_bots didSendText];
+            return YES;
+        }] autorelease];
+    editor.modalPresentationStyle = UIModalPresentationFullScreen;
+    [self presentViewController:editor animated:YES completion:nil];
+}
+
 - (void)attachSheet:(ExteriaAttachSheet *)sheet didChoose:(ExteriaAttachChoice)choice {
     (void)sheet;
     [self attachFlow];
     switch (choice) {
+    case ExteriaAttachArticle: [self openArticleEditor]; break;
     case ExteriaAttachGallery: [_attach chooseGallery]; break;
     case ExteriaAttachFile: [_attach chooseFile]; break;
     case ExteriaAttachLocation: [_attach chooseLocation]; break;
@@ -8379,7 +8401,7 @@ static UIImage *ExteriaRoundTorchImage(UIColor *color) {
 }
 
 - (void)inputBarDidTapSend:(ExteriaInputBar *)bar {
-    [self sendComposedFromBar:bar silent:NO];
+    [self sendComposedFromBar:bar silent:NO article:NO];
 }
 
 /* the hold on the send button with words in the field: send without a sound, or send later; an edit in progress has neither */
@@ -8398,13 +8420,15 @@ static UIImage *ExteriaRoundTorchImage(UIColor *color) {
     [ExteriaSendMenu presentAboveRect:[bar sendButtonFrameInView:host] inView:host effects:effects handler:^(ExteriaSendMenuChoice choice, long long effectId) {
         ExteriaChatController *chat = weak.target;
         if (!chat) return;
-        if (choice == ExteriaSendMenuSilent) {
-            [chat sendComposedFromBar:bar silent:YES];
+        if (choice == ExteriaSendMenuArticle) {
+            [chat sendComposedFromBar:bar silent:NO article:YES];
+        } else if (choice == ExteriaSendMenuSilent) {
+            [chat sendComposedFromBar:bar silent:YES article:NO];
         } else if (choice == ExteriaSendMenuLater) {
             [chat chooseTimeToSendFromBar:bar];
         } else {
             chat->_nextSendEffect = effectId;
-            [chat sendComposedFromBar:bar silent:NO];
+            [chat sendComposedFromBar:bar silent:NO article:NO];
             chat->_nextSendEffect = 0;
         }
     }];
@@ -8466,11 +8490,15 @@ static UIImage *ExteriaRoundTorchImage(UIColor *color) {
     [self saveDraftNow];
 }
 
-- (void)sendComposedFromBar:(ExteriaInputBar *)bar silent:(BOOL)silent {
+- (void)sendComposedFromBar:(ExteriaInputBar *)bar silent:(BOOL)silent article:(BOOL)article {
     NSString *text = [bar trimmedText];
     if (!text.length) return;
     if (_editingId) {
         [self commitEditWithText:text];
+        return;
+    }
+    if (article && [text lengthOfBytesUsingEncoding:NSUTF8StringEncoding] > EXTERIA_RICH_TEXT_MAX) {
+        ExteriaShowNotice(nil, NSLocalizedString(@"chat.send.toolong", nil));
         return;
     }
     NSArray *entities = [bar sendEntities];
@@ -8480,7 +8508,7 @@ static UIImage *ExteriaRoundTorchImage(UIColor *color) {
     [bar clear];
     [_bots didSendText];
     [self cancelCompose];
-    [self sendText:text entities:entities replyTo:replyTo quote:quote quoteOffset:quoteOffset silent:silent];
+    [self sendText:text entities:entities replyTo:replyTo quote:quote quoteOffset:quoteOffset silent:silent article:article];
     /* the message is on its way, and the draft that held its words goes at once instead of after the pause */
     [self saveDraftNow];
 }
@@ -8509,10 +8537,10 @@ static UIImage *ExteriaRoundTorchImage(UIColor *color) {
 }
 
 - (void)sendText:(NSString *)text entities:(NSArray *)entities replyTo:(int32_t)replyTo quote:(NSString *)quote quoteOffset:(int32_t)quoteOffset {
-    [self sendText:text entities:entities replyTo:replyTo quote:quote quoteOffset:quoteOffset silent:NO];
+    [self sendText:text entities:entities replyTo:replyTo quote:quote quoteOffset:quoteOffset silent:NO article:NO];
 }
 
-- (void)sendText:(NSString *)text entities:(NSArray *)entities replyTo:(int32_t)replyTo quote:(NSString *)quote quoteOffset:(int32_t)quoteOffset silent:(BOOL)silent {
+- (BOOL)sendText:(NSString *)text entities:(NSArray *)entities replyTo:(int32_t)replyTo quote:(NSString *)quote quoteOffset:(int32_t)quoteOffset silent:(BOOL)silent article:(BOOL)article {
     NSString *planned = text;
     NSString *plannedQuote = quote;
     int32_t plannedOffset = quoteOffset;
@@ -8520,30 +8548,32 @@ static UIImage *ExteriaRoundTorchImage(UIColor *color) {
     if (ExteriaPluginsStopsSend(&planned, _dialog.peerId, replyTo, answered.text, &plannedQuote, &plannedOffset)) {
         /* the input bar is cleared already, so the person is told the words went nowhere */
         ExteriaShowNotice(nil, NSLocalizedString(@"plugins.send.stopped", nil));
-        return;
+        return NO;
     }
     /* the runs of a replaced text would point into the old words */
     if (![planned isEqualToString:text]) {
         text = planned;
         entities = nil;
     }
-    [self appendPendingText:text entities:entities replyTo:replyTo quote:plannedQuote quoteOffset:plannedOffset silent:silent];
+    return [self appendPendingText:text entities:entities replyTo:replyTo quote:plannedQuote quoteOffset:plannedOffset silent:silent article:article];
 }
 
 /* the server refuses a text over 4096 units (8192 with Premium), so a longer one goes as several messages cut at the same places as the Android client; the plugin hooks have run already */
-- (void)appendPendingText:(NSString *)text entities:(NSArray *)entities replyTo:(int32_t)replyTo quote:(NSString *)plannedQuote quoteOffset:(int32_t)plannedOffset silent:(BOOL)silent {
-    NSArray *parts = ExteriaTextPartsForLimit(text, entities, [_session ownPerson].premium ? EXTERIA_MESSAGE_LIMIT_PREMIUM : EXTERIA_MESSAGE_LIMIT);
-    if (!parts) {
+- (BOOL)appendPendingText:(NSString *)text entities:(NSArray *)entities replyTo:(int32_t)replyTo quote:(NSString *)plannedQuote quoteOffset:(int32_t)plannedOffset silent:(BOOL)silent article:(BOOL)article {
+    NSUInteger limit = article ? EXTERIA_RICH_TEXT_MAX : ([_session ownPerson].premium ? EXTERIA_MESSAGE_LIMIT_PREMIUM : EXTERIA_MESSAGE_LIMIT);
+    NSArray *parts = ExteriaTextPartsForLimit(text, article ? nil : entities, limit);
+    if (!parts || (article && (parts.count > 1 || [text lengthOfBytesUsingEncoding:NSUTF8StringEncoding] > EXTERIA_RICH_TEXT_MAX))) {
         ExteriaShowNotice(nil, NSLocalizedString(@"chat.send.toolong", nil));
-        return;
+        return NO;
     }
-    if (!parts.count) return;
+    if (!parts.count) return NO;
     if (ExteriaThemeIsApple() && ExteriaLiteSmoothTransitions()) ExteriaAnimateAppleWallpaper(_wallpaper, ExteriaThemeIsDark());
     BOOL first = YES;
     for (ExteriaTextPart *part in parts) {
         ExteriaMessage *message = [ExteriaMessage pendingText:part.text entities:part.entities randomId:[self newRandomId] date:(int32_t)[[NSDate date] timeIntervalSince1970]];
         message.sendReplyTo = replyTo;
         message.sendSilent = silent;
+        message.sendArticle = article;
         /* the effect, like the quote, belongs to the first message only */
         message.sendEffect = first ? _nextSendEffect : 0;
         /* the quote belongs to the first message only, the others answer the same message */
@@ -8553,6 +8583,7 @@ static UIImage *ExteriaRoundTorchImage(UIColor *color) {
         [self afterAppendingLocal:message];
         [self dispatchLocal:message];
     }
+    return YES;
 }
 
 - (ExteriaDialog *)openDialog {
@@ -8566,7 +8597,7 @@ static UIImage *ExteriaRoundTorchImage(UIColor *color) {
 }
 
 - (void)sendPluginText:(NSString *)text replyTo:(int32_t)replyTo {
-    [self appendPendingText:text entities:nil replyTo:replyTo quote:nil quoteOffset:-1 silent:NO];
+    [self appendPendingText:text entities:nil replyTo:replyTo quote:nil quoteOffset:-1 silent:NO article:NO];
 }
 
 - (NSString *)sendPluginPhotoAtPath:(NSString *)path caption:(NSString *)caption replyTo:(int32_t)replyTo {
@@ -8644,7 +8675,7 @@ static UIImage *ExteriaRoundTorchImage(UIColor *color) {
     if (out) {
         [_session sendOutgoing:out toDialog:_dialog randomId:message.randomId replyTo:message.sendReplyTo completion:done];
     } else if (message.media.kind == EXTERIA_PREVIEW_STICKER || message.media.kind == EXTERIA_PREVIEW_GIF) [_session sendSticker:message.media toDialog:_dialog randomId:message.randomId replyTo:message.sendReplyTo completion:done];
-    else [_session sendText:message.text entities:message.entities toDialog:_dialog randomId:message.randomId replyTo:message.sendReplyTo quote:message.sendQuote quoteOffset:message.sendQuoteOffset silent:message.sendSilent effect:message.sendEffect completion:done];
+    else [_session sendText:message.text entities:message.entities toDialog:_dialog randomId:message.randomId replyTo:message.sendReplyTo quote:message.sendQuote quoteOffset:message.sendQuoteOffset silent:message.sendSilent effect:message.sendEffect article:message.sendArticle completion:done];
 }
 
 - (void)didSend:(ExteriaMessage *)message messageId:(int32_t)messageId error:(NSString *)errorName {
@@ -9173,6 +9204,7 @@ static UIImage *ExteriaRoundTorchImage(UIColor *color) {
     again.sendQuote = message.sendQuote;
     again.sendQuoteOffset = message.sendQuoteOffset;
     again.sendSilent = message.sendSilent;
+    again.sendArticle = message.sendArticle;
     again.sendEffect = message.sendEffect;
     [_local removeObject:message];
     [self afterAppendingLocal:again];

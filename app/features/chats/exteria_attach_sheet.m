@@ -1,4 +1,5 @@
 #import "exteria_attach_sheet.h"
+#import "exteria_lottie_view.h"
 #import "exteria_apple_surface.h"
 #import "exteria_animation.h"
 #import "exteria_caption_view.h"
@@ -69,6 +70,7 @@
     ALAssetsLibrary *_library;
     NSMutableArray *_assets;
     NSMutableArray *_selected;
+    ExteriaLottieView *_articleIcon;
     NSArray *_buttons;
     NSArray *_labels;
     NSInteger _columns;
@@ -184,8 +186,9 @@ static UIImageView *ExteriaAttachClassicBackdrop(UIView *strip) {
     _line.hidden = classic;
     [_bar addSubview:_line];
     NSArray *titles = [NSArray arrayWithObjects:NSLocalizedString(@"attach.gallery", nil), NSLocalizedString(@"attach.file", nil),
-        NSLocalizedString(@"attach.location", nil), NSLocalizedString(@"attach.gift", nil), NSLocalizedString(@"attach.contact", nil), nil];
-    ExteriaSymbol symbols[] = {ExteriaSymbolGallery, ExteriaSymbolDocument, ExteriaSymbolMapPin, ExteriaSymbolGift, ExteriaSymbolPerson};
+        NSLocalizedString(@"attach.location", nil), NSLocalizedString(@"attach.gift", nil), NSLocalizedString(@"attach.contact", nil),
+        NSLocalizedString(@"article.title", nil), nil];
+    ExteriaSymbol symbols[] = {ExteriaSymbolGallery, ExteriaSymbolDocument, ExteriaSymbolMapPin, ExteriaSymbolGift, ExteriaSymbolPerson, ExteriaSymbolCompose};
     NSMutableArray *buttons = [NSMutableArray array], *labels = [NSMutableArray array];
     for (NSUInteger i = 0; i < titles.count; ++i) {
         UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
@@ -203,14 +206,14 @@ static UIImageView *ExteriaAttachClassicBackdrop(UIView *strip) {
             label.shadowOffset = CGSizeMake(0, -1);
         }
         label.textAlignment = ExteriaTextAlignmentCenter;
-        /* the five labels keep one size, and one that is too long for its column is cut instead of shrunk */
+        label.adjustsFontSizeToFitWidth = YES;
         label.lineBreakMode = UILineBreakModeTailTruncation;
         label.text = [titles objectAtIndex:i];
         [_bar addSubview:label]; [labels addObject:label];
     }
     _buttons = [buttons copy]; _labels = [labels copy];
 
-    /* once something is picked the bar of five buttons gives way to the words for the pictures and the round button that sends them */
+    /* once something is picked the attachment bar gives way to the words for the pictures and the round button that sends them */
     _captionBar = [[UIView alloc] init];
     if (classic) _captionPlate = [ExteriaAttachClassicBackdrop(_captionBar) retain];
     else _captionBar.backgroundColor = ExteriaColorCard();
@@ -421,15 +424,17 @@ static UIImageView *ExteriaAttachClassicBackdrop(UIView *strip) {
     if (_columns != columns || _cellSide != cellSide) {
         _columns = columns; _cellSide = cellSide; [_grid reloadData];
     }
-    NSUInteger count = _offersGift ? 5 : 4;
+    NSUInteger count = _buttons.count - (_offersGift ? 0 : 1);
     CGFloat slotWidth = width / count;
     NSUInteger slot = 0;
     for (NSUInteger i = 0; i < _buttons.count; ++i) {
         UIView *button = [_buttons objectAtIndex:i], *label = [_labels objectAtIndex:i];
         button.hidden = label.hidden = (i == ExteriaAttachGift && !_offersGift);
         if (button.hidden) continue;
-        button.frame = CGRectMake(slot * slotWidth, 4, slotWidth, 42);
+        button.frame = CGRectMake(slot * slotWidth, 4, slotWidth, 60);
+        [(UIButton *)button setImageEdgeInsets:UIEdgeInsetsMake(0, 0, 18, 0)];
         label.frame = CGRectMake(slot * slotWidth + 2, 46, slotWidth - 4, 18);
+        if (i == ExteriaAttachArticle) _articleIcon.frame = CGRectMake(floor((slotWidth - 30) / 2), 6, 30, 30);
         ++slot;
     }
 }
@@ -715,8 +720,22 @@ static NSString *ExteriaAttachClockText(NSTimeInterval length) {
         UIView *overlay = ExteriaOverlayHost();
         if (overlay) host = overlay;
     }
+    if (!_profilePicker && ExteriaThemeIsApple()) {
+        UIButton *article = [_buttons objectAtIndex:ExteriaAttachArticle];
+        NSString *asset = ExteriaThemeIsDark() ? @"apple-tab-article-night" : @"apple-tab-article-day";
+        _articleIcon = [[[ExteriaLottieView alloc] initWithAnimationNamed:asset] autorelease];
+        if (_articleIcon) {
+            _articleIcon.userInteractionEnabled = NO;
+            _articleIcon.cachesPoster = YES;
+            UIImageView *image = article.imageView;
+            _articleIcon.firstFrameHandler = ^{ image.hidden = YES; };
+            [article addSubview:_articleIcon];
+            [article addTarget:_articleIcon action:@selector(playOnce) forControlEvents:UIControlEventTouchDown];
+        }
+    }
     self.frame = host.bounds;
     [host addSubview:self]; [self layoutIfNeeded];
+    [_articleIcon setLoaded:YES];
     _dim.alpha = 0;
     CGRect rest = _panel.frame;
     if (ExteriaThemeIsApple()) {

@@ -1654,11 +1654,11 @@ NSMutableData *ExteriaPackSendEntities(NSArray *entities, NSMutableData **string
 
 - (void)sendText:(NSString *)text entities:(NSArray *)entities toDialog:(ExteriaDialog *)dialog randomId:(long long)randomId replyTo:(int32_t)replyTo
            quote:(NSString *)quote quoteOffset:(int32_t)quoteOffset silent:(BOOL)silent completion:(ExteriaSendCompletion)completion {
-    [self sendText:text entities:entities toDialog:dialog randomId:randomId replyTo:replyTo quote:quote quoteOffset:quoteOffset silent:silent effect:0 completion:completion];
+    [self sendText:text entities:entities toDialog:dialog randomId:randomId replyTo:replyTo quote:quote quoteOffset:quoteOffset silent:silent effect:0 article:NO completion:completion];
 }
 
 - (void)sendText:(NSString *)text entities:(NSArray *)entities toDialog:(ExteriaDialog *)dialog randomId:(long long)randomId replyTo:(int32_t)replyTo
-           quote:(NSString *)quote quoteOffset:(int32_t)quoteOffset silent:(BOOL)silent effect:(long long)effect completion:(ExteriaSendCompletion)completion {
+           quote:(NSString *)quote quoteOffset:(int32_t)quoteOffset silent:(BOOL)silent effect:(long long)effect article:(BOOL)article completion:(ExteriaSendCompletion)completion {
     ExteriaSendCompletion done = [completion copy];
     NSString *quoted = [quote copy];
     exteria_peer_ref peer = ExteriaPeerRefOfDialog(dialog);
@@ -1670,13 +1670,14 @@ NSMutableData *ExteriaPackSendEntities(NSArray *entities, NSMutableData **string
     [self invokeBuilt:^exteria_status(exteria_arena *arena, exteria_tl_value **request) {
         /* the block keeps the data object, not only the pointer into it */
         /* a game emoji alone is thrown by the server, as the other clients send it; with words, entities or a quote it stays text */
-        BOOL thrown = !count && !quoted.length && exteria_dice_emoticon(body.UTF8String);
-        exteria_status status = thrown ? exteria_send_dice_request(arena, &peer, body.UTF8String, randomId, request)
+        BOOL thrown = !article && !count && !quoted.length && exteria_dice_emoticon(body.UTF8String);
+        exteria_status status = article ? exteria_article_request(arena, &peer, body.UTF8String, randomId, replyTo, request)
+                                       : thrown ? exteria_send_dice_request(arena, &peer, body.UTF8String, randomId, request)
                                        : exteria_send_text_reply_request(arena, &peer, body.UTF8String, packed.bytes, count, randomId, replyTo, request);
         (void)strings;
         if (thrown && status == EXTERIA_OK) status = exteria_set_reply(arena, *request, &peer, replyTo);
         if (status == EXTERIA_OK && quoted.length && replyTo > 0) status = exteria_set_reply_quote(arena, *request, &peer, replyTo, quoted.UTF8String, quoteOffset);
-        if (status == EXTERIA_OK && noPreview && !thrown) status = exteria_tl_set_flag(*request, "no_webpage");
+        if (status == EXTERIA_OK && noPreview && !thrown && !article) status = exteria_tl_set_flag(*request, "no_webpage");
         if (status == EXTERIA_OK && silent) status = exteria_tl_set_flag(*request, "silent");
         /* a dice thrown by messages.sendMedia has no effect field */
         if (status == EXTERIA_OK && effect && !thrown) status = exteria_set_effect(arena, *request, effect);

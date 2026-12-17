@@ -62,6 +62,7 @@
     [row setTitle:title forState:UIControlStateNormal];
     [row setTitleColor:ExteriaColorTitle() forState:UIControlStateNormal];
     row.titleLabel.font = ExteriaFontRegular(17);
+    row.titleLabel.adjustsFontSizeToFitWidth = YES;
     UIImageView *icon = [[[UIImageView alloc] initWithImage:ExteriaSymbolImage(symbol, 22, ExteriaColorTitle())] autorelease];
     icon.frame = CGRectMake(16, (ROW_HEIGHT - 22) / 2, 22, 22);
     icon.userInteractionEnabled = NO;
@@ -75,10 +76,13 @@
     CGFloat width = MIN(CARD_WIDTH, self.bounds.size.width - 24);
     NSUInteger rows = (effects.count + EFFECT_COLUMNS - 1) / EFFECT_COLUMNS;
     CGFloat effectsHeight = effects.count ? rows * EFFECT_SIDE + CARD_PADDING * 2 + 22 : 0;
-    CGFloat height = effectsHeight + 2 * ROW_HEIGHT;
+    CGFloat height = effectsHeight + 3 * ROW_HEIGHT;
     CGFloat x = MIN(self.bounds.size.width - width - 12, MAX(12, CGRectGetMaxX(anchor) - width));
     CGFloat y = MAX(12, CGRectGetMinY(anchor) - 10 - height);
-    _card = [[UIView alloc] initWithFrame:CGRectMake(x, y, width, height)];
+    UIScrollView *scroll = [[UIScrollView alloc] initWithFrame:CGRectMake(x, y, width, MIN(height, MAX(ROW_HEIGHT, CGRectGetMinY(anchor) - y - 6)))];
+    scroll.contentSize = CGSizeMake(width, height);
+    scroll.contentOffset = CGPointMake(0, MAX(0, height - scroll.bounds.size.height));
+    _card = scroll;
     _card.backgroundColor = ExteriaColorBar();
     _card.layer.cornerRadius = 18;
     _card.layer.masksToBounds = YES;
@@ -117,6 +121,7 @@
     }
     [_card addSubview:[self rowWithTitle:NSLocalizedString(@"chat.send.silent", nil) symbol:ExteriaSymbolBellMuted tag:ExteriaSendMenuSilent y:at width:width]];
     [_card addSubview:[self rowWithTitle:NSLocalizedString(@"chat.send.later", nil) symbol:ExteriaSymbolClock tag:ExteriaSendMenuLater y:at + ROW_HEIGHT width:width]];
+    [_card addSubview:[self rowWithTitle:NSLocalizedString(@"article.send", nil) symbol:ExteriaSymbolDocument tag:ExteriaSendMenuArticle y:at + 2 * ROW_HEIGHT width:width]];
 }
 
 /* the choice is told after the card is gone, so what it opens (a sheet for the time) does not stand over it */

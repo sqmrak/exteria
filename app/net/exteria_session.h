@@ -365,7 +365,7 @@ typedef void (^ExteriaSearchCompletion)(NSArray *dialogs, int32_t nextRate, NSSt
 /* silent sets the silent flag, so the people of the chat get no sound */
 - (void)sendText:(NSString *)text entities:(NSArray *)entities toDialog:(ExteriaDialog *)dialog randomId:(long long)randomId replyTo:(int32_t)replyTo quote:(NSString *)quote quoteOffset:(int32_t)quoteOffset silent:(BOOL)silent completion:(ExteriaSendCompletion)completion;
 /* the same with an effect (zero for none) */
-- (void)sendText:(NSString *)text entities:(NSArray *)entities toDialog:(ExteriaDialog *)dialog randomId:(long long)randomId replyTo:(int32_t)replyTo quote:(NSString *)quote quoteOffset:(int32_t)quoteOffset silent:(BOOL)silent effect:(long long)effect completion:(ExteriaSendCompletion)completion;
+- (void)sendText:(NSString *)text entities:(NSArray *)entities toDialog:(ExteriaDialog *)dialog randomId:(long long)randomId replyTo:(int32_t)replyTo quote:(NSString *)quote quoteOffset:(int32_t)quoteOffset silent:(BOOL)silent effect:(long long)effect article:(BOOL)article completion:(ExteriaSendCompletion)completion;
 /* the effects a message of a private chat can go with, as ExteriaMessageEffect items in the order of the server; asked once and kept for the session */
 - (void)loadArticle:(int32_t)messageId dialog:(ExteriaDialog *)dialog pageURL:(NSString *)pageURL
          completion:(void (^)(ExteriaRichDocument *document, NSString *errorName))completion;

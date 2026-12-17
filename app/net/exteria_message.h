@@ -266,6 +266,7 @@ typedef enum {
     NSString *_sendQuote;
     int32_t _sendQuoteOffset;
     BOOL _sendSilent;
+    BOOL _sendArticle;
     long long _sendEffect;
     long long _effectId;
     ExteriaMarkup *_markup;
@@ -401,6 +402,7 @@ typedef enum {
 @property (nonatomic, assign) int32_t sendQuoteOffset;
 /* the message goes without a sound for the people who get it (silent in messages.sendMessage) */
 @property (nonatomic, assign) BOOL sendSilent;
+@property (nonatomic, assign) BOOL sendArticle;
 /* the effect the server says the message was sent with, zero for none */
 @property (nonatomic, readonly) long long effectId;
 /* the animated effect the message goes with (effect in messages.sendMessage), zero for none; only a private chat takes one */
