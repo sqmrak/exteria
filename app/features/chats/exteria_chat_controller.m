@@ -428,6 +428,7 @@ static NSString *ExteriaMessageSummary(ExteriaMessage *message);
     int32_t _scrollTarget;
     int _scrollPages;
     UILabel *_toast;
+    UILabel *_pollNotice;
     ExteriaArticleView *_reader;
     UIButton *_toEnd;
     /* the heart over the way down: the messages that got a reaction not seen yet, oldest last, and the count on its corner */
@@ -446,6 +447,9 @@ static NSString *ExteriaMessageSummary(ExteriaMessage *message);
     BOOL _greetingAsked;
     BOOL _paidBusy;
     BOOL _joinPending;
+    BOOL _membershipKnown;
+    BOOL _channelMember;
+    int32_t _joinedAt;
     /* the account has blocked this user: a button that lets them back in stands where the field is */
     BOOL _userBlocked;
     BOOL _membershipAsked;
@@ -690,6 +694,7 @@ static NSString *ExteriaMessageSummary(ExteriaMessage *message);
     [_confirmingGone release];
     [_sharingBusy release];
     [_toast release];
+    [_pollNotice release];
     [_menuButton release];
     [_greeting release];
     [_premiumGate release];
@@ -1679,6 +1684,8 @@ static UILabel *ExteriaChatLabel(UIColor *color, NSInteger alignment) {
 
 - (void)applyMembership:(BOOL)member {
     if (_joining) return;
+    _membershipKnown = YES;
+    _channelMember = member;
     _joinPending = !member && !_pinnedList && [self membershipRequired];
     if (_joinPending) {
         [_input.textView resignFirstResponder];
@@ -2477,10 +2484,9 @@ enum { ExteriaChatAlertClear = 9101, ExteriaChatAlertDelete, ExteriaChatAlertDel
             return;
         }
         [[NSNotificationCenter defaultCenter] postNotificationName:ExteriaDialogsChangedNotification object:nil];
-        chat->_joinPending = NO;
+        chat->_joinedAt = (int32_t)([[NSDate date] timeIntervalSince1970] + chat->_sharingOffsetMilliseconds / 1000.0);
+        [chat applyMembership:YES];
         chat->_membershipAsked = NO;
-        chat->_input.actionTitle = nil;
-        if (chat->_visible) [chat startRaiseToSpeak];
         /* the full channel is the authority on posting rights and on membership, so it decides what the bar shows now */
         [chat loadChannelFull];
     }];
@@ -3072,6 +3078,11 @@ static NSString *ExteriaBareEmoji(NSString *emoji) {
     _toEnd.frame = CGRectMake(CGRectGetMaxX(column) - 56, inputY - contextHeight - 56, 44, 44);
     [self placeReactionJump];
     _toast.frame = CGRectMake(CGRectGetMidX(column) - 60, headerHeight + 10, 120, 28);
+    if (_pollNotice) {
+        CGFloat span = MIN(440, column.size.width - 24);
+        CGFloat height = ceil([_pollNotice sizeThatFits:CGSizeMake(span - 24, 120)].height) + 22;
+        _pollNotice.frame = CGRectMake(CGRectGetMidX(column) - span / 2, inputY - contextHeight - height - 10, span, height);
+    }
     CGFloat voiceHeight = _voiceBar.hidden ? 0 : VOICE_HEIGHT;
     CGFloat voiceSide = floating ? 8 : 0;
     CGFloat voiceWidth = width - 2 * voiceSide;
@@ -6323,6 +6334,28 @@ static void ExteriaRedrawTree(UIView *view) {
     }];
 }
 
+- (void)showPollRestriction:(ExteriaMessage *)message recent:(BOOL)recent {
+    if (!_pollNotice) {
+        _pollNotice = ExteriaChatLabel([UIColor whiteColor], ExteriaTextAlignmentCenter);
+        _pollNotice.backgroundColor = [UIColor colorWithWhite:0.10 alpha:0.96];
+        _pollNotice.font = ExteriaFontMedium(15);
+        _pollNotice.numberOfLines = 4;
+        _pollNotice.layer.cornerRadius = ExteriaThemeIsClassic() ? 8 : 16;
+        _pollNotice.clipsToBounds = YES;
+        [self.view addSubview:_pollNotice];
+    }
+    NSString *title = message.poll.sourceTitle;
+    if (!title.length) title = message.forwarded ? ExteriaForwardName(message, _people) : _dialog.title;
+    NSString *text = recent ? NSLocalizedString(@"poll.recent", nil) : (title.length ?
+        [NSString stringWithFormat:NSLocalizedString(@"poll.subscribers", nil), title] : NSLocalizedString(@"poll.members", nil));
+    _pollNotice.text = [@"☝  " stringByAppendingString:text];
+    [_pollNotice.layer removeAllAnimations];
+    _pollNotice.alpha = 1;
+    [self.view bringSubviewToFront:_pollNotice];
+    [self.view setNeedsLayout];
+    [UIView animateWithDuration:0.25 delay:2.6 options:UIViewAnimationOptionAllowUserInteraction animations:^{ _pollNotice.alpha = 0; } completion:nil];
+}
+
 - (void)votePollOfMessage:(ExteriaMessage *)message options:(NSArray *)tokens {
     NSNumber *key = [NSNumber numberWithInt:message.messageId];
     if ([_votingPolls containsObject:key]) return;
@@ -6354,6 +6387,20 @@ static void ExteriaRedrawTree(UIView *view) {
     if (poll.closed) {
         [self toast:NSLocalizedString(@"poll.closed", nil)];
         return;
+    }
+    if (poll.subscribersOnly && !poll.voted) {
+        BOOL local = !message.forwarded && _dialog.peerKind == 3;
+        BOOL outside = poll.restriction == EXTERIA_POLL_JOIN;
+        if (local) outside = _membershipKnown ? !_channelMember : (_joinPending || outside);
+        if (outside) {
+            [self showPollRestriction:message recent:NO];
+            return;
+        }
+        if (poll.restriction == EXTERIA_POLL_RECENT_MEMBER ||
+            (local && exteria_poll_membership(0, _joinedAt, message.date) == EXTERIA_POLL_RECENT_MEMBER)) {
+            [self showPollRestriction:message recent:YES];
+            return;
+        }
     }
     if (index < 0) {
         if (poll.voted) {

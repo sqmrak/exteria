@@ -40,6 +40,7 @@ typedef struct exteria_poll {
     int64_t id;
     uint8_t present;        /* the message carries a poll */
     uint8_t closed;
+    uint8_t subscribers_only;
     uint8_t public_voters;  /* the voters can be seen; otherwise the poll is anonymous */
     uint8_t multiple;       /* several answers can be picked */
     uint8_t quiz;           /* one answer is right */
@@ -71,5 +72,13 @@ typedef struct exteria_poll_choice {
    message id that is not positive, is EXTERIA_E_ARG */
 exteria_status exteria_poll_vote_request(exteria_arena *arena, const struct exteria_peer_ref *peer, int32_t message_id, const exteria_poll_choice *choices,
                                          size_t count, exteria_tl_value **out);
+
+typedef enum {
+    EXTERIA_POLL_UNRESTRICTED,
+    EXTERIA_POLL_JOIN,
+    EXTERIA_POLL_RECENT_MEMBER
+} exteria_poll_restriction;
+
+exteria_poll_restriction exteria_poll_membership(int left, int32_t joined, int32_t published);
 
 #endif

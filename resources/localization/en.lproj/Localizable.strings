@@ -1304,6 +1304,9 @@
 "poll.answers.few" = "%d answers";
 "poll.answers.other" = "%d answers";
 "poll.closed" = "This poll is closed";
+"poll.subscribers" = "Only subscribers of %@ can vote.";
+"poll.members" = "Only channel subscribers can vote.";
+"poll.recent" = "You had to subscribe at least 24 hours before the poll was posted.";
 "article.read" = "Read article";
 "article.body" = "Start writing…";
 "article.save" = "Save Draft";

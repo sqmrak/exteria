@@ -57,6 +57,7 @@ static NSString *ExteriaPollText(const char *bytes) {
 @synthesize answers = _answers;
 @synthesize pollId = _pollId;
 @synthesize closed = _closed;
+@synthesize subscribersOnly = _subscribersOnly, restriction = _restriction, sourceTitle = _sourceTitle;
 @synthesize publicVoters = _publicVoters;
 @synthesize multiple = _multiple;
 @synthesize quiz = _quiz;
@@ -77,6 +78,7 @@ static NSString *ExteriaPollText(const char *bytes) {
     poll->_answers = [answers copy];
     poll->_pollId = row->id;
     poll->_closed = row->closed != 0;
+    poll->_subscribersOnly = row->subscribers_only != 0;
     poll->_publicVoters = row->public_voters != 0;
     poll->_multiple = row->multiple != 0;
     poll->_quiz = row->quiz != 0;
@@ -92,6 +94,7 @@ static NSString *ExteriaPollText(const char *bytes) {
 }
 
 - (void)dealloc {
+    [_sourceTitle release];
     [_question release];
     [_questionEntities release];
     [_answers release];
@@ -127,6 +130,7 @@ static NSString *ExteriaPollText(const char *bytes) {
 
 - (NSString *)stateKey {
     NSMutableString *key = [NSMutableString stringWithFormat:@"%lld:%d%d:%d:", _pollId, _closed, self.voted, (int)_totalVoters];
+    [key appendFormat:@"r%d:", (int)_restriction];
     for (ExteriaPollAnswer *answer in _answers) [key appendFormat:@"%d%d%d;", (int)answer.voters, answer.chosen, answer.correct];
     for (NSNumber *voter in _recentVoters) [key appendFormat:@"v%lld", voter.longLongValue];
     [_picked enumerateIndexesUsingBlock:^(NSUInteger index, BOOL *stop) { (void)stop; [key appendFormat:@"p%lu", (unsigned long)index]; }];
@@ -135,6 +139,6 @@ static NSString *ExteriaPollText(const char *bytes) {
 
 - (BOOL)showsResultsEarly:(BOOL)early {
     if (_closed || self.voted) return YES;
-    return early && _hasCounts && !_hideResults;
+    return (early || _restriction != EXTERIA_POLL_UNRESTRICTED) && _hasCounts && !_hideResults;
 }
 @end

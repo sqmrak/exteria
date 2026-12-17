@@ -28,6 +28,9 @@
     NSArray *_answers;
     long long _pollId;
     BOOL _closed;
+    BOOL _subscribersOnly;
+    exteria_poll_restriction _restriction;
+    NSString *_sourceTitle;
     BOOL _publicVoters;
     BOOL _multiple;
     BOOL _quiz;
@@ -44,6 +47,9 @@
 @property (nonatomic, readonly, retain) NSArray *answers;
 @property (nonatomic, readonly) long long pollId;
 @property (nonatomic, readonly) BOOL closed;
+@property (nonatomic, readonly) BOOL subscribersOnly;
+@property (nonatomic, assign) exteria_poll_restriction restriction;
+@property (nonatomic, copy) NSString *sourceTitle;
 @property (nonatomic, readonly) BOOL publicVoters;
 @property (nonatomic, readonly) BOOL multiple;
 @property (nonatomic, readonly) BOOL quiz;

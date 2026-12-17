@@ -156,6 +156,29 @@ NSMutableDictionary *ExteriaPeopleOfAnswer(ExteriaSession *session, const exteri
     return people;
 }
 
+static void apply_poll_membership(ExteriaMessage *message, const exteria_tl_value *value, const exteria_tl_value *answer) {
+    const exteria_tl_value *forward = exteria_tl_get(value, "fwd_from");
+    const exteria_tl_value *peer = forward ? exteria_tl_get(forward, "from_id") : exteria_tl_get(value, "peer_id");
+    const exteria_tl_value *chats;
+    int64_t channel;
+    if (!exteria_tl_is(peer, EXTERIA_TL_ID_peerChannel) || exteria_tl_get_i64(peer, "channel_id", &channel) != EXTERIA_OK ||
+        exteria_tl_get_vec(answer, "chats", &chats) != EXTERIA_OK) return;
+    for (uint32_t i = 0; i < chats->u.vec.count; ++i) {
+        const exteria_tl_value *chat = chats->u.vec.items[i];
+        int64_t identifier;
+        int32_t joined = 0;
+        if (!exteria_tl_is(chat, EXTERIA_TL_ID_channel) || exteria_tl_get_i64(chat, "id", &identifier) != EXTERIA_OK || identifier != channel) continue;
+        const uint8_t *title;
+        size_t length;
+        if (exteria_tl_get_bytes(chat, "title", &title, &length) == EXTERIA_OK && length && length <= 1024)
+            message.poll.sourceTitle = [[[NSString alloc] initWithBytes:title length:length encoding:NSUTF8StringEncoding] autorelease];
+        /* a min channel does not carry the account's join date */
+        if (!exteria_tl_has(chat, "min")) exteria_tl_get_i32(chat, "date", &joined);
+        message.poll.restriction = exteria_poll_membership(exteria_tl_has(chat, "left"), joined, forward ? message.forwardDate : message.date);
+        break;
+    }
+}
+
 /* the buttons or keyboard and the article of the messages an answer carries; a row only says that markup exists and keeps an article as plain text, so
    both are read from the message itself, and only for the messages that have them */
 void ExteriaApplyMarkupsAndArticles(NSArray *messages, const exteria_tl_value *answer) {
@@ -165,9 +188,10 @@ void ExteriaApplyMarkupsAndArticles(NSArray *messages, const exteria_tl_value *a
         const exteria_tl_value *value = list->u.vec.items[i];
         int32_t id = 0;
         BOOL markup = exteria_tl_has(value, "reply_markup"), article = exteria_rich_content(value) != NULL;
-        if ((!markup && !article && !exteria_web_page(value)) || exteria_tl_get_i32(value, "id", &id) != EXTERIA_OK) continue;
+        if ((!markup && !article && !exteria_web_page(value) && !exteria_tl_is(exteria_tl_get(value, "media"), EXTERIA_TL_ID_messageMediaPoll)) || exteria_tl_get_i32(value, "id", &id) != EXTERIA_OK) continue;
         for (ExteriaMessage *message in messages) {
             if (message.messageId == id) {
+                if (message.poll.subscribersOnly) apply_poll_membership(message, value, answer);
                 if (markup) message.markup = [ExteriaMarkup markupWithValue:exteria_tl_get(value, "reply_markup")];
                 if (article) message.rich = [ExteriaRichDocument documentOfMessage:value];
                 message.webPage = [ExteriaWebPage pageOfMessage:value];

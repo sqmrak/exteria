@@ -122,6 +122,14 @@ static void test_flags_and_no_results(void) {
     CHECK_EQ_INT(p.multiple, 1);
     CHECK_EQ_INT(p.quiz, 1);
     CHECK_EQ_INT(p.public_voters, 1);
+    CHECK_EQ_INT(p.subscribers_only, 0);
+    set_flag((exteria_tl_value *)exteria_tl_get(media, "poll"), "subscribers_only");
+    CHECK_EQ_INT(exteria_poll_read(media, &p), 1);
+    CHECK_EQ_INT(p.subscribers_only, 1);
+    CHECK_EQ_INT(exteria_poll_membership(1, 0, 0), EXTERIA_POLL_JOIN);
+    CHECK_EQ_INT(exteria_poll_membership(0, 0, 5000), EXTERIA_POLL_UNRESTRICTED);
+    CHECK_EQ_INT(exteria_poll_membership(0, 1, 86400), EXTERIA_POLL_RECENT_MEMBER);
+    CHECK_EQ_INT(exteria_poll_membership(0, 1, 86401), EXTERIA_POLL_UNRESTRICTED);
     /* no results: no counts, nobody chosen */
     CHECK_EQ_INT(p.has_counts, 0);
     CHECK_EQ_INT(p.total_voters, 0);

@@ -55,6 +55,7 @@ int exteria_poll_read(const exteria_tl_value *media, exteria_poll *out) {
         return 0;
     }
     out->closed = exteria_tl_has(poll, "closed") ? 1 : 0;
+    out->subscribers_only = exteria_tl_has(poll, "subscribers_only") ? 1 : 0;
     out->public_voters = exteria_tl_has(poll, "public_voters") ? 1 : 0;
     out->multiple = exteria_tl_has(poll, "multiple_choice") ? 1 : 0;
     out->quiz = exteria_tl_has(poll, "quiz") ? 1 : 0;
@@ -131,4 +132,11 @@ exteria_status exteria_poll_vote_request(exteria_arena *arena, const exteria_pee
     if (status == EXTERIA_OK) status = exteria_tl_set(request, "options", list);
     if (status == EXTERIA_OK) *out = request;
     return status;
+}
+
+exteria_poll_restriction exteria_poll_membership(int left, int32_t joined, int32_t published) {
+    if (left) return EXTERIA_POLL_JOIN;
+    /* eligibility is fixed at publication, including for a forwarded poll */
+    if (joined > 0 && published > 0 && (int64_t)published - joined < 86400) return EXTERIA_POLL_RECENT_MEMBER;
+    return EXTERIA_POLL_UNRESTRICTED;
 }
