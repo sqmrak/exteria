@@ -68,6 +68,22 @@ static exteria_status input_user(exteria_arena *arena, const exteria_peer_ref *b
     return status;
 }
 
+exteria_status exteria_contact_delete_request(exteria_arena *arena, const exteria_peer_ref *user, exteria_tl_value **out) {
+    exteria_tl_value *request, *input, *list;
+    exteria_status status;
+    if (out) *out = NULL;
+    if (!arena || !out) return EXTERIA_E_ARG;
+    status = input_user(arena, user, &input);
+    if (status != EXTERIA_OK) return status;
+    request = exteria_tl_new_obj(arena, "contacts.deleteContacts");
+    list = exteria_tl_new_vec(arena, 1);
+    if (!request || !list) return EXTERIA_E_NOMEM;
+    status = exteria_tl_vec_set(list, 0, input);
+    if (status == EXTERIA_OK) status = exteria_tl_set(request, "id", list);
+    if (status == EXTERIA_OK) *out = request;
+    return status;
+}
+
 exteria_status exteria_contact_edit_request(exteria_arena *arena, const exteria_peer_ref *user, const char *first, const char *last, const char *phone,
                                             exteria_tl_value **out) {
     exteria_tl_value *request, *input;

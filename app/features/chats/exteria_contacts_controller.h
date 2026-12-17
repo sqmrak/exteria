@@ -3,6 +3,10 @@
 #import "exteria_sticker_library.h"
 
 @class ExteriaChatsMenu;
+@class ExteriaPerson;
+
+extern NSString *const ExteriaContactDeleted;
+void ExteriaConfirmDeleteContact(ExteriaSession *session, ExteriaPerson *person, void (^deleted)(void));
 
 /* the contact list, alphabetical, with the last seen line under each name */
 @interface ExteriaContactsController : ExteriaListController

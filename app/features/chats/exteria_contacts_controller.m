@@ -64,6 +64,22 @@ static const CGFloat ExteriaContactsSearchClear = 30.0;
 }
 @end
 
+NSString *const ExteriaContactDeleted = @"ExteriaContactDeleted";
+
+void ExteriaConfirmDeleteContact(ExteriaSession *session, ExteriaPerson *person, void (^deleted)(void)) {
+    ExteriaConfirm(person.name, NSLocalizedString(@"contact.delete.confirm", nil), NSLocalizedString(@"contact.delete", nil), ^{
+        [session deleteContact:person completion:^(NSString *error) {
+            if (error) {
+                NSLog(@"exteria: contacts.deleteContacts failed: %@", error);
+                ExteriaShowNotice(nil, NSLocalizedString(@"profile.contact.error", nil));
+                return;
+            }
+            [[NSNotificationCenter defaultCenter] postNotificationName:ExteriaContactDeleted object:session];
+            if (deleted) deleted();
+        }];
+    });
+}
+
 @implementation ExteriaContactsController
 
 @synthesize media = _media;
@@ -77,6 +93,7 @@ static const CGFloat ExteriaContactsSearchClear = 30.0;
     _apple = ExteriaThemeIsApple();
     self.titleOnLeft = !_apple;
     _list = [[ExteriaContactList alloc] init];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(contactDeleted:) name:ExteriaContactDeleted object:session];
     return self;
 }
 
@@ -89,7 +106,13 @@ static const CGFloat ExteriaContactsSearchClear = 30.0;
     return self;
 }
 
+- (void)contactDeleted:(NSNotification *)note {
+    (void)note;
+    if (self.isViewLoaded) [self reloadDiscardingRunning];
+}
+
 - (void)dealloc {
+    [[NSNotificationCenter defaultCenter] removeObserver:self name:ExteriaContactDeleted object:self.session];
     [_creationMenu release];
     [_creationActions release];
     _search.delegate = nil;
@@ -436,6 +459,16 @@ static UIButton *ExteriaContactsBarButton(ExteriaSymbol symbol, id target, SEL a
                       photo:person.photo avatars:self.avatars];
     cell.avatarDeleted = person.deleted;
     return cell;
+}
+
+- (BOOL)tableView:(UITableView *)table canEditRowAtIndexPath:(NSIndexPath *)path {
+    (void)table;
+    return [_list personAtIndexPath:path].accessHash != 0;
+}
+
+- (void)tableView:(UITableView *)table commitEditingStyle:(UITableViewCellEditingStyle)style forRowAtIndexPath:(NSIndexPath *)path {
+    (void)table;
+    if (style == UITableViewCellEditingStyleDelete) ExteriaConfirmDeleteContact(self.session, [_list personAtIndexPath:path], nil);
 }
 
 /* a contact opens into its chat; one that has no access hash yet cannot be written to from here */

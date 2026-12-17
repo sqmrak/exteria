@@ -4,6 +4,7 @@
 #import "exteria_classic_chrome.h"
 #import "exteria_classic_dialog_cell.h"
 #import "exteria_contact_list.h"
+#import "exteria_contacts_controller.h"
 #import "exteria_person.h"
 #import "exteria_platform.h"
 #import "exteria_theme.h"
@@ -22,6 +23,7 @@
     UIBarButtonItem *_sortItem;
     BOOL _loaded;
     BOOL _loading;
+    BOOL _reloadPending;
 }
 @end
 
@@ -36,11 +38,19 @@
     _media = [media retain];
     _stickers = [stickers retain];
     _list = [[ExteriaContactList alloc] init];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(contactDeleted:) name:ExteriaContactDeleted object:session];
     self.title = NSLocalizedString(@"tab.contacts", nil);
     return self;
 }
 
+- (void)contactDeleted:(NSNotification *)note {
+    (void)note;
+    if (_loading) _reloadPending = YES;
+    else if (self.isViewLoaded) [self reload];
+}
+
 - (void)dealloc {
+    [[NSNotificationCenter defaultCenter] removeObserver:self name:ExteriaContactDeleted object:_session];
     _search.delegate = nil;
     /* a tab nobody opened has no view, and asking for it here would load one while the controller is being freed */
     if ([self isViewLoaded]) {
@@ -138,6 +148,11 @@
     [_session loadContacts:^(NSArray *items, NSString *errorName) {
         [self autorelease];
         _loading = NO;
+        if (_reloadPending) {
+            _reloadPending = NO;
+            [self reload];
+            return;
+        }
         [_spinner stopAnimating];
         if (!items) {
             _status.text = [errorName isEqualToString:@"TIMEOUT"] ? NSLocalizedString(@"error.offline", nil) : [NSString stringWithFormat:NSLocalizedString(@"error.unknown", nil), errorName];
@@ -278,6 +293,16 @@
     if (!cell) cell = [[[ExteriaClassicDialogCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:identifier] autorelease];
     [cell configureWithPerson:[_list personAtIndexPath:indexPath] avatars:_avatars];
     return cell;
+}
+
+- (BOOL)tableView:(UITableView *)table canEditRowAtIndexPath:(NSIndexPath *)path {
+    (void)table;
+    return [_list personAtIndexPath:path].accessHash != 0;
+}
+
+- (void)tableView:(UITableView *)table commitEditingStyle:(UITableViewCellEditingStyle)style forRowAtIndexPath:(NSIndexPath *)path {
+    (void)table;
+    if (style == UITableViewCellEditingStyleDelete) ExteriaConfirmDeleteContact(_session, [_list personAtIndexPath:path], nil);
 }
 
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {

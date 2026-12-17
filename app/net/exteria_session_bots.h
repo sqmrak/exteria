@@ -29,6 +29,7 @@ typedef void (^ExteriaInviteCheckCompletion)(ExteriaDialog *member, NSString *ti
 /* adds somebody by the number of their phone (contacts.importContacts) with the name the person gives; found says
    whether the number has an account */
 - (void)addContactPhone:(NSString *)phone firstName:(NSString *)first lastName:(NSString *)last completion:(void (^)(BOOL found, NSString *errorName))completion;
+- (void)deleteContact:(ExteriaPerson *)person completion:(void (^)(NSString *errorName))completion;
 - (void)editContact:(ExteriaPerson *)person firstName:(NSString *)first lastName:(NSString *)last completion:(void (^)(NSString *errorName))completion;
 /* the private note under the username of a contact (contacts.updateContactNote); an empty note takes it off */
 - (void)setContactNote:(NSString *)note ofPerson:(ExteriaPerson *)person completion:(void (^)(NSString *errorName))completion;

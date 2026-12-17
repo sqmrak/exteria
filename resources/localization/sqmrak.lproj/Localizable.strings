@@ -2179,6 +2179,8 @@
 "chat.status.telegram" = "служебные уведомления";
 "profile.contact.edit" = "изменить контакт";
 "profile.contact.placeholder" = "имя и фамилия";
+"contact.delete" = "Удалить контакт";
+"contact.delete.confirm" = "Удалить этого человека из контактов Telegram? Переписка сохранится.";
 "profile.contact.error" = "не получилось изменить контакт. попробуйте ещё раз.";
 "chat.toend" = "вниз, к новым сообщениям";
 "chat.reactions.jump" = "непрочитанные реакции";

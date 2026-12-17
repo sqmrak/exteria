@@ -2173,6 +2173,8 @@
 "chat.status.telegram" = "Service notifications";
 "profile.contact.edit" = "Edit contact";
 "profile.contact.placeholder" = "First and last name";
+"contact.delete" = "Delete Contact";
+"contact.delete.confirm" = "Remove this person from your Telegram contacts? The chat will stay.";
 "profile.contact.error" = "The contact could not be changed. Try again.";
 "chat.toend" = "Down to the newest messages";
 "chat.reactions.jump" = "Unread reactions";

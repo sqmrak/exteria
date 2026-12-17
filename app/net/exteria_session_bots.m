@@ -4,6 +4,7 @@
 #import "exteria_rpc.h"
 #import "exteria_remote_file.h"
 #include "exteria_gifts.h"
+#include "exteria_tl_ids.h"
 #include "exteria_profile.h"
 
 #define WEB_FILE_LIMIT (256 * 1024)
@@ -169,6 +170,19 @@ static NSString *ExteriaParseFailure(const char *method, exteria_status status) 
     [number release];
     [given release];
     [family release];
+}
+
+- (void)deleteContact:(ExteriaPerson *)person completion:(void (^)(NSString *errorName))completion {
+    exteria_peer_ref user = ExteriaPeerRefOfPerson(person);
+    [self invokeBuilt:^exteria_status(exteria_arena *arena, exteria_tl_value **request) {
+        return exteria_contact_delete_request(arena, &user, request);
+    } handler:^(const exteria_mt_rpc_result *result) {
+        NSString *error = result->status == EXTERIA_OK ? nil : ExteriaRpcErrorName(result);
+        if (!error && !exteria_tl_is(result->value, EXTERIA_TL_ID_updates) && !exteria_tl_is(result->value, EXTERIA_TL_ID_updatesCombined))
+            error = ExteriaParseFailure("contacts.deleteContacts", EXTERIA_E_MALFORMED);
+        [self noteRpcError:error];
+        [self deliverMain:^{ completion(error); }];
+    }];
 }
 
 - (void)editContact:(ExteriaPerson *)person firstName:(NSString *)first lastName:(NSString *)last completion:(void (^)(NSString *))completion {

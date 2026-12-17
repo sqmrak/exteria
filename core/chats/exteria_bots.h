@@ -103,6 +103,7 @@ exteria_status exteria_bot_info_parse(const exteria_tl_value *answer, exteria_bo
 #define EXTERIA_CONTACT_NAME_MAX 64
 exteria_status exteria_contact_edit_request(exteria_arena *arena, const exteria_peer_ref *user, const char *first, const char *last, const char *phone,
                                             exteria_tl_value **out);
+exteria_status exteria_contact_delete_request(exteria_arena *arena, const exteria_peer_ref *user, exteria_tl_value **out);
 /* contacts.importContacts for one phone number: the way to add someone who is not known yet */
 exteria_status exteria_contact_import_request(exteria_arena *arena, const char *phone, const char *first, const char *last, exteria_tl_value **out);
 /* how many of the numbers the server found an account for in a contacts.importedContacts answer; anything else is EXTERIA_E_MALFORMED */

@@ -5,6 +5,7 @@
 #import "exteria_group_tabs_view.h"
 #import "exteria_chat_settings.h"
 #import "exteria_contact_edit_controller.h"
+#import "exteria_contacts_controller.h"
 #import "exteria_text_filter.h"
 
 #import <QuartzCore/QuartzCore.h>
@@ -855,7 +856,7 @@ static UIColor *ExteriaDarkenedBackdrop(uint32_t rgb) {
 
 #pragma mark menu
 
-typedef enum { ExteriaUserMenuCopyLink, ExteriaUserMenuGift, ExteriaUserMenuNotifications, ExteriaUserMenuReport, ExteriaUserMenuEditContact, ExteriaUserMenuSharing, ExteriaUserMenuBlock } ExteriaUserMenuEntry;
+typedef enum { ExteriaUserMenuCopyLink, ExteriaUserMenuGift, ExteriaUserMenuNotifications, ExteriaUserMenuReport, ExteriaUserMenuDeleteContact, ExteriaUserMenuEditContact, ExteriaUserMenuSharing, ExteriaUserMenuBlock } ExteriaUserMenuEntry;
 
 - (BOOL)canGift {
     return _dialog.kind == EXTERIA_DIALOG_USER && !_dialog.saved;
@@ -928,7 +929,7 @@ typedef enum { ExteriaUserMenuCopyLink, ExteriaUserMenuGift, ExteriaUserMenuNoti
 - (void)showMenu {
     NSMutableArray *titles = [NSMutableArray array];
     NSMutableArray *entries = [NSMutableArray array];
-    ExteriaSymbol symbols[7];
+    ExteriaSymbol symbols[8];
     if (_fullUser && [self canGift] && ![self isOwnAccount] && !_fullUser.person.bot && _fullUser.person.accessHash && _dialog.peerId != EXTERIA_TELEGRAM_SERVICE_USER_ID) {
         symbols[titles.count] = ExteriaSymbolLock;
         [titles addObject:NSLocalizedString(_fullUser.sharingRestricted ? @"chat.sharing.allow" : @"chat.sharing.disable", nil)];
@@ -939,6 +940,11 @@ typedef enum { ExteriaUserMenuCopyLink, ExteriaUserMenuGift, ExteriaUserMenuNoti
         symbols[titles.count] = ExteriaSymbolCompose;
         [titles addObject:NSLocalizedString(_fullUser.person.contact ? @"profile.contact.edit" : @"profile.contact.add", nil)];
         [entries addObject:[NSNumber numberWithInt:ExteriaUserMenuEditContact]];
+        if (_fullUser.person.contact) {
+            symbols[titles.count] = ExteriaSymbolTrash;
+            [titles addObject:NSLocalizedString(@"contact.delete", nil)];
+            [entries addObject:[NSNumber numberWithInt:ExteriaUserMenuDeleteContact]];
+        }
     }
     if ([self username]) {
         symbols[titles.count] = ExteriaSymbolLink;
@@ -989,6 +995,12 @@ typedef enum { ExteriaUserMenuCopyLink, ExteriaUserMenuGift, ExteriaUserMenuNoti
             });
             break;
         }
+        case ExteriaUserMenuDeleteContact:
+            ExteriaConfirmDeleteContact(profile.session, profile->_fullUser.person, ^{
+                ExteriaUserProfileController *current = me.target;
+                [current load];
+            });
+            break;
         case ExteriaUserMenuEditContact: [profile askContactName]; break;
         case ExteriaUserMenuBlock: [profile toggleBlock]; break;
         case ExteriaUserMenuCopyLink: [profile copyLink]; break;

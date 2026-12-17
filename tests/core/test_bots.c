@@ -340,6 +340,11 @@ static void test_contact_edit(void) {
     exteria_tl_value *request = NULL;
     exteria_peer_ref no_hash = {1, 77, 0, 0, 0};
     char big[EXTERIA_CONTACT_NAME_MAX + 1];
+    CHECK_EQ_INT(exteria_contact_delete_request(&arena, &bot, &request), EXTERIA_OK);
+    roundtrip(request, EXTERIA_TL_ID_contacts_deleteContacts);
+    CHECK_EQ_INT(exteria_contact_delete_request(&arena, &no_hash, &request), EXTERIA_E_ARG);
+    CHECK(request == NULL);
+    CHECK_EQ_INT(exteria_contact_delete_request(&arena, &group, &request), EXTERIA_E_ARG);
     CHECK_EQ_INT(exteria_contact_edit_request(&arena, &bot, "Ann", "Lee", "79001112233", &request), EXTERIA_OK);
     roundtrip(request, EXTERIA_TL_ID_contacts_addContact);
     CHECK_EQ_INT(exteria_contact_edit_request(&arena, &bot, "Ann", "", "", &request), EXTERIA_OK);
