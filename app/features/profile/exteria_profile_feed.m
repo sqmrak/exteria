@@ -116,7 +116,7 @@
     } else if (replacing && !_folderId && ExteriaCustomGiftNeedsSender(_owner)) {
         /* the gift of the app names @sqmrak with his picture, so the first page waits for him, once per run */
         [storyPageCopy release];
-        ExteriaCustomGiftLoadSender(_session, _owner, ^{
+        ExteriaCustomGiftLoadSender(_session, ^{
             if (generation != _generation) { [self autorelease]; [notify release]; return; }
             _loading = NO;
             [self loadPageReplacing:replacing changed:notify];

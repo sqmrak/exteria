@@ -353,7 +353,7 @@ static NSString *ExteriaDetailRarity(int32_t permille) {
         _customCredit.font = ExteriaFontRegular(13);
         _customCredit.textAlignment = ExteriaTextAlignmentCenter;
         _customCredit.numberOfLines = 0;
-        _customCredit.text = [NSString stringWithFormat:@"by %@, not a real telegram gift :3", _saved.fromName];
+        _customCredit.text = @"by sqmrak, not a real telegram gift :3";
         [_scroll addSubview:_customCredit];
     }
     if (_mine) [self buildFooter];

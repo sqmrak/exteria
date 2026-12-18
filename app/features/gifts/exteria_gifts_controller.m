@@ -171,8 +171,8 @@
     if (first && !_loaded) [_spinner startAnimating];
     [self retain];
     if (first && !_folderId && ExteriaCustomGiftNeedsSender(_dialog)) {
-        /* the first page waits for the local gift sender’s name and picture, once per run */
-        ExteriaCustomGiftLoadSender(self.session, _dialog, ^{
+        /* the gift of the app names @sqmrak with his picture, so the first page waits for him, once per run */
+        ExteriaCustomGiftLoadSender(self.session, ^{
             [self autorelease];
             if (generation != _generation) return;
             _loading = NO;
