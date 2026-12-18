@@ -3004,6 +3004,10 @@ static NSString *ExteriaBareEmoji(NSString *emoji) {
         _titleSurface.frame = ExteriaAppleTitleFrame(column, y, _back.hidden ? 8 : backWidth + 16, _pinnedList ? 8 : 56, topic ? 360 : 300);
         CGFloat x = CGRectGetMinX(_titleSurface.frame);
         CGFloat span = _titleSurface.bounds.size.width;
+    CGFloat available = inputY - contextHeight;
+    BOOL compact = floating && !searching && available < headerHeight + 44;
+    if (floating) _header.hidden = searching || compact;
+    if (compact) headerHeight = insets.top;
         _avatar.frame = CGRectInset(_menuButton.frame, 3, 3);
         _topicIcon.hidden = !topic;
         _topicIcon.frame = CGRectMake(x + 7, y + 4, 32, 32);
@@ -3062,13 +3066,20 @@ static NSString *ExteriaBareEmoji(NSString *emoji) {
         headerHeight += playerHeight;
     }
     /* a strip that is collapsing stays in the tree until its height reaches zero, which its own animation finishes */
-    _miniPlayer.hidden = (!_miniPlayer.showing && _miniPlayer.frame.size.height < 1);
+    _miniPlayer.hidden = playerHeight < 1;
     CGFloat pinnedWidth = _pinnedBar.frame.size.width;
     UIView *pinnedFoot = [_pinnedBar viewWithTag:PINNED_FOOT_TAG];
     pinnedFoot.frame = CGRectMake(0, pinnedHeight - 1.0 / ExteriaScreenScale(), pinnedWidth, 1.0 / ExteriaScreenScale());
     _pinnedTitle.font = ExteriaFontSemibold(13);
     _pinnedText.font = ExteriaFontRegular(14);
     CGFloat pinnedX = _pinnedThumb.hidden ? 24 : 24 + 34 + 10;
+    CGFloat voiceHeight = _voiceBar.hidden ? 0 : VOICE_HEIGHT;
+    /* keep one message visible above a landscape keyboard without changing the pin or playback state */
+    CGFloat room = MAX(0, available - headerHeight - 44);
+    CGFloat margins = _dock ? 12 : 0;
+    if (pinnedHeight + margins > room) pinnedHeight = 0;
+    if (pinnedHeight + playerHeight + margins > room) playerHeight = 0;
+    if (pinnedHeight + playerHeight + voiceHeight + ((pinnedHeight || playerHeight) ? margins : 0) > room) voiceHeight = 0;
     CGFloat pinnedRight = _pinnedListButton.hidden ? 12 : 52;
     _pinnedLine.frame = CGRectMake(12, 0, 2, PINNED_HEIGHT);
     _pinnedThumb.frame = CGRectMake(24, (PINNED_HEIGHT - 34) / 2, 34, 34);
@@ -3083,7 +3094,6 @@ static NSString *ExteriaBareEmoji(NSString *emoji) {
         CGFloat height = ceil([_pollNotice sizeThatFits:CGSizeMake(span - 24, 120)].height) + 22;
         _pollNotice.frame = CGRectMake(CGRectGetMidX(column) - span / 2, inputY - contextHeight - height - 10, span, height);
     }
-    CGFloat voiceHeight = _voiceBar.hidden ? 0 : VOICE_HEIGHT;
     CGFloat voiceSide = floating ? 8 : 0;
     CGFloat voiceWidth = width - 2 * voiceSide;
     _voiceBar.frame = CGRectMake(left + voiceSide, headerHeight, voiceWidth, voiceHeight);
