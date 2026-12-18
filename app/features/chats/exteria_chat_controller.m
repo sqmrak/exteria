@@ -3767,7 +3767,7 @@ static NSString *const ExteriaChatScrollKey = @"exteria.chat.scrollpos";
 - (NSString *)failureTextForError:(NSString *)name {
     if ([name isEqualToString:@"TIMEOUT"]) return NSLocalizedString(@"error.offline", nil);
     if ([name isEqualToString:@"INTERNAL"]) return NSLocalizedString(@"error.internal", nil);
-    return [NSString stringWithFormat:NSLocalizedString(@"error.unknown", nil), name];
+    return [NSString stringWithFormat:NSLocalizedString(@"error.request", nil), name];
 }
 
 - (void)showKeptMessages:(NSArray *)kept people:(NSDictionary *)people {
@@ -5932,7 +5932,7 @@ static void ExteriaRedrawTree(UIView *view) {
         if (errorName) {
             NSLog(@"exteria: song not saved to the profile: %@", errorName);
             ExteriaGiftAlert(nil, [errorName isEqualToString:@"TIMEOUT"] ? NSLocalizedString(@"error.offline", nil)
-                                                                         : [NSString stringWithFormat:NSLocalizedString(@"error.unknown", nil), errorName]);
+                                                                         : [NSString stringWithFormat:NSLocalizedString(@"error.request", nil), errorName]);
             return;
         }
         ExteriaGiftAlert(nil, NSLocalizedString(@"music.added", nil));
