@@ -133,7 +133,7 @@ NSArray *ExteriaInfoMentions(NSString *text) {
             [row addSubview:lit];
         }
         if (_codeHandler && [caption isEqualToString:_codeCaption]) {
-            UIButton *code = [UIButton buttonWithType:UIButtonTypeCustom];
+            UIButton *code = ExteriaButton();
             code.tag = 3;
             [code setImage:ExteriaSymbolImage(ExteriaSymbolQr, 26, ExteriaColorTitle()) forState:UIControlStateNormal];
             code.accessibilityLabel = NSLocalizedString(@"profile.qr", nil);

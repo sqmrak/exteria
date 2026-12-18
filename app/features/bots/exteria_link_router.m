@@ -1,3 +1,4 @@
+#import "exteria_loading_indicator.h"
 #import "exteria_platform.h"
 #import "exteria_link_router.h"
 #import "exteria_group_call_engine.h"
@@ -37,7 +38,7 @@ static BOOL ExteriaSystemSchemeAllowed(NSString *scheme) {
 }
 
 @interface ExteriaBusyView : UIView {
-    UIActivityIndicatorView *_spinner;
+    ExteriaActivityIndicator *_spinner;
 }
 + (void)showFor:(NSUInteger)token;
 + (void)hideFor:(NSUInteger)token;
@@ -53,7 +54,7 @@ static NSUInteger sBusyToken = 0;
     if (!self) return nil;
     self.backgroundColor = [UIColor colorWithWhite:0 alpha:0.7];
     self.layer.cornerRadius = 12;
-    _spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleWhiteLarge];
+    _spinner = [[ExteriaActivityIndicator alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleWhiteLarge];
     _spinner.center = CGPointMake(40, 40);
     [self addSubview:_spinner];
     [_spinner startAnimating];

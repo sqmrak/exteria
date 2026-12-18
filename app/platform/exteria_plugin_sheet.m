@@ -183,7 +183,7 @@ void ExteriaPluginSheetCloseAll(void) {
     _handle.backgroundColor = [ExteriaColorSecondary() colorWithAlphaComponent:0.4];
     _handle.layer.cornerRadius = 2;
     [_card addSubview:_handle];
-    _close = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _close = [ExteriaButton() retain];
     [_close setImage:ExteriaSymbolImage(ExteriaSymbolClose, 20, ExteriaColorAccent()) forState:UIControlStateNormal];
     _close.accessibilityLabel = NSLocalizedString(@"shiro.close", nil);
     [_close addTarget:self action:@selector(close) forControlEvents:UIControlEventTouchUpInside];

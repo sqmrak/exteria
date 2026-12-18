@@ -80,7 +80,7 @@
     _status.numberOfLines = 0;
     _status.textAlignment = ExteriaTextAlignmentCenter;
     [_card addSubview:_status];
-    _retry = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _retry = [ExteriaButton() retain];
     _retry.titleLabel.font = ExteriaFontMedium(16);
     [_retry setTitle:NSLocalizedString(@"list.retry", nil) forState:UIControlStateNormal];
     [_retry setTitleColor:ExteriaColorAccent() forState:UIControlStateNormal];
@@ -260,7 +260,7 @@
 #pragma mark grid
 
 - (UIButton *)buttonForReaction:(ExteriaReaction *)reaction index:(NSUInteger)index {
-    UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+    UIButton *button = ExteriaButton();
     button.tag = (NSInteger)index;
     button.layer.cornerRadius = 12;
     if (reaction.chosen) button.backgroundColor = [ExteriaColorAccent() colorWithAlphaComponent:0.28];

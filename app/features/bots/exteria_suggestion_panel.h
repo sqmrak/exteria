@@ -1,3 +1,4 @@
+#import "exteria_loading_indicator.h"
 #import <UIKit/UIKit.h>
 
 #import "exteria_bot.h"
@@ -27,7 +28,7 @@
     ExteriaSession *_session;
     ExteriaMediaCache *_media;
     UITableView *_table;
-    UIActivityIndicatorView *_spinner;
+    ExteriaActivityIndicator *_spinner;
     UILabel *_empty;
     NSMutableArray *_items;
     BOOL _gallery;

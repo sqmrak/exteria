@@ -293,6 +293,65 @@ static CGFloat ExteriaBounceShownScale(CALayer *layer) {
     return scale ? (CGFloat)scale.doubleValue : 1;
 }
 
+void ExteriaMaterialRipple(UIControl *control, CGPoint point, UIColor *ink) {
+    CGRect bounds = control.bounds;
+    if (CGRectIsEmpty(bounds) || !control.window || ![UIView areAnimationsEnabled]) return;
+    CGFloat x = MAX(point.x, bounds.size.width - point.x);
+    CGFloat y = MAX(point.y, bounds.size.height - point.y);
+    CGFloat radius = hypot(x, y);
+    /* clip the ink alone so the shadow of a floating button stays outside its outline */
+    CALayer *clip = [CALayer layer];
+    clip.frame = bounds;
+    clip.cornerRadius = control.layer.cornerRadius;
+    clip.masksToBounds = YES;
+    CALayer *ripple = [CALayer layer];
+    ripple.bounds = CGRectMake(0, 0, 2 * radius, 2 * radius);
+    ripple.position = point;
+    ripple.cornerRadius = radius;
+    ripple.backgroundColor = ink.CGColor;
+    ripple.opacity = 0;
+    [clip addSublayer:ripple];
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    [CATransaction setCompletionBlock:^{ [clip removeFromSuperlayer]; }];
+    [control.layer addSublayer:clip];
+    CAKeyframeAnimation *fade = [CAKeyframeAnimation animationWithKeyPath:@"opacity"];
+    fade.values = @[@0.0, @0.12, @0.10, @0.0];
+    fade.keyTimes = @[@0.0, @0.12, @0.55, @1.0];
+    fade.duration = 0.45;
+    [ripple addAnimation:fade forKey:@"ripple.opacity"];
+    if (!ExteriaReduceMotionEnabled()) {
+        CABasicAnimation *expand = [CABasicAnimation animationWithKeyPath:@"transform.scale"];
+        expand.fromValue = @0.08;
+        expand.toValue = @1.0;
+        expand.duration = 0.45;
+        expand.timingFunction = [CAMediaTimingFunction functionWithControlPoints:0.2f:0:0:1];
+        [ripple addAnimation:expand forKey:@"ripple.scale"];
+    }
+    [CATransaction commit];
+}
+
+@interface ExteriaMaterialButton : UIButton
+@end
+
+@implementation ExteriaMaterialButton
+
+- (BOOL)beginTrackingWithTouch:(UITouch *)touch withEvent:(UIEvent *)event {
+    if (![super beginTrackingWithTouch:touch withEvent:event]) return NO;
+    if (ExteriaThemeIsMaterial()) {
+        UIColor *ink = self.currentTitle.length ? self.currentTitleColor : ExteriaColorTitle();
+        ExteriaMaterialRipple(self, [touch locationInView:self], ink);
+    }
+    return YES;
+}
+
+@end
+
+UIButton *ExteriaButton(void) {
+    if (!ExteriaThemeIsMaterial()) return [UIButton buttonWithType:UIButtonTypeCustom];
+    return [[[ExteriaMaterialButton alloc] initWithFrame:CGRectZero] autorelease];
+}
+
 @implementation ExteriaBounceTarget
 
 + (ExteriaBounceTarget *)shared {
@@ -307,6 +366,9 @@ static CGFloat ExteriaBounceShownScale(CALayer *layer) {
 
 - (void)press:(UIControl *)control {
     if (![self animates:control]) return;
+    if (ExteriaThemeIsMaterial() && ![control isKindOfClass:[UIButton class]]) {
+        ExteriaMaterialRipple(control, CGPointMake(CGRectGetMidX(control.bounds), CGRectGetMidY(control.bounds)), ExteriaColorTitle());
+    }
     CALayer *layer = control.layer;
     CGFloat depth = [objc_getAssociatedObject(control, &ExteriaBounceKey) doubleValue];
     CABasicAnimation *press = [CABasicAnimation animationWithKeyPath:@"transform.scale"];

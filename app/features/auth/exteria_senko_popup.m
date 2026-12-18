@@ -82,7 +82,7 @@
     _message.textAlignment = ExteriaTextAlignmentCenter;
     _message.numberOfLines = 0;
     [_card addSubview:_message];
-    _button = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _button = [ExteriaButton() retain];
     _button.titleLabel.font = ExteriaFontBold(16);
     if (classic) {
         [_button setBackgroundImage:ExteriaClassicGlossButtonImage(ExteriaClassicGlossSlate, NO) forState:UIControlStateNormal];

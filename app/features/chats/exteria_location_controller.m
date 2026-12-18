@@ -110,7 +110,7 @@ static UIImage *ExteriaLocationPlaceBadge(UIImage *icon) {
     [super dealloc];
 }
 - (UIButton *)button:(NSString *)title action:(SEL)action {
-    UIButton *button=[[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    UIButton *button=[ExteriaButton() retain];
     [button setTitle:title forState:UIControlStateNormal];
     [button setTitleColor:ExteriaColorAccent() forState:UIControlStateNormal];
     button.titleLabel.font=ExteriaFontMedium(15); button.backgroundColor=ExteriaColorCard();
@@ -142,7 +142,7 @@ static UIImage *ExteriaLocationPlaceBadge(UIImage *icon) {
         _headerClose=[[ExteriaBarButton alloc] init]; _headerClose.title=NSLocalizedString(@"attach.cancel",nil);
         [_headerClose addTarget:self action:@selector(close) forControlEvents:UIControlEventTouchUpInside];
         [_header addSubview:_headerClose];
-        _headerAction=[[UIButton buttonWithType:UIButtonTypeCustom] retain];
+        _headerAction=[ExteriaButton() retain];
         [_headerAction setImage:ExteriaSymbolImage(_selection ? ExteriaSymbolMagnifier : ExteriaSymbolEllipsisVertical,22,ExteriaColorAccent()) forState:UIControlStateNormal];
         _headerAction.accessibilityLabel=NSLocalizedString(_selection ? @"map.search" : @"profile.more",nil);
         [_headerAction addTarget:self action:_selection ? @selector(toggleSearch) : @selector(showActions) forControlEvents:UIControlEventTouchUpInside];

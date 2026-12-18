@@ -35,7 +35,7 @@
 #define CARD_FADE_SECONDS 0.2
 
 static UIButton *CallButton(ExteriaSymbol symbol, UIColor *fill, CGFloat size, id target, SEL action) {
-    UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+    UIButton *button = ExteriaButton();
     button.frame = CGRectMake(0, 0, size, size);
     button.backgroundColor = fill;
     button.layer.cornerRadius = size / 2;
@@ -259,7 +259,7 @@ static CGImageRef CreateMeshImage(exteria_call_mood mood) {
     _status = [CallLabel(15, NO, 0.85) retain];
     [root addSubview:_status];
 
-    _emojiPill = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _emojiPill = [ExteriaButton() retain];
     _emojiPill.backgroundColor = [UIColor colorWithWhite:0 alpha:0.22];
     _emojiPill.layer.cornerRadius = 18;
     _emojiPill.alpha = 0;

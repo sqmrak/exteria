@@ -121,7 +121,7 @@ static void ExteriaIconBusyHide(ExteriaThemeBusyView *busy) {
     ExteriaWeakReference *weak = _weak;
     _preview.heightHandler = ^{ [(ExteriaChatSettingsController *)weak.target updateRowHeights]; };
     [_more release];
-    _more = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _more = [ExteriaButton() retain];
     _more.frame = CGRectMake(0, 0, 44, 44);
     if (ExteriaThemeIsApple()) ExteriaAppleSurface(_more, 22);
     [_more setImage:ExteriaSymbolImage(ExteriaThemeIsApple() ? ExteriaSymbolEllipsis : ExteriaSymbolEllipsisVertical, 24, ExteriaColorTitle()) forState:UIControlStateNormal];

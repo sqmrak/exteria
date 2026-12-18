@@ -223,7 +223,7 @@
     _status.textAlignment = ExteriaTextAlignmentCenter;
     _status.numberOfLines = 0;
     [root addSubview:_status];
-    _retry = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _retry = [ExteriaButton() retain];
     [_retry setTitle:NSLocalizedString(@"list.retry", nil) forState:UIControlStateNormal];
     [_retry setTitleColor:ExteriaColorAccent() forState:UIControlStateNormal];
     [_retry addTarget:self action:@selector(reload) forControlEvents:UIControlEventTouchUpInside];

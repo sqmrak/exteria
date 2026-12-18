@@ -126,7 +126,7 @@
 
 /* the plus on the corner of the own photo; the button is wider than the disc so a finger finds it */
 - (void)buildPlusInWidth:(CGFloat)itemWidth {
-    _plus = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _plus = [ExteriaButton() retain];
     _plus.hidden = YES;
     _plus.accessibilityLabel = NSLocalizedString(@"story.add", nil);
     CGFloat disc = _classic ? 22 : 24;

@@ -1,3 +1,4 @@
+#import "exteria_loading_indicator.h"
 #import "exteria_profile_identity_view.h"
 #import "exteria_title_sheen.h"
 #import "exteria_developers.h"
@@ -21,7 +22,7 @@
     UIControl *_avatarHit;
     UIControl *_badge;
     UIView *_progress;
-    UIActivityIndicatorView *_spinner;
+    ExteriaActivityIndicator *_spinner;
     ExteriaEmojiLabel *_name;
     ExteriaTitleSheen *_sheen;
     NSString *_developerName;
@@ -55,7 +56,7 @@
     _progress.alpha = 0;
     _progress.userInteractionEnabled = NO;
     [self addSubview:_progress];
-    _spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleWhiteLarge];
+    _spinner = [[ExteriaActivityIndicator alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleWhiteLarge];
     _spinner.hidesWhenStopped = NO;
     [_progress addSubview:_spinner];
     _avatarHit = [[UIControl alloc] init];

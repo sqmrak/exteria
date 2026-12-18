@@ -1,3 +1,4 @@
+#import "exteria_loading_indicator.h"
 #import "exteria_slider.h"
 #import "exteria_alert_view.h"
 #import "exteria_photo_editor.h"
@@ -450,7 +451,7 @@ static UIImage *ExteriaPhotoRender(UIImage *source, NSArray *operations, CGFloat
     UILabel *_value;
     UISlider *_slider;
     UIScrollView *_choices;
-    UIActivityIndicatorView *_spinner;
+    ExteriaActivityIndicator *_spinner;
     UIPanGestureRecognizer *_drawPan;
     UIPinchGestureRecognizer *_pinch;
     UIPanGestureRecognizer *_zoomPan;
@@ -612,7 +613,7 @@ enum { ExteriaPhotoEnterNone, ExteriaPhotoEnterRotate, ExteriaPhotoEnterFlip, Ex
     _zoomReset = [[self textButton:ExteriaEditorButtonPill title:nil action:@selector(resetZoomPressed) host:_zoomChip.content] retain];
     _zoomReset.accessibilityLabel = NSLocalizedString(@"media.zoom.reset", nil);
     _loupe = [[ExteriaPhotoLoupe alloc] initWithFrame:CGRectZero]; [self.view addSubview:_loupe];
-    _spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleWhiteLarge];
+    _spinner = [[ExteriaActivityIndicator alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleWhiteLarge];
     _spinner.hidesWhenStopped = YES; [self.view addSubview:_spinner];
 
     /* the cards start away from the screen; viewDidAppear brings them in once the editor has finished arriving */

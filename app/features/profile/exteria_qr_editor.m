@@ -82,7 +82,7 @@ static const ExteriaQrPalette ExteriaQrPalettes[] = {
     NSArray *icons = [NSArray arrayWithObjects:@"apple-qr-color", @"apple-qr-emoji", @"apple-qr-gift", nil];
     NSArray *titles = [NSArray arrayWithObjects:@"profile.qr.colors", @"panel.emoji", @"gifts.title", nil];
     for (NSInteger i = 0; i < 3; ++i) {
-        UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+        UIButton *button = ExteriaButton();
         button.tag = i;
         button.frame = CGRectMake(i * 54, 0, 44, 44);
         button.accessibilityLabel = NSLocalizedString([titles objectAtIndex:i], nil);
@@ -141,7 +141,7 @@ static const ExteriaQrPalette ExteriaQrPalettes[] = {
     _grid = [[ExteriaGiftGridView alloc] initWithMedia:media];
     _grid.delegate = self;
     [self addSubview:_grid];
-    _status = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _status = [ExteriaButton() retain];
     [_status setTitleColor:ExteriaColorTitle() forState:UIControlStateNormal];
     _status.titleLabel.numberOfLines = 0;
     _status.titleLabel.textAlignment = ExteriaTextAlignmentCenter;
@@ -270,7 +270,7 @@ static const ExteriaQrPalette ExteriaQrPalettes[] = {
 }
 
 - (UIButton *)emojiButton:(NSUInteger)entry {
-    UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+    UIButton *button = ExteriaButton();
     button.tag = (NSInteger)entry;
     button.accessibilityLabel = ExteriaEmojiString(entry);
     button.layer.cornerRadius = 12;

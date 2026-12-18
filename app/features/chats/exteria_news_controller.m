@@ -201,7 +201,7 @@ static CGFloat text_height(ExteriaMessage *message, CGFloat width, BOOL image) {
     _table.delegate = self;
     [self setBottomInset:_bottomInset];
     [root addSubview:_table];
-    _footer = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _footer = [ExteriaButton() retain];
     _footer.frame = CGRectMake(0, 0, 280, 72);
     _footer.titleEdgeInsets = UIEdgeInsetsMake(0, 12, 0, 12);
     [_footer setTitleColor:ExteriaColorAccent() forState:UIControlStateNormal];

@@ -100,7 +100,7 @@
     _hint.numberOfLines = 0;
     _hint.font = ExteriaFontRegular(16);
     _hint.text = NSLocalizedString(_profileLinks ? @"profile.qr.hint" : @"devices.scan.hint", nil);
-    _back = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _back = [ExteriaButton() retain];
     [_back setImage:ExteriaSymbolImage(ExteriaSymbolBack, 24, [UIColor whiteColor]) forState:UIControlStateNormal];
     if (ExteriaThemeIsApple()) {
         ExteriaAppleMediaSurface(_back, 22);

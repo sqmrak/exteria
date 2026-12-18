@@ -137,13 +137,13 @@ static const struct { uint32_t points[2]; size_t count; } ExteriaGroupFaces[EXTE
     [self addSubview:_strip];
     _stripButtons = [[NSMutableArray alloc] init];
     for (int group = 0; group <= EXTERIA_EMOJI_GROUPS; ++group) {
-        UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+        UIButton *button = ExteriaButton();
         button.tag = group;
         [button addTarget:self action:@selector(groupTapped:) forControlEvents:UIControlEventTouchUpInside];
         [_strip addSubview:button];
         [_stripButtons addObject:button];
     }
-    _searchButton = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _searchButton = [ExteriaButton() retain];
     [_searchButton addTarget:self action:@selector(askQuery) forControlEvents:UIControlEventTouchUpInside];
     _searchButton.accessibilityLabel = NSLocalizedString(@"panel.emoji.search", nil);
     [_strip addSubview:_searchButton];

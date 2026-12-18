@@ -325,7 +325,7 @@
         return;
     }
     if (!_done) {
-        _done = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+        _done = [ExteriaButton() retain];
         if (ExteriaThemeIsApple()) ExteriaAppleSurface(_done, 22);
         _done.titleLabel.font = ExteriaFontSemibold(17);
         [_done setTitleColor:ExteriaColorAccent() forState:UIControlStateNormal];

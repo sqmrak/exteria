@@ -1,3 +1,4 @@
+#import "exteria_loading_indicator.h"
 #import "exteria_phone_controller.h"
 
 #import <QuartzCore/QuartzCore.h>
@@ -21,7 +22,7 @@
     ExteriaWaveBackgroundView *_backdrop;
     ExteriaBarButton *_back;
     ExteriaBarButton *_next;
-    UIActivityIndicatorView *_spinner;
+    ExteriaActivityIndicator *_spinner;
     UIButton *_qr;
     BOOL _busy;
     ExteriaFrameView *_art;
@@ -186,11 +187,11 @@ static UITextField *ExteriaPhoneField(id<UITextFieldDelegate> delegate) {
     _next.title = NSLocalizedString(@"phone.next", nil);
     [_next addTarget:self action:@selector(submit) forControlEvents:UIControlEventTouchUpInside];
     [root addSubview:_next];
-    _spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleGray];
+    _spinner = [[ExteriaActivityIndicator alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleGray];
     _spinner.hidesWhenStopped = YES;
     [root addSubview:_spinner];
 
-    _qr = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _qr = [ExteriaButton() retain];
     [_qr setTitle:NSLocalizedString(@"phone.qr", nil) forState:UIControlStateNormal];
     [_qr setTitleColor:ExteriaColorAccent() forState:UIControlStateNormal];
     [_qr setTitleColor:ExteriaColorMuted() forState:UIControlStateDisabled];

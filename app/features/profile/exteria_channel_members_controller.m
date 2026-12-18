@@ -1,3 +1,4 @@
+#import "exteria_loading_indicator.h"
 #import "exteria_developers.h"
 #import "exteria_channel_members_controller.h"
 #import "exteria_search_field.h"
@@ -43,7 +44,7 @@ typedef enum {
     UITableView *_table;
     UIView *_searchBar;
     UITextField *_search;
-    UIActivityIndicatorView *_spinner;
+    ExteriaActivityIndicator *_spinner;
     UILabel *_status;
     void (^_pickHandler)(ExteriaChannelMember *member);
     void (^_changedHandler)(void);
@@ -123,7 +124,7 @@ typedef enum {
         [_searchBar addSubview:_search];
         _table.tableHeaderView = _searchBar;
     }
-    _spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:ExteriaThemeIsDark() ? UIActivityIndicatorViewStyleWhite : UIActivityIndicatorViewStyleGray];
+    _spinner = [[ExteriaActivityIndicator alloc] initWithActivityIndicatorStyle:ExteriaThemeIsDark() ? UIActivityIndicatorViewStyleWhite : UIActivityIndicatorViewStyleGray];
     _spinner.hidesWhenStopped = YES;
     [root addSubview:_spinner];
     _status = [[UILabel alloc] init];

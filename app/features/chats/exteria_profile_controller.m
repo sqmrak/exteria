@@ -1,3 +1,4 @@
+#import "exteria_loading_indicator.h"
 #import "exteria_profile_details.h"
 #import "exteria_developers.h"
 #import "exteria_alert_view.h"
@@ -93,7 +94,7 @@
     ExteriaProfileHeroView *_hero;
     ExteriaUserAction *_settingsAction;
     ExteriaInfoCardView *_info;
-    UIActivityIndicatorView *_spinner;
+    ExteriaActivityIndicator *_spinner;
     ExteriaPillTabsView *_tabs;
     UILabel *_empty;
     UIButton *_send;
@@ -399,14 +400,14 @@ static UILabel *ExteriaProfileLabel(UIColor *color, UIFont *font, NSInteger alig
     _barStatus.alpha = 0;
     [root addSubview:_barStatus];
 
-    _qrButton = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _qrButton = [ExteriaButton() retain];
     [_qrButton setImage:ExteriaSymbolImage(ExteriaSymbolQr, 24, ExteriaColorTitle()) forState:UIControlStateNormal];
     [_qrButton addTarget:self action:@selector(openQr) forControlEvents:UIControlEventTouchUpInside];
     _qrButton.accessibilityLabel = NSLocalizedString(@"profile.qr", nil);
     [root addSubview:_qrButton];
 
     /* the menu only has the link to copy, so the dots wait for a username */
-    _moreButton = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _moreButton = [ExteriaButton() retain];
     [_moreButton setImage:ExteriaSymbolImage(ExteriaSymbolEllipsis, 24, ExteriaColorTitle()) forState:UIControlStateNormal];
     [_moreButton addTarget:self action:@selector(showMenu) forControlEvents:UIControlEventTouchUpInside];
     _moreButton.accessibilityLabel = NSLocalizedString(@"profile.more", nil);
@@ -419,11 +420,11 @@ static UILabel *ExteriaProfileLabel(UIColor *color, UIFont *font, NSInteger alig
         ExteriaAppleSurface(_moreButton, 20);
     }
     /* the sign out runs behind the dots, so its wait is shown in their place */
-    _spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:ExteriaThemeIsDark() ? UIActivityIndicatorViewStyleWhite : UIActivityIndicatorViewStyleGray];
+    _spinner = [[ExteriaActivityIndicator alloc] initWithActivityIndicatorStyle:ExteriaThemeIsDark() ? UIActivityIndicatorViewStyleWhite : UIActivityIndicatorViewStyleGray];
     _spinner.hidesWhenStopped = YES;
     [root addSubview:_spinner];
 
-    _send = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _send = [ExteriaButton() retain];
     _send.backgroundColor = ExteriaColorAccent();
     _send.layer.cornerRadius = SEND_HEIGHT / 2;
     _send.titleLabel.font = ExteriaFontSemibold(17);

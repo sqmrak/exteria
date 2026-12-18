@@ -40,7 +40,7 @@
 }
 
 - (UIButton *)iconButton:(ExteriaSymbol)symbol label:(NSString *)label action:(SEL)action {
-    UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+    UIButton *button = ExteriaButton();
     BOOL classic = ExteriaThemeIsClassic();
     [button setImage:ExteriaSymbolImage(symbol, 24, classic ? [UIColor whiteColor] : ExteriaColorAccent()) forState:UIControlStateNormal];
     [button setImage:ExteriaSymbolImage(symbol, 24, classic ? [UIColor colorWithWhite:1 alpha:0.35] : ExteriaColorMuted()) forState:UIControlStateDisabled];
@@ -61,7 +61,7 @@
         if (ExteriaThemeIsApple()) ExteriaAppleSurface(self, HEIGHT / 2);
         else self.backgroundColor = ExteriaColorBar();
     }
-    _cancel = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _cancel = [ExteriaButton() retain];
     [_cancel setTitle:NSLocalizedString(@"chat.msg.cancel", nil) forState:UIControlStateNormal];
     [_cancel setTitleColor:classic ? [UIColor whiteColor] : ExteriaColorAccent() forState:UIControlStateNormal];
     _cancel.titleLabel.font = classic ? [UIFont boldSystemFontOfSize:16] : ExteriaFontMedium(16);

@@ -172,7 +172,7 @@ static CGPathRef ExteriaKeyPathCreate(const CGPoint *points) {
     _shapeKeys = !ExteriaThemeIsClassic();
     _plates = [[NSMutableArray alloc] init];
     for (NSInteger i = 0; i < 10; ++i) {
-        UIButton *key = [UIButton buttonWithType:UIButtonTypeCustom];
+        UIButton *key = ExteriaButton();
         key.tag = i;
         [key setTitle:[NSString stringWithFormat:@"%ld", (long)i] forState:UIControlStateNormal];
         key.titleLabel.font = ExteriaFontRegular(30);
@@ -192,12 +192,12 @@ static CGPathRef ExteriaKeyPathCreate(const CGPoint *points) {
         [self addSubview:key];
         [_keys addObject:key];
     }
-    _delete = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _delete = [ExteriaButton() retain];
     [_delete setImage:ExteriaSymbolImage(ExteriaSymbolBackspace, 26, ExteriaColorTitle()) forState:UIControlStateNormal];
     [_delete addTarget:self action:@selector(deletePressed) forControlEvents:UIControlEventTouchUpInside];
     _delete.accessibilityLabel = NSLocalizedString(@"passcode.delete", nil);
     [self addSubview:_delete];
-    _biometricButton = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _biometricButton = [ExteriaButton() retain];
     _biometricButton.titleLabel.font = ExteriaFontSemibold(14);
     _biometricButton.titleLabel.adjustsFontSizeToFitWidth = YES;
     _biometricButton.titleLabel.minimumFontSize = 10;

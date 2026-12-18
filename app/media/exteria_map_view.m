@@ -73,13 +73,13 @@
     _pin.backgroundColor = [UIColor clearColor];
     _pin.userInteractionEnabled = NO;
     [self addSubview:_pin];
-    _credit = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _credit = [ExteriaButton() retain];
     _credit.titleLabel.font = ExteriaFontRegular(10);
     [_credit setTitleColor:[UIColor darkGrayColor] forState:UIControlStateNormal];
     _credit.backgroundColor = [UIColor colorWithWhite:1 alpha:0.9];
     [_credit addTarget:self action:@selector(creditTapped) forControlEvents:UIControlEventTouchUpInside];
     [self addSubview:_credit];
-    _error = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _error = [ExteriaButton() retain];
     _error.titleLabel.font = ExteriaFontMedium(12);
     [_error setTitle:NSLocalizedString(@"map.unavailable",nil) forState:UIControlStateNormal];
     [_error setTitleColor:ExteriaColorTitle() forState:UIControlStateNormal];
@@ -126,7 +126,7 @@
         exteria_geo_point point;
         memcpy(&point,locations+i*sizeof(point),sizeof(point));
         if (!point.valid || !exteria_geo_valid(point.latitude,point.longitude)) continue;
-        UIButton *pin=[UIButton buttonWithType:UIButtonTypeCustom]; pin.tag=(NSInteger)i;
+        UIButton *pin=ExteriaButton(); pin.tag=(NSInteger)i;
         [pin setImage:ExteriaSymbolImage(ExteriaSymbolMapPin,22,ExteriaColorAccent()) forState:UIControlStateNormal];
         pin.backgroundColor=ExteriaColorCard(); pin.layer.cornerRadius=16;
         if (memchr(point.title,0,sizeof(point.title))) pin.accessibilityLabel=[NSString stringWithUTF8String:point.title];

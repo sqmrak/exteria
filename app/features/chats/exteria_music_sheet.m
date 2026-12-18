@@ -117,7 +117,7 @@
     [sheet enter];
 }
 static UIButton *SheetButton(ExteriaSymbol symbol, id target, SEL action, NSString *label) {
-    UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+    UIButton *button = ExteriaButton();
     [button setImage:ExteriaSymbolImage(symbol, 24, ExteriaColorTitle()) forState:UIControlStateNormal];
     [button addTarget:target action:action forControlEvents:UIControlEventTouchUpInside];
     button.accessibilityLabel = NSLocalizedString(label, nil);

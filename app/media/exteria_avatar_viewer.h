@@ -1,3 +1,4 @@
+#import "exteria_loading_indicator.h"
 #import <UIKit/UIKit.h>
 
 #import "exteria_avatar_cache.h"
@@ -27,7 +28,7 @@
     /* the thumbs whose picture was asked for, so a long list loads only the ones near the strip's window */
     NSMutableIndexSet *_thumbsAsked;
     NSDateFormatter *_dateFormat;
-    UIActivityIndicatorView *_spinner;
+    ExteriaActivityIndicator *_spinner;
     NSMutableArray *_pages;
     NSInteger _index;
     BOOL _thumbScrolling;

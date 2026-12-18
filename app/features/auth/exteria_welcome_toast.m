@@ -81,7 +81,7 @@
     _message.font = ExteriaFontRegular(14);
     _message.numberOfLines = 0;
     [self addSubview:_message];
-    _primary = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _primary = [ExteriaButton() retain];
     _primary.titleLabel.font = ExteriaFontBold(15);
     if (classic) {
         [_primary setBackgroundImage:ExteriaClassicGlossButtonImage(ExteriaClassicGlossSlate, NO) forState:UIControlStateNormal];
@@ -95,7 +95,7 @@
     [_primary setTitleColor:[UIColor colorWithWhite:1 alpha:0.7] forState:UIControlStateDisabled];
     [_primary addTarget:self action:@selector(primaryTapped) forControlEvents:UIControlEventTouchUpInside];
     [self addSubview:_primary];
-    _secondary = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _secondary = [ExteriaButton() retain];
     _secondary.titleLabel.font = ExteriaFontMedium(15);
     [_secondary setTitleColor:ExteriaColorAccent() forState:UIControlStateNormal];
     [_secondary addTarget:self action:@selector(secondaryTapped) forControlEvents:UIControlEventTouchUpInside];

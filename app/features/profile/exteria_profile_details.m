@@ -23,7 +23,7 @@ static NSString *gram_amount(int64_t value) {
 }
 
 static UIButton *detail_button(UIView *parent, id target, SEL action) {
-    UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+    UIButton *button = ExteriaButton();
     button.titleLabel.font = ExteriaFontSemibold(16);
     button.titleLabel.adjustsFontSizeToFitWidth = YES;
     [button setTitleColor:ExteriaColorAccent() forState:UIControlStateNormal];

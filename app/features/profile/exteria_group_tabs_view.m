@@ -359,7 +359,7 @@ static NSString *ExteriaGroupDateText(int32_t date) {
         y = EMPTY_HEIGHT;
     }
     if ((!items.count && _failed[tab]) || (items.count && !_finished[tab])) {
-        UIButton *more = [UIButton buttonWithType:UIButtonTypeCustom];
+        UIButton *more = ExteriaButton();
         more.frame = CGRectMake(0, y, width, MORE_HEIGHT);
         more.titleLabel.font = ExteriaFontMedium(15);
         [more setTitle:NSLocalizedString(_failed[tab] ? @"article.retry" : @"group.tab.more", nil) forState:UIControlStateNormal];
@@ -506,7 +506,7 @@ static ExteriaSymbol ExteriaVoiceRowSymbol(ExteriaMessage *message) {
 }
 
 - (UIButton *)selectionButton:(ExteriaSymbol)symbol label:(NSString *)label action:(SEL)action frame:(CGRect)frame {
-    UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+    UIButton *button = ExteriaButton();
     button.frame = frame;
     [button setImage:ExteriaSymbolImage(symbol, 22, ExteriaColorTitle()) forState:UIControlStateNormal];
     button.accessibilityLabel = label;

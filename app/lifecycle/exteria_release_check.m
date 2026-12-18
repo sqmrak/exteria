@@ -41,7 +41,7 @@ typedef enum { NoticeOffer, NoticeWorking, NoticeDone, NoticeHandedOff, NoticeFa
 
 @implementation ExteriaReleaseNotice
 - (UIButton *)buttonWithAction:(SEL)action bold:(BOOL)bold {
-    UIButton *button = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    UIButton *button = [ExteriaButton() retain];
     button.titleLabel.font = bold ? ExteriaFontBold(16) : ExteriaFontMedium(15);
     [button addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
     [_card addSubview:button];

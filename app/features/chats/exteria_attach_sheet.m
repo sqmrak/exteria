@@ -151,7 +151,7 @@ static UIImageView *ExteriaAttachClassicBackdrop(UIView *strip) {
         _title.shadowColor = [UIColor colorWithWhite:0 alpha:0.5];
         _title.shadowOffset = CGSizeMake(0, -1);
     }
-    _more = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _more = [ExteriaButton() retain];
     if (ExteriaThemeIsApple()) ExteriaAppleSurface(_more, 22);
     [_more setImage:ExteriaSymbolImage(ExteriaThemeIsApple() ? ExteriaSymbolEllipsis : ExteriaSymbolEllipsisVertical, 24, ExteriaThemeIsClassic() ? [UIColor whiteColor] : ExteriaColorTitle()) forState:UIControlStateNormal];
     [_more addTarget:self action:@selector(showMenu) forControlEvents:UIControlEventTouchUpInside];
@@ -191,7 +191,7 @@ static UIImageView *ExteriaAttachClassicBackdrop(UIView *strip) {
     ExteriaSymbol symbols[] = {ExteriaSymbolGallery, ExteriaSymbolDocument, ExteriaSymbolMapPin, ExteriaSymbolGift, ExteriaSymbolPerson, ExteriaSymbolCompose};
     NSMutableArray *buttons = [NSMutableArray array], *labels = [NSMutableArray array];
     for (NSUInteger i = 0; i < titles.count; ++i) {
-        UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+        UIButton *button = ExteriaButton();
         [button setImage:ExteriaSymbolImage(symbols[i], 25, classic ? [UIColor whiteColor] : (i == 0 ? ExteriaColorAccent() : ExteriaColorSecondary())) forState:UIControlStateNormal];
         button.tag = (NSInteger)i;
         button.accessibilityLabel = [titles objectAtIndex:i];
@@ -238,7 +238,7 @@ static UIImageView *ExteriaAttachClassicBackdrop(UIView *strip) {
     _caption.delegate = self;
     _caption.keyboardAppearance = ExteriaThemeIsDark() ? UIKeyboardAppearanceAlert : UIKeyboardAppearanceDefault;
     [field addSubview:_caption];
-    _send = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _send = [ExteriaButton() retain];
     if (classic) {
         [_send setImage:ExteriaClassicRoundButtonImage(ExteriaSymbolSendArrow, SEND_SIDE, NO) forState:UIControlStateNormal];
         [_send setImage:ExteriaClassicRoundButtonImage(ExteriaSymbolSendArrow, SEND_SIDE, YES) forState:UIControlStateHighlighted];
@@ -307,7 +307,7 @@ static UIImageView *ExteriaAttachClassicBackdrop(UIView *strip) {
         return;
     }
     [self galleryMessage:NSLocalizedString(@"attach.gallery.denied", nil)];
-    UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+    UIButton *button = ExteriaButton();
     button.frame = CGRectMake(0, 0, _grid.bounds.size.width, 52);
     button.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     button.titleLabel.font = ExteriaFontSemibold(16);
@@ -457,7 +457,7 @@ static UIImageView *ExteriaAttachClassicBackdrop(UIView *strip) {
     for (NSInteger col = 0; col < _columns; ++col) {
         NSInteger index = indexPath.row * _columns + col;
         if (index >= (NSInteger)_assets.count + [self tileCount]) break;
-        UIButton *image = [UIButton buttonWithType:UIButtonTypeCustom];
+        UIButton *image = ExteriaButton();
         image.frame = CGRectMake(col * _cellSide, 0, _cellSide - 1, _cellSide - 1);
         image.clipsToBounds = YES;
         image.tag = index;
@@ -509,7 +509,7 @@ static UIImageView *ExteriaAttachClassicBackdrop(UIView *strip) {
         }
         if (_profilePicker) continue;
         /* the button is a larger target than the ring it shows, which is small so that the picture stays in view */
-        UIButton *check = [UIButton buttonWithType:UIButtonTypeCustom];
+        UIButton *check = ExteriaButton();
         check.frame = CGRectMake((col + 1) * _cellSide - CHECK_TARGET, 0, CHECK_TARGET, CHECK_TARGET);
         check.tag = index;
         BOOL selected = [_selected containsObject:[self urlOfAsset:asset]];

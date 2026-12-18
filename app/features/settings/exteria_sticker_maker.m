@@ -1,3 +1,4 @@
+#import "exteria_loading_indicator.h"
 #import "exteria_sticker_maker.h"
 
 #import "exteria_alert.h"
@@ -85,7 +86,7 @@
     _cover = [[UIView alloc] initWithFrame:_host.view.bounds];
     _cover.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     _cover.backgroundColor = [UIColor colorWithWhite:0 alpha:0.35];
-    UIActivityIndicatorView *spinner = [[[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleWhiteLarge] autorelease];
+    ExteriaActivityIndicator *spinner = [[[ExteriaActivityIndicator alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleWhiteLarge] autorelease];
     spinner.center = CGPointMake(_cover.bounds.size.width / 2, _cover.bounds.size.height / 2);
     spinner.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin | UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleBottomMargin;
     [spinner startAnimating];

@@ -1,3 +1,4 @@
+#import "exteria_loading_indicator.h"
 #import "exteria_profile_edit_controller.h"
 #import "exteria_profile_details.h"
 #import "exteria_text_filter.h"
@@ -107,7 +108,7 @@
     UIControl *_logoutRow;
     UIView *_channelCard;
     UIView *_logoutCard;
-    UIActivityIndicatorView *_spinner;
+    ExteriaActivityIndicator *_spinner;
     BOOL _working;
     CGFloat _keyboardOverlap;
     void (^_changedHandler)(void);
@@ -323,7 +324,7 @@ static UILabel *ExteriaEditLabel(UIColor *color, CGFloat size, BOOL bold) {
     [_logoutRow addTarget:self action:@selector(logoutTapped) forControlEvents:UIControlEventTouchUpInside];
     [_logoutCard addSubview:_logoutRow];
 
-    _spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:ExteriaThemeIsDark() ? UIActivityIndicatorViewStyleWhite : UIActivityIndicatorViewStyleGray];
+    _spinner = [[ExteriaActivityIndicator alloc] initWithActivityIndicatorStyle:ExteriaThemeIsDark() ? UIActivityIndicatorViewStyleWhite : UIActivityIndicatorViewStyleGray];
     _spinner.hidesWhenStopped = YES;
     [_scroll addSubview:_spinner];
     NSNotificationCenter *center = [NSNotificationCenter defaultCenter];

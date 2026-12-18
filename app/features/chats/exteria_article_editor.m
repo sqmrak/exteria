@@ -49,7 +49,7 @@
 }
 
 - (UIButton *)button:(UIView *)parent symbol:(ExteriaSymbol)symbol title:(NSString *)title action:(SEL)action {
-    UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+    UIButton *button = ExteriaButton();
     UIColor *ink = ExteriaThemeIsClassic() || symbol == ExteriaSymbolSendArrow ? [UIColor whiteColor] : ExteriaColorTitle();
     [button setImage:ExteriaSymbolImage(symbol, 21, ink) forState:UIControlStateNormal];
     button.accessibilityLabel = title;
@@ -116,7 +116,7 @@
     static NSString *const tools[] = {@"h1", @"h2", @"bold", @"italic", @"strike", @"quote", @"list", @"number", @"code", @"link", @"divider"};
     NSUInteger count = sizeof(tools) / sizeof(tools[0]);
     for (NSUInteger i = 0; i < count; ++i) {
-        UIButton *key = [UIButton buttonWithType:UIButtonTypeCustom];
+        UIButton *key = ExteriaButton();
         key.tag = i;
         key.frame = CGRectMake(i * 42, 0, 42, 44);
         NSString *asset = [@"article-tool-" stringByAppendingString:tools[i]];

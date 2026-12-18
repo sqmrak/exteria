@@ -137,7 +137,7 @@
 
 - (void)drawRect:(CGRect)rect {
     (void)rect;
-    /* Signed-in surfaces follow the current palette. The welcome screen keeps its launch gradient. */
+    /* the welcome screen keeps the gradient of the launch image */
     if (_plain || ExteriaThemeIsClassic() || ExteriaThemeIsApple() || ExteriaThemeIsOLED()) {
         [ExteriaColorScreen() setFill];
         UIRectFill(self.bounds);

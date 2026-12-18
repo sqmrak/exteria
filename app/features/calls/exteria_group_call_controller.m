@@ -29,7 +29,7 @@ static UIColor *GroupGreen(void) { return [UIColor colorWithRed:0.18f green:0.72
 static UIColor *GroupBlue(void) { return [UIColor colorWithRed:0.20f green:0.52f blue:0.92f alpha:1]; }
 
 static UIButton *GroupButton(ExteriaSymbol symbol, UIColor *fill, CGFloat size, id target, SEL action) {
-    UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+    UIButton *button = ExteriaButton();
     button.frame = CGRectMake(0, 0, size, size);
     button.backgroundColor = fill;
     button.layer.cornerRadius = size / 2;

@@ -9,8 +9,7 @@
 @property (nonatomic, assign) CGFloat strokeWidth;
 @property (nonatomic, assign) CGFloat gapSize;
 @property (nonatomic, assign) CGLineCap strokeCap;
-/* Nil selects the current theme's Primary and SecondaryContainer roles. The
-   default indeterminate track is transparent. */
+/* nil uses the theme colors, with a transparent track for indeterminate progress */
 @property (nonatomic, retain) UIColor *indicatorColor;
 @property (nonatomic, retain) UIColor *trackColor;
 - (void)setProgress:(float)progress animated:(BOOL)animated;

@@ -125,7 +125,7 @@ static NSString *ExteriaStripClock(NSTimeInterval seconds) {
 }
 
 static UIButton *ExteriaStripButton(ExteriaSymbol symbol, id target, SEL action, NSString *label) {
-    UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+    UIButton *button = ExteriaButton();
     if (ExteriaThemeIsClassic()) {
         [button setImage:ExteriaSymbolImage(symbol, 20, ExteriaClassicStripInk()) forState:UIControlStateNormal];
     } else {

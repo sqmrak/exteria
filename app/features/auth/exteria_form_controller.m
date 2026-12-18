@@ -1,3 +1,4 @@
+#import "exteria_loading_indicator.h"
 #import "exteria_form_controller.h"
 #import "exteria_alert_view.h"
 
@@ -29,7 +30,7 @@
     ExteriaWaveBackgroundView *_backdrop;
     ExteriaBarButton *_back;
     ExteriaBarButton *_next;
-    UIActivityIndicatorView *_spinner;
+    ExteriaActivityIndicator *_spinner;
     ExteriaLottieView *_art;
     /* the monkey of the password form covers its eyes while the field has the keyboard, and peeks open again when it lets go */
     ExteriaLottieView *_closeArt;
@@ -204,7 +205,7 @@ static UILabel *ExteriaFormLabel(UIColor *color, NSInteger lines, NSInteger alig
     [root addSubview:_errorLabel];
     [self refreshNote];
 
-    _action = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _action = [ExteriaButton() retain];
     _action.backgroundColor = [UIColor clearColor];
     [_action setTitleColor:ExteriaColorAccent() forState:UIControlStateNormal];
     [_action setTitleColor:ExteriaColorMessage() forState:UIControlStateDisabled];
@@ -226,7 +227,7 @@ static UILabel *ExteriaFormLabel(UIColor *color, NSInteger lines, NSInteger alig
     _next.title = NSLocalizedString(@"phone.next", nil);
     [_next addTarget:self action:@selector(submit) forControlEvents:UIControlEventTouchUpInside];
     [root addSubview:_next];
-    _spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleGray];
+    _spinner = [[ExteriaActivityIndicator alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleGray];
     _spinner.hidesWhenStopped = YES;
     [root addSubview:_spinner];
 

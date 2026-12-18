@@ -65,7 +65,7 @@ void ExteriaOpenPremiumPage(void) {
     if (premiumRange.location != NSNotFound) [bold addObject:[[[ExteriaTextEntity alloc] initWithStyle:ExteriaTextStyleBold range:premiumRange url:nil] autorelease]];
     _text.entities = bold;
     [self addSubview:_text];
-    _button = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _button = [ExteriaButton() retain];
     _button.backgroundColor = [UIColor colorWithWhite:0 alpha:0.28];
     _button.layer.cornerRadius = BUTTON_HEIGHT / 2;
     _button.titleLabel.font = ExteriaFontSemibold(17);

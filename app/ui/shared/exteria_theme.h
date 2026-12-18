@@ -15,6 +15,8 @@ BOOL ExteriaThemeStoredClassic(void);
 void ExteriaThemeStoreClassic(BOOL classic);
 BOOL ExteriaThemeIsClassic(void);
 BOOL ExteriaThemeIsApple(void);
+BOOL ExteriaThemeIsMaterial(void);
+UIButton *ExteriaButton(void);
 BOOL ExteriaThemeAppleOpaque(void);
 void ExteriaThemeSetAppleOpaque(BOOL opaque);
 BOOL ExteriaThemeStoredApple(void);

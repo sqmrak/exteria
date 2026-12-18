@@ -944,7 +944,7 @@ static UILabel *ExteriaChatLabel(UIColor *color, NSInteger alignment) {
     _status.numberOfLines = 0;
     _status.hidden = YES;
     [root addSubview:_status];
-    _retry = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _retry = [ExteriaButton() retain];
     [_retry setTitle:NSLocalizedString(@"list.retry", nil) forState:UIControlStateNormal];
     [_retry setTitleColor:ExteriaColorAccent() forState:UIControlStateNormal];
     [_retry addTarget:self action:@selector(loadNewest) forControlEvents:UIControlEventTouchUpInside];
@@ -1024,7 +1024,7 @@ static UILabel *ExteriaChatLabel(UIColor *color, NSInteger alignment) {
     _pinnedThumb.hidden = YES;
     _pinnedThumb.userInteractionEnabled = NO;
     [_pinnedBar addSubview:_pinnedThumb];
-    _pinnedListButton = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _pinnedListButton = [ExteriaButton() retain];
     [_pinnedListButton setImage:ExteriaSymbolImage(ExteriaSymbolPinnedList, 22, classic ? ExteriaClassicStripInk() : ExteriaColorSecondary()) forState:UIControlStateNormal];
     [_pinnedListButton addTarget:self action:@selector(openPinnedList) forControlEvents:UIControlEventTouchUpInside];
     _pinnedListButton.accessibilityLabel = NSLocalizedString(@"chat.pinned.all", nil);
@@ -1074,13 +1074,13 @@ static UILabel *ExteriaChatLabel(UIColor *color, NSInteger alignment) {
     _toast.alpha = 0;
     [root addSubview:_toast];
     /* the way back to the newest message, which shows once the list is more than a screen above its end */
-    _toEnd = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _toEnd = [ExteriaButton() retain];
     if (ExteriaThemeIsClassic()) {
         /* the classic style has no flat card: the same glossy dome as the send button of the bar */
         [_toEnd setImage:ExteriaClassicRoundButtonImage(ExteriaSymbolArrowDown, 44, NO) forState:UIControlStateNormal];
         [_toEnd setImage:ExteriaClassicRoundButtonImage(ExteriaSymbolArrowDown, 44, YES) forState:UIControlStateHighlighted];
     } else {
-        ExteriaPopupSurface(_toEnd, 22, ExteriaColorCard());
+        ExteriaPopupSurface(_toEnd, ExteriaThemeIsMaterial() ? 14 : 22, ExteriaThemeIsMaterial() ? ExteriaMaterialPrimaryContainer() : ExteriaColorCard());
         _toEnd.layer.shadowColor = [UIColor blackColor].CGColor;
         _toEnd.layer.shadowOpacity = 0.25f;
         _toEnd.layer.shadowRadius = 5;
@@ -1092,13 +1092,13 @@ static UILabel *ExteriaChatLabel(UIColor *color, NSInteger alignment) {
     _toEnd.alpha = 0;
     _toEnd.hidden = YES;
     [root addSubview:_toEnd];
-    _reactionJump = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _reactionJump = [ExteriaButton() retain];
     _reactionJump.layer.cornerRadius = 22;
     if (classic) {
         [_reactionJump setBackgroundImage:ExteriaClassicRedRoundButtonImage(ExteriaSymbolHeart, 44, NO) forState:UIControlStateNormal];
         [_reactionJump setBackgroundImage:ExteriaClassicRedRoundButtonImage(ExteriaSymbolHeart, 44, YES) forState:UIControlStateHighlighted];
     } else {
-        ExteriaPopupSurface(_reactionJump, 22, ExteriaColorCard());
+        ExteriaPopupSurface(_reactionJump, ExteriaThemeIsMaterial() ? 14 : 22, ExteriaThemeIsMaterial() ? ExteriaMaterialPrimaryContainer() : ExteriaColorCard());
         _reactionJump.layer.shadowColor = [UIColor blackColor].CGColor;
         _reactionJump.layer.shadowOpacity = 0.25f;
         _reactionJump.layer.shadowRadius = 5;
@@ -1182,7 +1182,7 @@ static UILabel *ExteriaChatLabel(UIColor *color, NSInteger alignment) {
     _headerLine.backgroundColor = ExteriaColorHairline();
     [_header addSubview:_headerLine];
     /* the arrow is a picture of the app in the color of the title, like the dots at the other end of the bar, and not a chevron drawn in the color of the accent */
-    _back = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _back = [ExteriaButton() retain];
     [_back setImage:ExteriaSymbolImage(ExteriaSymbolBack, ExteriaThemeIsApple() ? 26 : 22, ExteriaColorTitle()) forState:UIControlStateNormal];
     _back.accessibilityLabel = NSLocalizedString(@"phone.back", nil);
     [_back addTarget:self action:@selector(goBack) forControlEvents:UIControlEventTouchUpInside];
@@ -1231,7 +1231,7 @@ static UILabel *ExteriaChatLabel(UIColor *color, NSInteger alignment) {
     _subtitle.textAlignment = ExteriaTextAlignmentLeft;
     [_subtitle setStatus:[self statusLine] kind:[self statusKind]];
     [_header addSubview:_subtitle];
-    _menuButton = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _menuButton = [ExteriaButton() retain];
     [_menuButton setImage:ExteriaSymbolImage(ExteriaSymbolEllipsisVertical, 22, ExteriaColorTitle()) forState:UIControlStateNormal];
     [_menuButton addTarget:self action:@selector(showChatMenu) forControlEvents:UIControlEventTouchUpInside];
     _menuButton.accessibilityLabel = NSLocalizedString(@"profile.more", nil);
@@ -8146,7 +8146,7 @@ static UIImage *ExteriaRoundTorchImage(UIColor *color) {
     [_roundPreview addSubview:flip];
     UITapGestureRecognizer *tap = [[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(flipRoundCamera)] autorelease];
     [disc addGestureRecognizer:tap];
-    _roundTorch = [UIButton buttonWithType:UIButtonTypeCustom];
+    _roundTorch = ExteriaButton();
     _roundTorch.frame = CGRectMake(_roundSide * 0.7, _roundSide * 0.14, 40, 40);
     _roundTorch.backgroundColor = [UIColor colorWithWhite:0 alpha:0.45];
     _roundTorch.layer.cornerRadius = 20;

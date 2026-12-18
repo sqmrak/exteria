@@ -1,3 +1,4 @@
+#import "exteria_loading_indicator.h"
 #import "exteria_admin_log_controller.h"
 
 #import <QuartzCore/QuartzCore.h>
@@ -264,7 +265,7 @@ static NSString *ExteriaLogDetail(ExteriaAdminEvent *event) {
     UITableView *_table;
     UIView *_searchBar;
     UITextField *_search;
-    UIActivityIndicatorView *_spinner;
+    ExteriaActivityIndicator *_spinner;
     UILabel *_status;
 }
 @end
@@ -315,7 +316,7 @@ static NSString *ExteriaLogDetail(ExteriaAdminEvent *event) {
     _search.delegate = self;
     [_searchBar addSubview:_search];
     _table.tableHeaderView = _searchBar;
-    _spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:ExteriaThemeIsDark() ? UIActivityIndicatorViewStyleWhite : UIActivityIndicatorViewStyleGray];
+    _spinner = [[ExteriaActivityIndicator alloc] initWithActivityIndicatorStyle:ExteriaThemeIsDark() ? UIActivityIndicatorViewStyleWhite : UIActivityIndicatorViewStyleGray];
     _spinner.hidesWhenStopped = YES;
     [root addSubview:_spinner];
     _status = [[UILabel alloc] init];

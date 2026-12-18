@@ -1,3 +1,4 @@
+#import "exteria_loading_indicator.h"
 #import "exteria_qr_controller.h"
 
 #import <QuartzCore/QuartzCore.h>
@@ -22,7 +23,7 @@
     UIScrollView *_scroll;
     UIView *_card;
     ExteriaQrView *_code;
-    UIActivityIndicatorView *_spinner;
+    ExteriaActivityIndicator *_spinner;
     UILabel *_failure;
     UIButton *_retry;
     UILabel *_title;
@@ -94,13 +95,13 @@ static UILabel *ExteriaQrLabel(UIColor *color, NSInteger alignment) {
     _code.layer.masksToBounds = YES;
     _code.stillMode = ExteriaReduceMotionEnabled();
     [_card addSubview:_code];
-    _spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleGray];
+    _spinner = [[ExteriaActivityIndicator alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleGray];
     _spinner.hidesWhenStopped = YES;
     [_card addSubview:_spinner];
     _failure = ExteriaQrLabel(ExteriaColorMessage(), ExteriaTextAlignmentCenter);
     _failure.hidden = YES;
     [_card addSubview:_failure];
-    _retry = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _retry = [ExteriaButton() retain];
     [_retry setTitle:NSLocalizedString(@"list.retry", nil) forState:UIControlStateNormal];
     [_retry setTitleColor:ExteriaColorAccent() forState:UIControlStateNormal];
     [_retry addTarget:self action:@selector(retryTapped) forControlEvents:UIControlEventTouchUpInside];
@@ -121,7 +122,7 @@ static UILabel *ExteriaQrLabel(UIColor *color, NSInteger alignment) {
         _steps[i].text = NSLocalizedString(keys[i], nil);
         [_scroll addSubview:_steps[i]];
     }
-    _phone = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _phone = [ExteriaButton() retain];
     [_phone setTitle:NSLocalizedString(@"qr.phone", nil) forState:UIControlStateNormal];
     [_phone setTitleColor:ExteriaColorAccent() forState:UIControlStateNormal];
     [_phone addTarget:self action:@selector(phoneTapped) forControlEvents:UIControlEventTouchUpInside];

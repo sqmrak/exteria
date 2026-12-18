@@ -1,3 +1,4 @@
+#import "exteria_wavy_indicator.h"
 #import "exteria_plugin_progress.h"
 
 #import <QuartzCore/QuartzCore.h>
@@ -16,6 +17,7 @@
     UILabel *_title;
     UILabel *_message;
     UIProgressView *_bar;
+    ExteriaWavyIndicator *_wave;
     UIView *_card;
     NSMutableArray *_buttons;
 }
@@ -54,12 +56,17 @@ static NSMutableDictionary *g_panels;
     _message.textAlignment = ExteriaTextAlignmentCenter;
     _message.text = message;
     [_card addSubview:_message];
-    _bar = [[UIProgressView alloc] initWithProgressViewStyle:UIProgressViewStyleDefault];
-    _bar.progress = (float)percent / 100.0f;
-    [_card addSubview:_bar];
+    if (ExteriaThemeIsClassic() || ExteriaThemeIsApple()) {
+        _bar = [[UIProgressView alloc] initWithProgressViewStyle:UIProgressViewStyleDefault];
+        [_card addSubview:_bar];
+    } else {
+        _wave = [[ExteriaWavyIndicator alloc] init];
+        [_card addSubview:_wave];
+    }
+    _wave.progress = _bar.progress = (float)percent / 100.0f;
     _buttons = [[NSMutableArray alloc] init];
     for (NSUInteger i = 0; i < buttons.count && i < BUTTONS_MAX; ++i) {
-        UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+        UIButton *button = ExteriaButton();
         button.tag = (NSInteger)i;
         [button setTitle:[buttons objectAtIndex:i] forState:UIControlStateNormal];
         [button setTitleColor:ExteriaColorAccent() forState:UIControlStateNormal];
@@ -75,6 +82,7 @@ static NSMutableDictionary *g_panels;
     [_token release];
     [_title release];
     [_message release];
+    [_wave release];
     [_bar release];
     [_card release];
     [_buttons release];
@@ -87,7 +95,7 @@ static NSMutableDictionary *g_panels;
 
 - (void)setMessage:(NSString *)message percent:(int)percent {
     _message.text = message;
-    _bar.progress = (float)percent / 100.0f;
+    _wave.progress = _bar.progress = (float)percent / 100.0f;
     [self setNeedsLayout];
 }
 
@@ -102,6 +110,7 @@ static NSMutableDictionary *g_panels;
     _message.frame = CGRectMake(16, y, inner, message.height);
     y += message.height + 14;
     _bar.frame = CGRectMake(16, y, inner, 9);
+    _wave.frame = CGRectMake(16, y, inner, ExteriaWavyIndicatorHeight);
     y += 9 + 16;
     CGFloat rowHeight = 44;
     NSUInteger count = _buttons.count;

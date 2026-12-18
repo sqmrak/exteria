@@ -146,8 +146,10 @@
     [self addSubview:_dim];
     _card = [[UIView alloc] init];
     BOOL apple = ExteriaThemeIsApple();
-    if (apple) {
-        ExteriaAppleSurfaceWithAlpha(_card, 35, 0.96);
+    BOOL material = ExteriaThemeIsMaterial();
+    if (apple || material) {
+        if (apple) ExteriaAppleSurfaceWithAlpha(_card, 35, 0.96);
+        else ExteriaPopupSurface(_card, 28, ExteriaColorCard());
         _content = [[[UIScrollView alloc] init] autorelease];
         ExteriaScrollViewOwnsInsets(_content);
         _content.scrollsToTop = NO;
@@ -164,7 +166,7 @@
     }
     if (_field) [(_content ?: _card) addSubview:_field];
     for (NSUInteger i = 0; i < _titles.count; ++i) {
-        UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+        UIButton *button = ExteriaButton();
         BOOL cancel = (NSInteger)i == _cancelButtonIndex;
         [button setTitle:[_titles objectAtIndex:i] forState:UIControlStateNormal];
         [button setTitleColor:ExteriaColorAccent() forState:UIControlStateNormal];
@@ -174,18 +176,27 @@
             button.backgroundColor = [ExteriaColorTitle() colorWithAlphaComponent:0.08];
             if (cancel && _titles.count > 1) [button setTitleColor:ExteriaColorTitle() forState:UIControlStateNormal];
         }
+        if (material) {
+            button.layer.cornerRadius = 24;
+            button.titleLabel.font = ExteriaFontMedium(15);
+            BOOL primary = _titles.count <= 2 && (!cancel || _titles.count == 1);
+            button.backgroundColor = primary ? ExteriaColorAccent() : ExteriaMaterialSecondaryContainer();
+            [button setTitleColor:primary ? ExteriaMaterialOnPrimary() : ExteriaMaterialOnSecondaryContainer() forState:UIControlStateNormal];
+        }
         button.titleLabel.adjustsFontSizeToFitWidth = YES;
         button.titleLabel.minimumFontSize = 12;
         button.tag = (NSInteger)i;
-        [button addTarget:self action:@selector(rowDown:) forControlEvents:UIControlEventTouchDown | UIControlEventTouchDragEnter];
-        [button addTarget:self action:@selector(rowUp:) forControlEvents:UIControlEventTouchUpOutside | UIControlEventTouchCancel | UIControlEventTouchDragExit];
+        if (!material) {
+            [button addTarget:self action:@selector(rowDown:) forControlEvents:UIControlEventTouchDown | UIControlEventTouchDragEnter];
+            [button addTarget:self action:@selector(rowUp:) forControlEvents:UIControlEventTouchUpOutside | UIControlEventTouchCancel | UIControlEventTouchDragExit];
+        }
         [button addTarget:self action:@selector(picked:) forControlEvents:UIControlEventTouchUpInside];
         [(_content ?: _card) addSubview:button];
         [_buttons addObject:button];
-        if (!apple) [self hairline];
+        if (!_content) [self hairline];
     }
     /* the vertical rule between two buttons side by side is one more line */
-    if (!apple && _titles.count == 2) [self hairline];
+    if (!_content && _titles.count == 2) [self hairline];
 }
 
 - (void)rowDown:(UIButton *)row {

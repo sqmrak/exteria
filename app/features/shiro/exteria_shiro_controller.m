@@ -121,7 +121,7 @@
     _grabber.layer.cornerRadius = 2;
     [_header addSubview:_grabber];
     /* a tonal button: a pill in the secondary container that sinks a little under the finger and eases back */
-    _close = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _close = [ExteriaButton() retain];
     [_close setTitle:NSLocalizedString(@"shiro.close", nil) forState:UIControlStateNormal];
     _close.titleLabel.font = ExteriaShiroFontBody(14, YES);
     _close.layer.cornerRadius = CLOSE_HEIGHT / 2;

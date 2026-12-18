@@ -63,7 +63,7 @@ static UILabel *ExteriaSheetLabel(UIFont *font, UIColor *color) {
 }
 
 - (UIButton *)buttonWithTitle:(NSString *)title color:(UIColor *)color font:(UIFont *)font tag:(NSInteger)tag {
-    UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+    UIButton *button = ExteriaButton();
     [button setTitle:title forState:UIControlStateNormal];
     [button setTitleColor:color forState:UIControlStateNormal];
     button.titleLabel.font = font;

@@ -89,7 +89,7 @@ static ExteriaShiroFailureTarget *ExteriaShiroFailureShown;
 @end
 
 static UIButton *ExteriaFailureButton(NSString *title, ExteriaClassicGloss gloss, BOOL primary, id target, SEL action) {
-    UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+    UIButton *button = ExteriaButton();
     button.titleLabel.font = ExteriaFontSemibold(16);
     [button setTitle:title forState:UIControlStateNormal];
     if (ExteriaThemeIsClassic()) {

@@ -194,7 +194,7 @@ static UILabel *ExteriaCellLabel(UIFont *font, UIColor *color, NSInteger alignme
     self.selectedBackgroundView = selected;
 
     /* the row slides inside the content view, which the cell resets to its own frame on every layout */
-    _actionButton = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _actionButton = [ExteriaButton() retain];
     _actionButton.backgroundColor = ExteriaColorAccent();
     _actionButton.clipsToBounds = YES;
     _actionButton.hidden = YES;
@@ -270,14 +270,14 @@ static UILabel *ExteriaCellLabel(UIFont *font, UIColor *color, NSInteger alignme
     _communityBadge = [[UIImageView alloc] initWithImage:ExteriaCommunityBadgeImage()];
     _communityBadge.hidden = YES;
     [_slider addSubview:_communityBadge];
-    _communityHit = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _communityHit = [ExteriaButton() retain];
     _communityHit.hidden = YES;
     [_communityHit addTarget:self action:@selector(communityTapped) forControlEvents:UIControlEventTouchUpInside];
     [_slider addSubview:_communityHit];
     _title = [ExteriaCellEmojiLabel(ExteriaFontSemibold(15.5), ExteriaImportedThemeColor("chatList.title") ?: ExteriaColorTitle(), ExteriaTextAlignmentLeft) retain];
     _title.dropsUndrawable = YES;
     [_slider addSubview:_title];
-    _markHit = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _markHit = [ExteriaButton() retain];
     [_markHit addTarget:self action:@selector(markTapped:event:) forControlEvents:UIControlEventTouchUpInside];
     [_slider addSubview:_markHit];
     _mutedIcon = [[UIImageView alloc] initWithImage:ExteriaThemeIsApple() ? ExteriaTintedAssetImage(@"apple-list-muted", 24, ExteriaColorMuted()) : ExteriaSymbolImage(ExteriaSymbolBellSlash, 13, ExteriaColorMuted())];

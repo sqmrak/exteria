@@ -1,3 +1,4 @@
+#import "exteria_loading_indicator.h"
 #import "exteria_suggestion_panel.h"
 
 #import <QuartzCore/QuartzCore.h>
@@ -153,7 +154,7 @@ static void ExteriaLoadWebPicture(ExteriaSession *session, ExteriaWebFile *file,
     _table.delegate = self;
     _table.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     [self addSubview:_table];
-    _spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:ExteriaThemeIsDark() ? UIActivityIndicatorViewStyleWhite : UIActivityIndicatorViewStyleGray];
+    _spinner = [[ExteriaActivityIndicator alloc] initWithActivityIndicatorStyle:ExteriaThemeIsDark() ? UIActivityIndicatorViewStyleWhite : UIActivityIndicatorViewStyleGray];
     _spinner.hidesWhenStopped = YES;
     [self addSubview:_spinner];
     _empty = [[UILabel alloc] init];

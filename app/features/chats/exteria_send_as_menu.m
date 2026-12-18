@@ -54,7 +54,7 @@
     scroll.clipsToBounds = YES; [_card addSubview:scroll];
     for (NSUInteger i = 0; i < _options.count; ++i) {
         ExteriaSendAsOption *option = [_options objectAtIndex:i]; ExteriaDialog *identity = option.identity;
-        UIButton *row = [UIButton buttonWithType:UIButtonTypeCustom]; row.frame = CGRectMake(0, i * 54, width, 54); row.tag = (NSInteger)i;
+        UIButton *row = ExteriaButton(); row.frame = CGRectMake(0, i * 54, width, 54); row.tag = (NSInteger)i;
         [row addTarget:self action:@selector(picked:) forControlEvents:UIControlEventTouchUpInside];
         ExteriaAvatarView *avatar = [[[ExteriaAvatarView alloc] initWithFrame:CGRectMake(12, 7, 40, 40)] autorelease];
         avatar.circular = YES; avatar.initials = identity.initials; avatar.seed = (NSUInteger)(identity.peerId % 1000003);

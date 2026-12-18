@@ -1,3 +1,4 @@
+#import "exteria_loading_indicator.h"
 #import "exteria_attach_flow.h"
 #import "exteria_alert_view.h"
 
@@ -119,12 +120,12 @@ static NSString *ExteriaTemporaryFile(NSString *extension) {
     _busy = [[UIView alloc] initWithFrame:host.bounds];
     _busy.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     _busy.backgroundColor = [UIColor colorWithWhite:0 alpha:0.35];
-    UIActivityIndicatorView *spinner = [[[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleWhiteLarge] autorelease];
+    ExteriaActivityIndicator *spinner = [[[ExteriaActivityIndicator alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleWhiteLarge] autorelease];
     spinner.center = CGPointMake(host.bounds.size.width / 2, host.bounds.size.height / 2);
     spinner.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin | UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleBottomMargin;
     [spinner startAnimating];
     [_busy addSubview:spinner];
-    UIButton *cancel = [UIButton buttonWithType:UIButtonTypeCustom];
+    UIButton *cancel = ExteriaButton();
     cancel.frame = CGRectMake((host.bounds.size.width - 120) / 2, host.bounds.size.height / 2 + 36, 120, 44);
     cancel.autoresizingMask = spinner.autoresizingMask;
     [cancel setTitle:NSLocalizedString(@"attach.cancel", nil) forState:UIControlStateNormal];

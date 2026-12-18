@@ -1,3 +1,4 @@
+#import "exteria_loading_indicator.h"
 #import "exteria_markup_view.h"
 
 #import <QuartzCore/QuartzCore.h>
@@ -13,7 +14,7 @@
 /* a button that draws the small mark in its corner which says what pressing it does */
 @interface ExteriaMarkupButtonView : ExteriaEmojiTitleButton {
     exteria_button_kind _mark;
-    UIActivityIndicatorView *_spinner;
+    ExteriaActivityIndicator *_spinner;
     NSString *_title;
 }
 @property (nonatomic, assign) exteria_button_kind mark;
@@ -48,7 +49,7 @@
 
 - (void)setBusy:(BOOL)busy {
     if (busy && !_spinner) {
-        _spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleWhite];
+        _spinner = [[ExteriaActivityIndicator alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleWhite];
         [self addSubview:_spinner];
     }
     if (busy) {

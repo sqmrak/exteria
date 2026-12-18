@@ -39,7 +39,7 @@ typedef enum { ExteriaPageEmoji, ExteriaPageGifs, ExteriaPageStickers, ExteriaPa
 @synthesize delegate = _delegate;
 
 - (UIButton *)segmentWithTitle:(NSString *)title action:(SEL)action {
-    UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+    UIButton *button = ExteriaButton();
     button.titleLabel.font = ExteriaFontSemibold(15);
     /* a segment squeezed by the delete key keeps its whole word */
     ExteriaLabelFitToWidth(button.titleLabel, 11);
@@ -77,7 +77,7 @@ typedef enum { ExteriaPageEmoji, ExteriaPageGifs, ExteriaPageStickers, ExteriaPa
     [_pill addSubview:_marker];
     _emojiTab = [[self segmentWithTitle:NSLocalizedString(@"panel.emoji", nil) action:@selector(showEmoji)] retain];
     _stickerTab = [[self segmentWithTitle:NSLocalizedString(@"panel.stickers", nil) action:@selector(showStickers)] retain];
-    _backspace = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _backspace = [ExteriaButton() retain];
     [_backspace setImage:ExteriaSymbolImage(ExteriaSymbolBackspace, 24, ExteriaColorSecondary()) forState:UIControlStateNormal];
     [_backspace addTarget:self action:@selector(backspaceDown) forControlEvents:UIControlEventTouchDown];
     [_backspace addTarget:self action:@selector(backspaceUp) forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside | UIControlEventTouchCancel];

@@ -292,7 +292,7 @@ static CAMediaTimingFunction *ExteriaReactionCurve(void) {
     NSMutableArray *buttons = [NSMutableArray arrayWithCapacity:reactions.count];
     for (NSUInteger i = 0; i < reactions.count && i < EXTERIA_REACTION_CATALOG_MAX; ++i) {
         ExteriaReaction *r = [reactions objectAtIndex:i];
-        UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+        UIButton *button = ExteriaButton();
         button.tag = (NSInteger)i;
         if (ExteriaThemeIsClassic() && (r.chosen || !_inBubble)) {
             /* a lit button for the chip you picked and a plate for the others, as the old chrome draws them */

@@ -191,7 +191,7 @@ static UILabel *ExteriaShiroLabel(UIView *host, int alignment) {
         _shield.contentMode = UIViewContentModeRedraw;
         _shield.userInteractionEnabled = NO;
         [self addSubview:_shield];
-        _connect = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+        _connect = [ExteriaButton() retain];
         _connect.layer.cornerRadius = 25;
         _connect.layer.shadowColor = ExteriaColorOfRGB(0xd4115b).CGColor;
         _connect.layer.shadowRadius = 10;

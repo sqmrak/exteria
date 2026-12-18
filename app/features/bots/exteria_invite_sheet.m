@@ -79,7 +79,7 @@ static UILabel *InviteLabel(UIFont *font, UIColor *color) {
     sheet->_request = [InviteLabel(ExteriaFontRegular(13), ExteriaColorSecondary()) retain];
     sheet->_request.text = requestNeeded ? NSLocalizedString(@"invite.request", nil) : nil;
     [sheet->_content addSubview:sheet->_request];
-    sheet->_join = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    sheet->_join = [ExteriaButton() retain];
     sheet->_join.backgroundColor = ExteriaColorAccent();
     sheet->_join.layer.cornerRadius = 23;
     sheet->_join.titleLabel.font = ExteriaFontSemibold(16);
@@ -87,7 +87,7 @@ static UILabel *InviteLabel(UIFont *font, UIColor *color) {
     [sheet->_join setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
     [sheet->_join addTarget:sheet action:@selector(joinTapped) forControlEvents:UIControlEventTouchUpInside];
     [sheet->_card addSubview:sheet->_join];
-    sheet->_close = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    sheet->_close = [ExteriaButton() retain];
     sheet->_close.titleLabel.font = ExteriaFontRegular(27);
     [sheet->_close setTitle:@"×" forState:UIControlStateNormal];
     sheet->_close.accessibilityLabel = NSLocalizedString(@"picker.cancel", nil);

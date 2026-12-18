@@ -52,7 +52,7 @@ static ExteriaEmojiLabel *ExteriaContextLabel(UIColor *color, UIFont *font) {
     [self addSubview:_title];
     _text = [ExteriaContextLabel(ExteriaColorSecondary(), ExteriaFontRegular(14)) retain];
     [self addSubview:_text];
-    _close = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _close = [ExteriaButton() retain];
     [_close setImage:ExteriaSymbolImage(ExteriaSymbolClose, 18, ExteriaColorSecondary()) forState:UIControlStateNormal];
     [_close addTarget:self action:@selector(closeTapped) forControlEvents:UIControlEventTouchUpInside];
     [self addSubview:_close];

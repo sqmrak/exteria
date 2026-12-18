@@ -143,7 +143,7 @@
     NSMutableArray *buttons = [NSMutableArray array];
     for (NSNumber *row in rows) {
         NSUInteger i = (NSUInteger)row.intValue;
-        UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+        UIButton *button = ExteriaButton();
         button.frame = CGRectMake(0, 0, 230, PEEK_ACTION_HEIGHT);
         button.tag = i == 4 ? ExteriaChatPeekMarkRead : (NSInteger)i + 1;
         button.accessibilityLabel = [titles objectAtIndex:i];

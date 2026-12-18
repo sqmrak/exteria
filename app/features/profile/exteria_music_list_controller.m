@@ -1,3 +1,4 @@
+#import "exteria_loading_indicator.h"
 #import "exteria_slider.h"
 #import "exteria_music_list_controller.h"
 #import "exteria_music_card.h"
@@ -34,7 +35,7 @@ static NSString *ExteriaClock(NSTimeInterval seconds) {
     ExteriaEmojiLabel *_title;
     ExteriaEmojiLabel *_performer;
     UILabel *_length;
-    UIActivityIndicatorView *_spinner;
+    ExteriaActivityIndicator *_spinner;
     ExteriaMusicState _state;
     BOOL _current;
 }
@@ -79,7 +80,7 @@ static NSString *ExteriaClock(NSTimeInterval seconds) {
     _length.textColor = ExteriaColorSecondary();
     _length.textAlignment = ExteriaTextAlignmentRight;
     [self.contentView addSubview:_length];
-    _spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleWhite];
+    _spinner = [[ExteriaActivityIndicator alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleWhite];
     _spinner.hidesWhenStopped = YES;
     [self.contentView addSubview:_spinner];
     return self;
@@ -282,7 +283,7 @@ static UILabel *ExteriaListLabel(UIColor *color, UIFont *font, NSInteger alignme
 }
 
 static UIButton *ExteriaPanelButton(ExteriaSymbol symbol, CGFloat size, id target, SEL action) {
-    UIButton *button = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    UIButton *button = [ExteriaButton() retain];
     [button setImage:ExteriaSymbolImage(symbol, size, ExteriaColorTitle()) forState:UIControlStateNormal];
     [button addTarget:target action:action forControlEvents:UIControlEventTouchUpInside];
     return button;
@@ -317,7 +318,7 @@ static UIButton *ExteriaPanelButton(ExteriaSymbol symbol, CGFloat size, id targe
     _next = ExteriaPanelButton(ExteriaSymbolNext, 24, self, @selector(nextTapped));
     _next.accessibilityLabel = NSLocalizedString(@"music.next", nil);
     [_panel addSubview:_next];
-    _speed = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _speed = [ExteriaButton() retain];
     _speed.titleLabel.font = ExteriaFontSemibold(14);
     [_speed setTitleColor:ExteriaColorAccent() forState:UIControlStateNormal];
     _speed.layer.cornerRadius = 12;

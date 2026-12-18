@@ -167,7 +167,7 @@ static UILabel *ExteriaWelcomeLabel(UIColor *color, NSInteger lines) {
     [root addSubview:_button];
 
     /* a plain line of text that does not compete with the button: half see-through until it is touched */
-    _qr = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _qr = [ExteriaButton() retain];
     [_qr setTitle:NSLocalizedString(@"phone.qr", nil) forState:UIControlStateNormal];
     [_qr setTitleColor:ExteriaColorAccent() forState:UIControlStateNormal];
     _qr.alpha = 0.6;
@@ -177,7 +177,7 @@ static UILabel *ExteriaWelcomeLabel(UIColor *color, NSInteger lines) {
           forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside | UIControlEventTouchCancel | UIControlEventTouchDragExit];
     [root addSubview:_qr];
 
-    _proxy = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _proxy = [ExteriaButton() retain];
     [_proxy setTitle:NSLocalizedString(@"proxy.title", nil) forState:UIControlStateNormal];
     [_proxy setTitleColor:ExteriaColorAccent() forState:UIControlStateNormal];
     _proxy.titleLabel.font = ExteriaFontMedium(14);

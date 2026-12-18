@@ -283,7 +283,7 @@
     y = CGRectGetMaxY(text.frame) + 16;
     if (scanning) {
         [_connect release];
-        _connect = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+        _connect = [ExteriaButton() retain];
         _connect.frame = CGRectMake(16, y, cardWidth - 32, BUTTON_HEIGHT);
         _connect.backgroundColor = ExteriaColorAccent();
         _connect.layer.cornerRadius = BUTTON_HEIGHT / 2;

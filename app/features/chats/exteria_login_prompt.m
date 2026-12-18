@@ -70,14 +70,14 @@
     _message.textAlignment = ExteriaTextAlignmentCenter;
     _message.numberOfLines = 0;
     [_view addSubview:_message];
-    _yes = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _yes = [ExteriaButton() retain];
     [_yes setTitle:NSLocalizedString(@"login.prompt.yes", nil) forState:UIControlStateNormal];
     [_yes setTitleColor:ExteriaColorAccent() forState:UIControlStateNormal];
     [_yes setTitleColor:ExteriaColorMuted() forState:UIControlStateDisabled];
     _yes.titleLabel.font = ExteriaFontSemibold(15);
     [_yes addTarget:self action:@selector(confirm) forControlEvents:UIControlEventTouchUpInside];
     [_view addSubview:_yes];
-    _no = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _no = [ExteriaButton() retain];
     [_no setTitle:NSLocalizedString(@"login.prompt.no", nil) forState:UIControlStateNormal];
     [_no setTitleColor:ExteriaColorBadgeRed() forState:UIControlStateNormal];
     [_no setTitleColor:ExteriaColorMuted() forState:UIControlStateDisabled];

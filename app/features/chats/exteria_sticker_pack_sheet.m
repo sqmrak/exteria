@@ -1,3 +1,4 @@
+#import "exteria_loading_indicator.h"
 #import "exteria_sticker_pack_sheet.h"
 #import "exteria_apple_surface.h"
 
@@ -44,7 +45,7 @@
     UIScrollView *_grid;
     UIView *_rule;
     UIButton *_action;
-    UIActivityIndicatorView *_spinner;
+    ExteriaActivityIndicator *_spinner;
     UILabel *_note;
     UILabel *_copied;
     ExteriaPopupMenu *_menu;
@@ -84,7 +85,7 @@
     _card.clipsToBounds = YES;
     [self addSubview:_card];
     ExteriaAddDismissPan(_card, self, @selector(close));
-    _close = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _close = [ExteriaButton() retain];
     [_close setImage:ExteriaSymbolImage(ExteriaSymbolClose, 24, ExteriaColorTitle()) forState:UIControlStateNormal];
     [_close addTarget:self action:@selector(close) forControlEvents:UIControlEventTouchUpInside];
     _close.accessibilityLabel = NSLocalizedString(@"attach.cancel", nil);
@@ -99,7 +100,7 @@
     _name.font = ExteriaFontRegular(17);
     _name.textColor = ExteriaColorAccent();
     [_card addSubview:_name];
-    _more = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _more = [ExteriaButton() retain];
     if (ExteriaThemeIsApple()) {
         ExteriaAppleSurface(_more, ROUND_BUTTON / 2);
     } else {
@@ -118,12 +119,12 @@
     _rule = [[UIView alloc] init];
     _rule.backgroundColor = ExteriaColorHairline();
     [_card addSubview:_rule];
-    _action = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _action = [ExteriaButton() retain];
     _action.titleLabel.font = ExteriaFontSemibold(16);
     [_action addTarget:self action:@selector(actionTapped) forControlEvents:UIControlEventTouchUpInside];
     _action.hidden = YES;
     [_card addSubview:_action];
-    _spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:ExteriaThemeIsDark() ? UIActivityIndicatorViewStyleWhite : UIActivityIndicatorViewStyleGray];
+    _spinner = [[ExteriaActivityIndicator alloc] initWithActivityIndicatorStyle:ExteriaThemeIsDark() ? UIActivityIndicatorViewStyleWhite : UIActivityIndicatorViewStyleGray];
     _spinner.hidesWhenStopped = YES;
     [_card addSubview:_spinner];
     _note = [[UILabel alloc] init];

@@ -54,7 +54,7 @@
 }
 
 - (UIButton *)rowWithTitle:(NSString *)title symbol:(ExteriaSymbol)symbol tag:(NSInteger)tag y:(CGFloat)y width:(CGFloat)width {
-    UIButton *row = [UIButton buttonWithType:UIButtonTypeCustom];
+    UIButton *row = ExteriaButton();
     row.frame = CGRectMake(0, y, width, ROW_HEIGHT);
     row.tag = tag;
     row.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
@@ -99,7 +99,7 @@
         CGFloat left = (width - gridWidth) / 2;
         for (NSUInteger i = 0; i < effects.count; ++i) {
             ExteriaMessageEffect *effect = [effects objectAtIndex:i];
-            UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+            UIButton *button = ExteriaButton();
             button.frame = CGRectMake(left + (i % EFFECT_COLUMNS) * EFFECT_SIDE, 30 + (i / EFFECT_COLUMNS) * EFFECT_SIDE, EFFECT_SIDE, EFFECT_SIDE);
             button.tag = (NSInteger)i;
             ExteriaEmojiLabel *label = [[[ExteriaEmojiLabel alloc] init] autorelease];

@@ -117,7 +117,7 @@
         return;
     }
     if (_leading) return;
-    _leading = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _leading = [ExteriaButton() retain];
     [_leading addTarget:self action:@selector(leadingTapped) forControlEvents:UIControlEventTouchUpInside];
     [_strip addSubview:_leading];
     _scroll.hidden = YES;
@@ -237,7 +237,7 @@
     for (UIView *button in _buttons) [button removeFromSuperview];
     [_buttons removeAllObjects];
     for (NSUInteger i = 0; i < _sets.count; ++i) {
-        UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+        UIButton *button = ExteriaButton();
         button.tag = (NSInteger)i;
         button.titleLabel.font = ExteriaFontSemibold(14);
         [button setTitle:[[_sets objectAtIndex:i] title] forState:UIControlStateNormal];

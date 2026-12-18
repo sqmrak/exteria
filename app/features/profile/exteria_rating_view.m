@@ -285,7 +285,7 @@ static NSMutableDictionary *ExteriaRatingRow(ExteriaSymbol symbol, NSString *tit
     [_scroll addSubview:_pill];
     _pending = [ratingLabel(@"", ExteriaFontRegular(14), ExteriaColorSecondary(), ExteriaTextAlignmentCenter) retain];
     [_scroll addSubview:_pending];
-    _preview = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _preview = [ExteriaButton() retain];
     [_preview setTitleColor:ExteriaColorAccent() forState:UIControlStateNormal];
     _preview.titleLabel.font = ExteriaFontSemibold(14);
     [_preview addTarget:self action:@selector(togglePreview) forControlEvents:UIControlEventTouchUpInside];
@@ -338,7 +338,7 @@ static NSMutableDictionary *ExteriaRatingRow(ExteriaSymbol symbol, NSString *tit
         [_scroll addSubview:body];
         tag += 10;
     }
-    _close = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _close = [ExteriaButton() retain];
     [_close setTitle:NSLocalizedString(@"rating.ok", nil) forState:UIControlStateNormal];
     [_close setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
     if (classic) {

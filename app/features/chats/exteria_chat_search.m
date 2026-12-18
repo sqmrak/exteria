@@ -25,7 +25,7 @@
         _field.enablesReturnKeyAutomatically = YES;
         [_field addTarget:self action:@selector(edited) forControlEvents:UIControlEventEditingChanged];
         [self addSubview:_field];
-        _cancel = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+        _cancel = [ExteriaButton() retain];
         [_cancel setTitle:NSLocalizedString(@"picker.cancel", nil) forState:UIControlStateNormal];
         [_cancel setTitleColor:ExteriaColorAccent() forState:UIControlStateNormal];
         _cancel.titleLabel.font = ExteriaFontRegular(17);
@@ -89,7 +89,7 @@
 @synthesize newerHandler = _newerHandler;
 
 static UIButton *ExteriaNavButton(id target, SEL action, BOOL flipped) {
-    UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+    UIButton *button = ExteriaButton();
     [button setImage:ExteriaSymbolImage(ExteriaSymbolArrowDown, 22, ExteriaColorAccent()) forState:UIControlStateNormal];
     [button setImage:ExteriaSymbolImage(ExteriaSymbolArrowDown, 22, ExteriaColorMuted()) forState:UIControlStateDisabled];
     /* the arrow that points up is the one that points down, turned over */

@@ -1,3 +1,4 @@
+#import "exteria_loading_indicator.h"
 #import "exteria_file_picker.h"
 #import "exteria_alert_view.h"
 
@@ -20,7 +21,7 @@
     NSArray *_shown;
     NSString *_failure;
     UISearchBar *_search;
-    UIActivityIndicatorView *_spinner;
+    ExteriaActivityIndicator *_spinner;
     void (^_handler)(NSString *);
     void (^_cancel)(void);
     BOOL _loading;
@@ -88,7 +89,7 @@
         if (ExteriaThemeIsClassic()) ExteriaClassicStyleSearchBar(_search);
         self.tableView.tableHeaderView = _search;
     }
-    _spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleGray];
+    _spinner = [[ExteriaActivityIndicator alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleGray];
     self.navigationItem.rightBarButtonItem = [[[UIBarButtonItem alloc] initWithCustomView:_spinner] autorelease];
     [self loadDirectory];
 }

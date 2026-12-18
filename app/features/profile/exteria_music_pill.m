@@ -186,7 +186,7 @@ static UIColor *ExteriaPlateColor(UIColor *cover) {
     [_toggle setRestRadius:KEY_SIDE / 2 animated:NO];
     [_toggle addTarget:self action:@selector(togglePlayback) forControlEvents:UIControlEventTouchUpInside];
     [self addSubview:_toggle];
-    _close = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _close = [ExteriaButton() retain];
     [_close setImage:ExteriaSymbolImage(ExteriaSymbolClose, 14, [UIColor colorWithWhite:1 alpha:0.7f]) forState:UIControlStateNormal];
     [_close addTarget:self action:@selector(stopPlayback) forControlEvents:UIControlEventTouchUpInside];
     _close.accessibilityLabel = NSLocalizedString(@"music.stop", nil);

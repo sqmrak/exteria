@@ -111,7 +111,7 @@ static NSString *const ExteriaGifChips[][2] = {
     _bar.backgroundColor = ExteriaColorField();
     _bar.layer.cornerRadius = 18;
     [self addSubview:_bar];
-    _search = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _search = [ExteriaButton() retain];
     [_search setImage:ExteriaSymbolImage(ExteriaSymbolMagnifier, 20, ExteriaColorSecondary()) forState:UIControlStateNormal];
     [_search setTitle:NSLocalizedString(@"chat.gif.search", nil) forState:UIControlStateNormal];
     [_search setTitleColor:ExteriaColorSecondary() forState:UIControlStateNormal];
@@ -125,7 +125,7 @@ static NSString *const ExteriaGifChips[][2] = {
     _chips.showsHorizontalScrollIndicator = NO;
     _chips.scrollsToTop = NO;
     for (NSUInteger i = 0; i < sizeof(ExteriaGifChips) / sizeof(ExteriaGifChips[0]); ++i) {
-        UIButton *chip = [UIButton buttonWithType:UIButtonTypeCustom];
+        UIButton *chip = ExteriaButton();
         chip.frame = CGRectMake(CHIP_WIDTH * (CGFloat)i, 0, CHIP_WIDTH, 36);
         chip.tag = (NSInteger)i;
         /* a button title would be set in the emoji of the system, the old ones on a device that has not got the new set; the label draws the pictures of the app */

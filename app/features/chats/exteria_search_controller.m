@@ -1,3 +1,4 @@
+#import "exteria_loading_indicator.h"
 #import "exteria_name_badge.h"
 #import "exteria_developers.h"
 #import "exteria_search_controller.h"
@@ -240,7 +241,7 @@ static NSArray *ExteriaSearchMarks(NSString *text, NSString *words) {
     ExteriaLottieView *_duck;
     UILabel *_emptyTitle;
     UILabel *_emptyText;
-    UIActivityIndicatorView *_spinner;
+    ExteriaActivityIndicator *_spinner;
 
     NSString *_query;
     NSArray *_rows;
@@ -402,7 +403,7 @@ static NSArray *ExteriaSearchMarks(NSString *text, NSString *words) {
     _emptyText.textAlignment = ExteriaTextAlignmentCenter;
     _emptyText.numberOfLines = 0;
     [_emptyView addSubview:_emptyText];
-    _spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:ExteriaThemeIsDark() ? UIActivityIndicatorViewStyleWhite : UIActivityIndicatorViewStyleGray];
+    _spinner = [[ExteriaActivityIndicator alloc] initWithActivityIndicatorStyle:ExteriaThemeIsDark() ? UIActivityIndicatorViewStyleWhite : UIActivityIndicatorViewStyleGray];
     _spinner.hidesWhenStopped = YES;
     [root addSubview:_spinner];
 }
@@ -842,7 +843,7 @@ static NSArray *ExteriaSearchMarks(NSString *text, NSString *words) {
     title.textColor = ExteriaColorAccent();
     title.text = NSLocalizedString(@"search.recent", nil);
     [header addSubview:title];
-    UIButton *clear = [UIButton buttonWithType:UIButtonTypeCustom];
+    UIButton *clear = ExteriaButton();
     clear.frame = CGRectMake(tableView.bounds.size.width - 110, 0, 100, SECTION_HEIGHT);
     clear.titleLabel.font = ExteriaFontRegular(15);
     clear.contentHorizontalAlignment = UIControlContentHorizontalAlignmentRight;

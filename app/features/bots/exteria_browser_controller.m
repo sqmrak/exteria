@@ -1,3 +1,4 @@
+#import "exteria_loading_indicator.h"
 #import "exteria_browser_controller.h"
 
 #import <QuartzCore/QuartzCore.h>
@@ -38,7 +39,7 @@ static BOOL ExteriaIsArticleURL(NSURL *url) {
     UIWebView *_web;
     UIButton *_close;
     UILabel *_error;
-    UIActivityIndicatorView *_spinner;
+    ExteriaActivityIndicator *_spinner;
     UIButton *_retry;
     UIButton *_browser;
     BOOL _closing;
@@ -122,7 +123,7 @@ void ExteriaPresentBrowser(NSURL *url, UIViewController *host) {
     _handle.backgroundColor = [ExteriaColorSecondary() colorWithAlphaComponent:0.4];
     _handle.layer.cornerRadius = 2;
     [_card addSubview:_handle];
-    _close = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _close = [ExteriaButton() retain];
     [_close setImage:ExteriaSymbolImage(ExteriaSymbolClose, 20, ExteriaColorAccent()) forState:UIControlStateNormal];
     _close.accessibilityLabel = NSLocalizedString(@"shiro.close", nil);
     [_close addTarget:self action:@selector(close) forControlEvents:UIControlEventTouchUpInside];
@@ -141,7 +142,7 @@ void ExteriaPresentBrowser(NSURL *url, UIViewController *host) {
     _hostLabel.textAlignment = ExteriaTextAlignmentCenter;
     _hostLabel.text = _url.host;
     [_card addSubview:_hostLabel];
-    _more = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _more = [ExteriaButton() retain];
     [_more setImage:ExteriaSymbolImage(ExteriaSymbolEllipsis, 22, ExteriaColorAccent()) forState:UIControlStateNormal];
     [_more addTarget:self action:@selector(showMenu) forControlEvents:UIControlEventTouchUpInside];
     [_card addSubview:_more];
@@ -158,17 +159,17 @@ void ExteriaPresentBrowser(NSURL *url, UIViewController *host) {
     _web.backgroundColor = [UIColor whiteColor];
     _web.alpha = 0;
     [_card addSubview:_web];
-    _spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:ExteriaThemeIsDark() ? UIActivityIndicatorViewStyleWhite : UIActivityIndicatorViewStyleGray];
+    _spinner = [[ExteriaActivityIndicator alloc] initWithActivityIndicatorStyle:ExteriaThemeIsDark() ? UIActivityIndicatorViewStyleWhite : UIActivityIndicatorViewStyleGray];
     _spinner.hidesWhenStopped = YES;
     [_card addSubview:_spinner];
-    _retry = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _retry = [ExteriaButton() retain];
     _retry.titleLabel.font = ExteriaFontMedium(16);
     [_retry setTitle:NSLocalizedString(@"article.retry", nil) forState:UIControlStateNormal];
     [_retry setTitleColor:ExteriaColorAccent() forState:UIControlStateNormal];
     [_retry addTarget:self action:@selector(retry) forControlEvents:UIControlEventTouchUpInside];
     _retry.hidden = YES;
     [_card addSubview:_retry];
-    _browser = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _browser = [ExteriaButton() retain];
     _browser.titleLabel.font = ExteriaFontMedium(16);
     [_browser setTitle:NSLocalizedString(@"article.browser", nil) forState:UIControlStateNormal];
     [_browser setTitleColor:ExteriaColorAccent() forState:UIControlStateNormal];

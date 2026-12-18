@@ -1,3 +1,4 @@
+#import "exteria_loading_indicator.h"
 #import "exteria_music_card.h"
 
 #import <QuartzCore/QuartzCore.h>
@@ -71,7 +72,7 @@ static UIBezierPath *ExteriaCardShape(CGFloat side, BOOL cookie) {
     ExteriaMusicKey *_previous;
     ExteriaMusicKey *_toggle;
     ExteriaMusicKey *_next;
-    UIActivityIndicatorView *_spinner;
+    ExteriaActivityIndicator *_spinner;
     BOOL _scrubbing;
     BOOL _cookie;
 }
@@ -159,7 +160,7 @@ static ExteriaMusicKey *ExteriaCardKey(UIColor *fill, CGFloat radius, id target,
     [_next setImage:ExteriaSymbolImage(ExteriaSymbolNext, 22, accent) forState:UIControlStateNormal];
     _next.accessibilityLabel = NSLocalizedString(@"music.next", nil);
     [self addSubview:_next];
-    _spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleWhite];
+    _spinner = [[ExteriaActivityIndicator alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleWhite];
     _spinner.hidesWhenStopped = YES;
     _spinner.userInteractionEnabled = NO;
     [_toggle addSubview:_spinner];

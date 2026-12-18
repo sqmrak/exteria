@@ -302,7 +302,7 @@ static CGPathRef ExteriaCookiePath(CGFloat radius) {
     [self addSubview:_chips];
     _chipButtons = [[NSMutableArray alloc] init];
     for (NSUInteger i = 0; i < PRESET_COUNT; ++i) {
-        UIButton *chip = [UIButton buttonWithType:UIButtonTypeCustom];
+        UIButton *chip = ExteriaButton();
         chip.tag = (NSInteger)i;
         chip.layer.cornerRadius = CHIP_SIDE / 2;
         chip.backgroundColor = ExteriaShown(ExteriaTintPresets[i].hue, ExteriaTintPresets[i].saturation);

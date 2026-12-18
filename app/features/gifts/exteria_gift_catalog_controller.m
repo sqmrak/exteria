@@ -1,3 +1,4 @@
+#import "exteria_loading_indicator.h"
 #import "exteria_gift_catalog_controller.h"
 
 #import "exteria_filter_bar.h"
@@ -11,7 +12,7 @@
 @interface ExteriaGiftCatalogController () <ExteriaGiftGridDelegate, ExteriaFilterBarDelegate> {
     ExteriaDialog *_dialog;
     ExteriaGiftGridView *_grid;
-    UIActivityIndicatorView *_spinner;
+    ExteriaActivityIndicator *_spinner;
     UILabel *_status;
     UIButton *_retry;
     UIImageView *_balance;
@@ -62,7 +63,7 @@
     _balance = [[UIImageView alloc] init];
     _balance.contentMode = UIViewContentModeCenter;
     _balance.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-    _spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:ExteriaThemeIsDark() ? UIActivityIndicatorViewStyleWhite : UIActivityIndicatorViewStyleGray];
+    _spinner = [[ExteriaActivityIndicator alloc] initWithActivityIndicatorStyle:ExteriaThemeIsDark() ? UIActivityIndicatorViewStyleWhite : UIActivityIndicatorViewStyleGray];
     _spinner.hidesWhenStopped = YES;
     [root addSubview:_spinner];
     _status = [[UILabel alloc] init];
@@ -71,7 +72,7 @@
     _status.textAlignment = ExteriaTextAlignmentCenter;
     _status.numberOfLines = 0;
     [root addSubview:_status];
-    _retry = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _retry = [ExteriaButton() retain];
     [_retry setTitle:NSLocalizedString(@"list.retry", nil) forState:UIControlStateNormal];
     [_retry setTitleColor:ExteriaColorAccent() forState:UIControlStateNormal];
     [_retry addTarget:self action:@selector(load) forControlEvents:UIControlEventTouchUpInside];

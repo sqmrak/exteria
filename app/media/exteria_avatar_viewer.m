@@ -1,3 +1,4 @@
+#import "exteria_loading_indicator.h"
 #import "exteria_avatar_viewer.h"
 #import "exteria_apple_surface.h"
 
@@ -22,7 +23,7 @@
 @interface ExteriaAvatarPage : UIView {
 @public
     UIImageView *image;
-    UIActivityIndicatorView *spinner;
+    ExteriaActivityIndicator *spinner;
     BOOL loading;
     BOOL loaded;
 }
@@ -37,7 +38,7 @@
     image.contentMode = UIViewContentModeScaleAspectFit;
     image.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     [self addSubview:image];
-    spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleWhite];
+    spinner = [[ExteriaActivityIndicator alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleWhite];
     spinner.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin | UIViewAutoresizingFlexibleTopMargin |
                                UIViewAutoresizingFlexibleBottomMargin;
     [self addSubview:spinner];
@@ -140,12 +141,12 @@
     [_pager addGestureRecognizer:down];
     [root addSubview:_pager];
 
-    _back = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _back = [ExteriaButton() retain];
     [_back setImage:ExteriaSymbolImage(ExteriaSymbolBack, 24, [UIColor whiteColor]) forState:UIControlStateNormal];
     [_back addTarget:self action:@selector(close) forControlEvents:UIControlEventTouchUpInside];
     _back.accessibilityLabel = NSLocalizedString(@"story.close", nil);
     [root addSubview:_back];
-    _more = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _more = [ExteriaButton() retain];
     [_more setImage:ExteriaSymbolImage(ExteriaThemeIsApple() ? ExteriaSymbolEllipsis : ExteriaSymbolEllipsisVertical, 24, [UIColor whiteColor]) forState:UIControlStateNormal];
     [_more addTarget:self action:@selector(showMenu) forControlEvents:UIControlEventTouchUpInside];
     _more.accessibilityLabel = NSLocalizedString(@"avatar.save", nil);
@@ -189,7 +190,7 @@
     _toast.clipsToBounds = YES;
     _toast.alpha = 0;
     [root addSubview:_toast];
-    _spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleWhite];
+    _spinner = [[ExteriaActivityIndicator alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleWhite];
     [root addSubview:_spinner];
 
     /* the photo the profile shows is on the screen before the list arrives */

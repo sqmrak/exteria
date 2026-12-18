@@ -27,6 +27,7 @@ void ExteriaAnimatePosition(UIView *view, CGPoint position, exteria_motion_curve
 void ExteriaAnimateEnter(UIView *view, CGAffineTransform from, CGFloat fromAlpha, exteria_motion_curve curve);
 /* stops an enter that is still running, for a view that is reused */
 void ExteriaCancelEnter(UIView *view);
+void ExteriaMaterialRipple(UIControl *control, CGPoint point, UIColor *ink);
 /* the press feedback of ButtonBounce: the control shrinks by depth (0.05 is five percent) within 60 ms while a
    finger is on it and springs back past its size when the finger leaves */
 /* a negative depth lifts an apple surface outward while it is pressed */

@@ -216,12 +216,12 @@ static NSString *const ExteriaRecordModeKey = @"ExteriaRecordMode";
     _placeholder.userInteractionEnabled = NO;
     [_field addSubview:_placeholder];
 
-    _panelButton = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _panelButton = [ExteriaButton() retain];
     [_panelButton addTarget:self action:@selector(panelTapped) forControlEvents:UIControlEventTouchUpInside];
     _panelButton.accessibilityLabel = NSLocalizedString(@"chat.panel", nil);
     [_field addSubview:_panelButton];
 
-    _attachButton = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _attachButton = [ExteriaButton() retain];
     [_attachButton addTarget:self action:@selector(attachTapped) forControlEvents:UIControlEventTouchUpInside];
     _attachButton.accessibilityLabel = NSLocalizedString(@"chat.attach", nil);
     if (ExteriaThemeIsApple()) {
@@ -229,14 +229,14 @@ static NSString *const ExteriaRecordModeKey = @"ExteriaRecordMode";
         [self addSubview:_attachButton];
     } else [_field addSubview:_attachButton];
 
-    _botButton = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _botButton = [ExteriaButton() retain];
     [_botButton addTarget:self action:@selector(botKeyboardTapped) forControlEvents:UIControlEventTouchUpInside];
     _botButton.accessibilityLabel = NSLocalizedString(@"bots.keyboard", nil);
     _botButton.hidden = YES;
     [_field addSubview:_botButton];
 
     /* the bot's menu stands outside the field, as a pill on the bar */
-    _menuPill = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _menuPill = [ExteriaButton() retain];
     _menuPill.titleLabel.font = ExteriaFontSemibold(15);
     if (classic) {
         /* a flat fill sits beside the glossy send key and breaks the skeuomorphic bar */
@@ -261,7 +261,7 @@ static NSString *const ExteriaRecordModeKey = @"ExteriaRecordMode";
     [_senderButton addSubview:_senderAvatar];
     [self addSubview:_senderButton];
 
-    _actionButton = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _actionButton = [ExteriaButton() retain];
     _actionButton.titleLabel.font = ExteriaFontSemibold(17);
     [_actionButton setTitleColor:ExteriaColorAccent() forState:UIControlStateNormal];
     [_actionButton addTarget:self action:@selector(actionTapped) forControlEvents:UIControlEventTouchUpInside];
@@ -270,7 +270,7 @@ static NSString *const ExteriaRecordModeKey = @"ExteriaRecordMode";
 
     _mode = (ExteriaRecordMode)[[NSUserDefaults standardUserDefaults] integerForKey:ExteriaRecordModeKey];
     if (_mode != ExteriaRecordRound) _mode = ExteriaRecordVoice;
-    _send = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _send = [ExteriaButton() retain];
     _send.frame = CGRectMake(0, 0, BUTTON, BUTTON);
     /* the classic button is a bitmap of its own, see refreshControls */
     if (!classic) {
@@ -278,7 +278,7 @@ static NSString *const ExteriaRecordModeKey = @"ExteriaRecordMode";
         [self applySendShape];
     }
     [_send addTarget:self action:@selector(sendTapped) forControlEvents:UIControlEventTouchUpInside];
-    _onceChip = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _onceChip = [ExteriaButton() retain];
     _onceChip.titleLabel.font = ExteriaFontBold(12);
     [_onceChip setTitle:@"1" forState:UIControlStateNormal];
     _onceChip.layer.cornerRadius = 16;
@@ -314,7 +314,7 @@ static NSString *const ExteriaRecordModeKey = @"ExteriaRecordMode";
     _slide.textAlignment = ExteriaTextAlignmentRight;
     _slide.text = NSLocalizedString(@"chat.record.slide", nil);
     [_recording addSubview:_slide];
-    _cancelLocked = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _cancelLocked = [ExteriaButton() retain];
     [_cancelLocked setTitle:NSLocalizedString(@"attach.cancel", nil) forState:UIControlStateNormal];
     [_cancelLocked setTitleColor:[UIColor colorWithRed:0.92 green:0.22 blue:0.22 alpha:1] forState:UIControlStateNormal];
     _cancelLocked.titleLabel.font = ExteriaFontSemibold(16);

@@ -144,7 +144,7 @@ static char ExteriaPlayerStatusContext;
 }
 
 - (UIButton *)newButtonWithSymbol:(ExteriaSymbol)symbol action:(SEL)action label:(NSString *)label {
-    UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+    UIButton *button = ExteriaButton();
     [button setImage:ExteriaSymbolImage(symbol, 23, [UIColor whiteColor]) forState:UIControlStateNormal];
     [button addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
     button.accessibilityLabel = label;
@@ -315,7 +315,7 @@ static char ExteriaPlayerStatusContext;
             play.tag = 1000 + (NSInteger)i;
             [_pages addSubview:play];
         }
-        UIButton *thumb = [UIButton buttonWithType:UIButtonTypeCustom];
+        UIButton *thumb = ExteriaButton();
         thumb.tag = (NSInteger)i;
         thumb.clipsToBounds = YES;
         thumb.layer.cornerRadius = 6;

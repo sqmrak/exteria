@@ -157,11 +157,11 @@ static UILabel *ExteriaCodeLabel(UIColor *color, UIFont *font, NSInteger alignme
     [_editor addTarget:self action:@selector(updateStudio) forControlEvents:UIControlEventValueChanged];
     [_dismissEditor addTarget:_editor action:@selector(collapse) forControlEvents:UIControlEventTouchUpInside];
     [root addSubview:_editor];
-    _share = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _share = [ExteriaButton() retain];
     _share.accessibilityLabel = NSLocalizedString(NSClassFromString(@"UIActivityViewController") ? @"media.share" : @"chat.msg.copy", nil);
     [_share setImage:ExteriaSymbolImage(ExteriaSymbolShare, 24, ExteriaColorTitle()) forState:UIControlStateNormal];
     [_share addTarget:self action:@selector(shareCard) forControlEvents:UIControlEventTouchUpInside];
-    _save = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _save = [ExteriaButton() retain];
     _save.accessibilityLabel = NSLocalizedString(@"media.save", nil);
     [_save setImage:ExteriaSymbolImage(ExteriaSymbolArrowDown, 24, ExteriaColorTitle()) forState:UIControlStateNormal];
     [_save addTarget:self action:@selector(saveCard) forControlEvents:UIControlEventTouchUpInside];

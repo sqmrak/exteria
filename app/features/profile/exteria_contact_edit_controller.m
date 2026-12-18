@@ -1,3 +1,4 @@
+#import "exteria_loading_indicator.h"
 #import "exteria_contact_edit_controller.h"
 
 #import <QuartzCore/QuartzCore.h>
@@ -37,7 +38,7 @@ typedef enum { ExteriaContactPhotoSuggest, ExteriaContactPhotoSet, ExteriaContac
     UIControl *_photoRows[3];
     UIView *_photoLines[2];
     UILabel *_photoHint;
-    UIActivityIndicatorView *_spinner;
+    ExteriaActivityIndicator *_spinner;
     BOOL _working;
     BOOL _hasPersonalPhoto;
     CGFloat _keyboardOverlap;
@@ -201,7 +202,7 @@ static UILabel *ExteriaContactLabel(UIColor *color, CGFloat size, BOOL bold) {
         _photoHint.text = NSLocalizedString(@"contact.photo.hint", nil);
         [_scroll addSubview:_photoHint];
     }
-    _spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:ExteriaThemeIsDark() ? UIActivityIndicatorViewStyleWhite : UIActivityIndicatorViewStyleGray];
+    _spinner = [[ExteriaActivityIndicator alloc] initWithActivityIndicatorStyle:ExteriaThemeIsDark() ? UIActivityIndicatorViewStyleWhite : UIActivityIndicatorViewStyleGray];
     _spinner.hidesWhenStopped = YES;
     [_scroll addSubview:_spinner];
     NSNotificationCenter *center = [NSNotificationCenter defaultCenter];

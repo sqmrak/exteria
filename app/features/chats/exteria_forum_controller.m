@@ -260,7 +260,7 @@
     _status.textAlignment = ExteriaTextAlignmentCenter;
     _status.numberOfLines = 0;
     [root addSubview:_status];
-    _retry = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _retry = [ExteriaButton() retain];
     [_retry setTitle:NSLocalizedString(@"list.retry", nil) forState:UIControlStateNormal];
     [_retry setTitleColor:ExteriaColorAccent() forState:UIControlStateNormal];
     [_retry addTarget:self action:@selector(retryTapped) forControlEvents:UIControlEventTouchUpInside];
@@ -292,7 +292,7 @@
     _headerLine = [[UIView alloc] init];
     _headerLine.backgroundColor = ExteriaColorHairline();
     [_header addSubview:_headerLine];
-    _back = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _back = [ExteriaButton() retain];
     [_back setImage:ExteriaSymbolImage(ExteriaSymbolBack, 22, ExteriaColorTitle()) forState:UIControlStateNormal];
     _back.accessibilityLabel = NSLocalizedString(@"phone.back", nil);
     [_back addTarget:self action:@selector(goBack) forControlEvents:UIControlEventTouchUpInside];

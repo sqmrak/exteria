@@ -33,7 +33,7 @@
 @synthesize canRemove = _canRemove;
 
 static UIButton *ExteriaSheetButton(NSString *title, UIColor *color, BOOL bold) {
-    UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+    UIButton *button = ExteriaButton();
     [button setTitle:title forState:UIControlStateNormal];
     [button setTitleColor:color forState:UIControlStateNormal];
     button.titleLabel.font = bold ? ExteriaFontSemibold(17) : ExteriaFontRegular(17);

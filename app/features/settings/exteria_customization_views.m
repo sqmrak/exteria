@@ -158,7 +158,7 @@ static ExteriaDialog *ExteriaPreviewDialog(void) {
     _placeholder.text = NSLocalizedString(@"chat.placeholder", nil);
     _placeholder.font = ExteriaFontRegular(15);
     [_field addSubview:_placeholder];
-    _send = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _send = [ExteriaButton() retain];
     _send.userInteractionEnabled = NO;
     [_send setImage:ExteriaSymbolImage(ExteriaSymbolSendArrow, 18, [UIColor whiteColor]) forState:UIControlStateNormal];
     [self addSubview:_send];

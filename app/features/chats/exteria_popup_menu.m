@@ -97,7 +97,7 @@
         ExteriaSetShadowPath(_card, radius);
     }
     for (NSUInteger i = 0; i < _titles.count; ++i) {
-        UIButton *row = [UIButton buttonWithType:UIButtonTypeCustom];
+        UIButton *row = ExteriaButton();
         row.frame = CGRectMake(padding, padding + _rowHeight * (CGFloat)i, width - 2 * padding, _rowHeight);
         if (apple) {
             row.layer.cornerRadius = 20;

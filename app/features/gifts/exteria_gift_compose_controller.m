@@ -1,3 +1,4 @@
+#import "exteria_loading_indicator.h"
 #import "exteria_gift_compose_controller.h"
 #import "exteria_alert_view.h"
 #import "exteria_animation.h"
@@ -44,7 +45,7 @@
     UILabel *_upgradeLabel;
     ExteriaToggle *_upgrade;
     UIButton *_send;
-    UIActivityIndicatorView *_spinner;
+    ExteriaActivityIndicator *_spinner;
     BOOL _working;
     ExteriaPaymentQuote *_quote;
     CGFloat _keyboardOverlap;
@@ -151,7 +152,7 @@ static UILabel *ExteriaComposeLabel(UIColor *color, CGFloat size, BOOL bold) {
     _notePlaceholder.text = NSLocalizedString(@"gifts.note", nil);
     _notePlaceholder.userInteractionEnabled = NO;
     [_card addSubview:_notePlaceholder];
-    _emojiButton = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _emojiButton = [ExteriaButton() retain];
     [_emojiButton setImage:ExteriaSymbolImage(ExteriaSymbolSmiley, 24, ExteriaColorAccent()) forState:UIControlStateNormal];
     [_emojiButton addTarget:self action:@selector(emojiTapped) forControlEvents:UIControlEventTouchUpInside];
     _emojiButton.accessibilityLabel = NSLocalizedString(@"gifts.note.emoji", nil);
@@ -172,7 +173,7 @@ static UILabel *ExteriaComposeLabel(UIColor *color, CGFloat size, BOOL bold) {
         _upgrade = [[ExteriaToggle alloc] init];
         [_card addSubview:_upgrade];
     }
-    _send = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _send = [ExteriaButton() retain];
     _send.backgroundColor = ExteriaColorAccent();
     _send.layer.cornerRadius = ExteriaThemeIsApple() ? 26 : 12;
     if (ExteriaThemeIsApple()) ExteriaAttachBounce(_send, -0.04);
@@ -181,7 +182,7 @@ static UILabel *ExteriaComposeLabel(UIColor *color, CGFloat size, BOOL bold) {
     [_send addTarget:self action:@selector(sendTapped) forControlEvents:UIControlEventTouchUpInside];
     UIView *controls = ExteriaThemeIsApple() ? root : _scroll;
     [controls addSubview:_send];
-    _spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleWhite];
+    _spinner = [[ExteriaActivityIndicator alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleWhite];
     _spinner.hidesWhenStopped = YES;
     [controls addSubview:_spinner];
     [self showPicture];

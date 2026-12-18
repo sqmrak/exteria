@@ -504,7 +504,7 @@ static void ExteriaChatsBarSurface(UIButton *button) {
 
 - (void)configureMainBar {
     _vpnHidden = ExteriaChatFlagGet(ExteriaChatFlagHideVpnButton);
-    UIButton *dots = [UIButton buttonWithType:UIButtonTypeCustom];
+    UIButton *dots = ExteriaButton();
     UIImage *menuIcon = ExteriaThemeIsApple() ? ExteriaTintedAssetImage(@"apple-list-more", 30, ExteriaColorTitle()) : ExteriaSymbolImage(ExteriaSymbolEllipsis, 24, ExteriaColorTitle());
     [dots setImage:menuIcon forState:UIControlStateNormal];
     [dots addTarget:self action:@selector(showMenu:) forControlEvents:UIControlEventTouchUpInside];
@@ -515,13 +515,13 @@ static void ExteriaChatsBarSurface(UIButton *button) {
         ExteriaChatsBarSurface(dots);
         [self.view addSubview:dots];
         UIView *actions = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, 88, 44)] autorelease];
-        _storyButton = [UIButton buttonWithType:UIButtonTypeCustom];
+        _storyButton = ExteriaButton();
         [_storyButton setImage:ExteriaTintedAssetImage(@"apple-list-story", 30, ExteriaColorTitle()) forState:UIControlStateNormal];
         _storyButton.accessibilityLabel = NSLocalizedString(@"story.add", nil);
         [_storyButton addTarget:self action:@selector(addStory) forControlEvents:UIControlEventTouchUpInside];
         ExteriaChatsBarSurface(_storyButton);
         [actions addSubview:_storyButton];
-        UIButton *compose = [UIButton buttonWithType:UIButtonTypeCustom];
+        UIButton *compose = ExteriaButton();
         [compose setImage:ExteriaTintedAssetImage(@"apple-list-compose", 30, ExteriaColorTitle()) forState:UIControlStateNormal];
         compose.accessibilityLabel = NSLocalizedString(@"chats.compose", nil);
         [compose addTarget:self action:@selector(composeMessage) forControlEvents:UIControlEventTouchUpInside];

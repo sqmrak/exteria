@@ -1,3 +1,4 @@
+#import "exteria_loading_indicator.h"
 #import "exteria_gift_detail_controller.h"
 #import "exteria_apple_surface.h"
 #import "exteria_alert_view.h"
@@ -188,7 +189,7 @@ enum {
     int32_t _convertPeriod;
     ExteriaWeakReference *_detailWeak;
     ExteriaGiftPopupController *_popup;
-    UIActivityIndicatorView *_spinner;
+    ExteriaActivityIndicator *_spinner;
     BOOL _working;
     BOOL _changed;
     ExteriaPaymentQuote *_quote;
@@ -356,7 +357,7 @@ static NSString *ExteriaDetailRarity(int32_t permille) {
         [_scroll addSubview:_customCredit];
     }
     if (_mine) [self buildFooter];
-    _spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:ExteriaThemeIsDark() ? UIActivityIndicatorViewStyleWhite : UIActivityIndicatorViewStyleGray];
+    _spinner = [[ExteriaActivityIndicator alloc] initWithActivityIndicatorStyle:ExteriaThemeIsDark() ? UIActivityIndicatorViewStyleWhite : UIActivityIndicatorViewStyleGray];
     _spinner.hidesWhenStopped = YES;
     [_scroll addSubview:_spinner];
     if (_mine) [self buildButtons];
@@ -472,7 +473,7 @@ static NSString *ExteriaDetailRarity(int32_t permille) {
     _footer.textColor = ExteriaColorSecondary();
     _footer.text = NSLocalizedString(_saved.hidden ? @"gifts.footer.hidden" : @"gifts.footer.shown", nil);
     [_scroll addSubview:_footer];
-    _footerLink = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _footerLink = [ExteriaButton() retain];
     _footerLink.titleLabel.font = ExteriaFontSemibold(14);
     [_footerLink setTitle:[NSLocalizedString(_saved.hidden ? @"gifts.footer.show" : @"gifts.footer.hide", nil) stringByAppendingString:@" \u203A"] forState:UIControlStateNormal];
     [_footerLink setTitleColor:ExteriaColorAccent() forState:UIControlStateNormal];
@@ -509,7 +510,7 @@ static NSString *ExteriaDetailRarity(int32_t permille) {
 }
 
 - (UIButton *)buttonTitled:(NSString *)title symbol:(ExteriaSymbol)symbol action:(SEL)action destructive:(BOOL)destructive {
-    UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+    UIButton *button = ExteriaButton();
     if (ExteriaThemeIsApple()) {
         UIColor *ink = destructive ? ExteriaColorBadgeRed() : ExteriaColorAccent();
         button.backgroundColor = [ink colorWithAlphaComponent:0.11];

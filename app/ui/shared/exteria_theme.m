@@ -330,6 +330,10 @@ UIColor *ExteriaColorCard(void) { if (ExteriaThemeIsOLED()) return ExteriaSurfac
 UIColor *ExteriaColorBar(void) { if (ExteriaThemeIsOLED()) return ExteriaSurfaceRGB(0, 0, 0); if (!ExteriaClassic) { UIColor *color = ExteriaImportedThemeColor("root.navBar.background"); if (color) return color; } if (ExteriaClassic) return ExteriaDark ? ExteriaSurfaceRGB(38, 32, 52) : ExteriaSurfaceRGB(253, 252, 254); return ExteriaDark ? ExteriaSurfaceRGB(27, 23, 40) : ExteriaSurfaceRGB(255, 255, 255); }
 UIColor *ExteriaColorHairline(void) { if (ExteriaThemeIsOLED()) return [UIColor colorWithWhite:1 alpha:0.12]; UIColor *color = !ExteriaClassic ? ExteriaImportedThemeColor("list.plainSeparator") : nil; if (color) return color; return ExteriaDark ? [UIColor colorWithWhite:1 alpha:0.09] : [UIColor colorWithWhite:0 alpha:0.1]; }
 UIColor *ExteriaColorAccent(void) { if (ExteriaThemeIsOLED()) return ExteriaAccentRGB(180, 118, 226); UIColor *color = !ExteriaClassic ? ExteriaImportedThemeColor("list.accent") : nil; if (color) return color; return ExteriaDark ? ExteriaAccentRGB(172, 98, 222) : ExteriaAccentRGB(164, 75, 190); }
+BOOL ExteriaThemeIsMaterial(void) {
+    return !ExteriaThemeIsApple() && !ExteriaThemeIsClassic();
+}
+
 UIColor *ExteriaMaterialOnPrimary(void) {
     return ExteriaThemeIsDark() ? ExteriaMixedColor(ExteriaColorAccent(), [UIColor blackColor], 0.82) : [UIColor whiteColor];
 }

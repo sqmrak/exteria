@@ -1081,10 +1081,10 @@ static float ExteriaSpoilerRandom(void) {
     _avatar.circular = YES;
     _avatar.hidden = YES;
     [self.contentView addSubview:_avatar];
-    _avatarButton = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _avatarButton = [ExteriaButton() retain];
     [_avatarButton addTarget:self action:@selector(senderTapped:event:) forControlEvents:UIControlEventTouchUpInside];
     [self.contentView addSubview:_avatarButton];
-    _senderButton = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _senderButton = [ExteriaButton() retain];
     [_senderButton addTarget:self action:@selector(senderTapped:event:) forControlEvents:UIControlEventTouchUpInside];
     [self.contentView addSubview:_senderButton];
     _picture = [[UIImageView alloc] init];
@@ -1765,7 +1765,7 @@ static CGFloat ExteriaPictureSide(ExteriaChatItem *item) {
         [view setPhoto:person.photo cache:_avatars];
     }
     if (item.showsShare && !_share) {
-        _share = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+        _share = [ExteriaButton() retain];
         _share.backgroundColor = ExteriaColorBubbleCapsule();
         _share.layer.cornerRadius = 16;
         [_share setImage:ExteriaSymbolImage(ExteriaSymbolShare, 16, [UIColor whiteColor]) forState:UIControlStateNormal];
@@ -1950,8 +1950,8 @@ static CGFloat ExteriaPictureSide(ExteriaChatItem *item) {
     } else _giftCardView.hidden = YES;
     BOOL sharingOffer = item.message.service == EXTERIA_SERVICE_SHARING_REQUEST + 1 && !item.message.outgoing && !item.sharingExpired && item.message.messageId > 0;
     if (sharingOffer && !_sharingAccept) {
-        _sharingAccept = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
-        _sharingDecline = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+        _sharingAccept = [ExteriaButton() retain];
+        _sharingDecline = [ExteriaButton() retain];
         for (UIButton *button in [NSArray arrayWithObjects:_sharingDecline, _sharingAccept, nil]) {
             button.titleLabel.font = ExteriaFontMedium(13);
             button.backgroundColor = ExteriaColorAccent();
@@ -2604,7 +2604,7 @@ static CGRect ExteriaAlbumRingFrame(CGRect tile) {
     /* the stroke starts at the top and runs clockwise, which a path from three o'clock does not */
     _roundRing.transform = CATransform3DMakeRotation((CGFloat)(-M_PI / 2), 0, 0, 1);
     [self.contentView.layer addSublayer:_roundRing];
-    _roundSpeed = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _roundSpeed = [ExteriaButton() retain];
     _roundSpeed.backgroundColor = [UIColor colorWithWhite:0 alpha:0.5];
     _roundSpeed.layer.cornerRadius = 11;
     _roundSpeed.titleLabel.font = ExteriaFontSemibold(12);

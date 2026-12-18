@@ -13,6 +13,7 @@
 
 @interface ExteriaWavyIndicator () {
     CADisplayLink *_clock;
+    UIColor *_indicatorColor;
     CFTimeInterval _amplitudeStart;
     CGFloat _amplitudeFrom;
     CGFloat _amplitudeTo;
@@ -28,6 +29,7 @@
 
 @implementation ExteriaWavyIndicator
 
+@synthesize indicatorColor = _indicatorColor;
 @synthesize progress = _progress;
 @synthesize circular = _circular;
 @synthesize flat = _flat;
@@ -50,6 +52,18 @@
     self.isAccessibilityElement = YES;
     self.accessibilityValue = @"0%";
     return self;
+}
+
+- (void)dealloc {
+    [_indicatorColor release];
+    [super dealloc];
+}
+
+- (void)setIndicatorColor:(UIColor *)color {
+    if (_indicatorColor == color) return;
+    [_indicatorColor release];
+    _indicatorColor = [color retain];
+    [self setNeedsDisplay];
 }
 
 static CGFloat cubic(CGFloat t, CGFloat first, CGFloat second) {
@@ -158,7 +172,7 @@ static CGFloat cubic(CGFloat t, CGFloat first, CGFloat second) {
     CGFloat sweep = full * _progress;
     CGFloat gapAngle = MIN(sweep, (_gap + WAVE_STROKE) / (_flat ? outerRadius : radius));
     CGFloat start = -M_PI_2;
-    UIColor *active = ExteriaColorAccent();
+    UIColor *active = _indicatorColor ?: ExteriaColorAccent();
     if (sweep + 2 * gapAngle < full) {
         UIBezierPath *rest = [UIBezierPath bezierPathWithArcCenter:center radius:radius startAngle:start + sweep + gapAngle
                                                         endAngle:start + full - gapAngle clockwise:YES];
@@ -219,7 +233,7 @@ static CGFloat wave_y(CGFloat t, CGFloat peak) { return 4 * peak * t * (1 - t); 
     CGFloat end = MIN(width - cap, MAX(cap, head));
     CGFloat trackStart = _flat ? MAX(cap, head + MIN(head, _gap + WAVE_STROKE)) :
         (head < cap ? cap : end + MIN(_gap, head - cap) + WAVE_STROKE);
-    UIColor *active = ExteriaColorAccent();
+    UIColor *active = _indicatorColor ?: ExteriaColorAccent();
     CGContextRef context = UIGraphicsGetCurrentContext();
     CGContextSetLineCap(context, kCGLineCapRound);
     CGContextSetLineWidth(context, WAVE_STROKE);

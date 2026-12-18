@@ -1,3 +1,4 @@
+#import "exteria_loading_indicator.h"
 #import "exteria_name_badge.h"
 #import "exteria_alert_view.h"
 #import "exteria_media_action_view.h"
@@ -354,7 +355,7 @@ static char ExteriaMediaPlayerStatusContext;
     [_bottom addSubview:_captionInput];
     _send = [self button:ExteriaSymbolSendArrow action:@selector(send) host:_bottom];
     _send.accessibilityLabel = NSLocalizedString(@"attach.send", nil);
-    _spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleWhiteLarge];
+    _spinner = [[ExteriaActivityIndicator alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleWhiteLarge];
     _spinner.hidesWhenStopped = YES; [self.view addSubview:_spinner];
     _progress = [[ExteriaProgressBar alloc] init];
     [self.view addSubview:_progress];

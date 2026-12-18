@@ -919,7 +919,7 @@ static NSString *ExteriaSharedTextFromURL(NSURL *url) {
 
 - (void)showCallBar {
     if (!_callBar) {
-        _callBar = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+        _callBar = [ExteriaButton() retain];
         _callBar.backgroundColor = [UIColor colorWithRed:0.18f green:0.72f blue:0.35f alpha:1];
         _callBar.layer.cornerRadius = 16;
         _callBar.titleLabel.font = ExteriaFontSemibold(13);

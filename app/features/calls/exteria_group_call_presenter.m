@@ -170,7 +170,7 @@
 
 - (void)showBar {
     if (!_bar) {
-        _bar = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+        _bar = [ExteriaButton() retain];
         _bar.backgroundColor = [UIColor colorWithRed:0.18f green:0.72f blue:0.35f alpha:1];
         _bar.layer.cornerRadius = 16;
         _bar.titleLabel.font = ExteriaFontSemibold(13);

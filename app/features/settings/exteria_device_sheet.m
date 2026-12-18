@@ -238,7 +238,7 @@ static UILabel *ExteriaSheetLabel(UIFont *font, UIColor *color, NSInteger alignm
     }
     y += 6;
     if (!_device.current) {
-        UIButton *end = [UIButton buttonWithType:UIButtonTypeCustom];
+        UIButton *end = ExteriaButton();
         end.frame = CGRectMake(SIDE, y + 8, width - 2 * SIDE, 48);
         end.backgroundColor = ExteriaColorBadgeRed();
         end.layer.cornerRadius = 24;

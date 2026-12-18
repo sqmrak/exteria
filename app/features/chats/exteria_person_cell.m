@@ -84,7 +84,7 @@ static UILabel *ExteriaPersonLabel(UIFont *font, NSInteger alignment) {
     [self.contentView addSubview:_trailing];
     _symbolView = [[UIImageView alloc] init];
     [self.contentView addSubview:_symbolView];
-    _mutualButton = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _mutualButton = [ExteriaButton() retain];
     _mutualButton.hidden = YES;
     [_mutualButton setImage:ExteriaMutualIconImage(24, ExteriaColorSecondary()) forState:UIControlStateNormal];
     _mutualButton.accessibilityLabel = NSLocalizedString(@"contact.mutual", nil);

@@ -1,3 +1,4 @@
+#import "exteria_theme.h"
 #import "exteria_round_playback.h"
 #import "exteria_apple_surface.h"
 
@@ -99,7 +100,7 @@ NSString *const ExteriaRoundPlaybackDidChangeNotification = @"ExteriaRoundPlayba
     _paused.center = CGPointMake(PIP_SIDE / 2, PIP_SIDE / 2);
     _paused.userInteractionEnabled = NO;
     [self addSubview:_paused];
-    _close = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _close = [ExteriaButton() retain];
     _close.frame = CGRectMake(PIP_SIDE - PIP_CLOSE_SIDE, 0, PIP_CLOSE_SIDE, PIP_CLOSE_SIDE);
     if (ExteriaThemeIsApple()) {
         ExteriaAppleMediaSurface(_close, PIP_CLOSE_SIDE / 2);

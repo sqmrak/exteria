@@ -1,3 +1,4 @@
+#import "exteria_loading_indicator.h"
 #import "exteria_story_camera_controller.h"
 #import "exteria_people_select_controller.h"
 #import "exteria_story.h"
@@ -41,7 +42,7 @@
     UIImageView *_held;
     UIButton *_retake;
     UIButton *_publish;
-    UIActivityIndicatorView *_spinner;
+    ExteriaActivityIndicator *_spinner;
     NSString *_heldPath;
     /* the words laid over the picture, which move with a finger and are drawn into the jpeg at publishing */
     UITextField *_overlay;
@@ -140,7 +141,7 @@ static AVCaptureDevice *ExteriaStoryCamera(AVCaptureDevicePosition position) {
 #pragma mark view
 
 static UIButton *ExteriaStoryRoundButton(ExteriaSymbol symbol, CGFloat side, UIColor *fill, UIColor *ink, NSString *label) {
-    UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+    UIButton *button = ExteriaButton();
     button.backgroundColor = fill;
     button.layer.cornerRadius = side / 2;
     [button setImage:ExteriaSymbolImage(symbol, side * 0.46, ink) forState:UIControlStateNormal];
@@ -168,7 +169,7 @@ static UIButton *ExteriaStoryRoundButton(ExteriaSymbol symbol, CGFloat side, UIC
     _grid.userInteractionEnabled = NO;
     _grid.hidden = YES;
     [_stage addSubview:_grid];
-    _spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleWhiteLarge];
+    _spinner = [[ExteriaActivityIndicator alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleWhiteLarge];
     _spinner.hidesWhenStopped = YES;
     [root addSubview:_spinner];
 
@@ -176,14 +177,14 @@ static UIButton *ExteriaStoryRoundButton(ExteriaSymbol symbol, CGFloat side, UIC
     _back = [ExteriaStoryRoundButton(ExteriaSymbolBack, 44, [UIColor clearColor], [UIColor whiteColor], NSLocalizedString(@"story.close", nil)) retain];
     [_back addTarget:self action:@selector(backTapped) forControlEvents:UIControlEventTouchUpInside];
     [root addSubview:_back];
-    _gridButton = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _gridButton = [ExteriaButton() retain];
     _gridButton.accessibilityLabel = NSLocalizedString(@"story.camera.grid", nil);
     [_gridButton setImage:[self gridIconLit:NO] forState:UIControlStateNormal];
     [_gridButton addTarget:self action:@selector(gridTapped) forControlEvents:UIControlEventTouchUpInside];
     [root addSubview:_gridButton];
 
     /* a white disc inside a white ring */
-    _shutter = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _shutter = [ExteriaButton() retain];
     _shutter.accessibilityLabel = NSLocalizedString(@"story.camera.shoot", nil);
     _shutter.layer.cornerRadius = SHUTTER / 2;
     _shutter.layer.borderWidth = 4;
@@ -198,7 +199,7 @@ static UIButton *ExteriaStoryRoundButton(ExteriaSymbol symbol, CGFloat side, UIC
     _flip = [ExteriaStoryRoundButton(ExteriaSymbolCameraFlip, SIDE_BUTTON, glass, [UIColor whiteColor], NSLocalizedString(@"story.camera.flip", nil)) retain];
     [_flip addTarget:self action:@selector(flipTapped) forControlEvents:UIControlEventTouchUpInside];
     [root addSubview:_flip];
-    _gallery = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _gallery = [ExteriaButton() retain];
     _gallery.accessibilityLabel = NSLocalizedString(@"story.camera.gallery", nil);
     _gallery.backgroundColor = [UIColor colorWithWhite:0.15 alpha:1];
     _gallery.layer.cornerRadius = 8;
@@ -219,7 +220,7 @@ static UIButton *ExteriaStoryRoundButton(ExteriaSymbol symbol, CGFloat side, UIC
     _publish.hidden = YES;
     [root addSubview:_publish];
 
-    _textButton = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _textButton = [ExteriaButton() retain];
     _textButton.accessibilityLabel = NSLocalizedString(@"story.camera.text", nil);
     _textButton.backgroundColor = glass;
     _textButton.layer.cornerRadius = 22;
@@ -229,7 +230,7 @@ static UIButton *ExteriaStoryRoundButton(ExteriaSymbol symbol, CGFloat side, UIC
     [_textButton addTarget:self action:@selector(textTapped) forControlEvents:UIControlEventTouchUpInside];
     _textButton.hidden = YES;
     [root addSubview:_textButton];
-    _audience = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _audience = [ExteriaButton() retain];
     _audience.backgroundColor = glass;
     _audience.layer.cornerRadius = 17;
     _audience.titleLabel.font = [UIFont boldSystemFontOfSize:14];
@@ -238,7 +239,7 @@ static UIButton *ExteriaStoryRoundButton(ExteriaSymbol symbol, CGFloat side, UIC
     [_audience addTarget:self action:@selector(audienceTapped) forControlEvents:UIControlEventTouchUpInside];
     _audience.hidden = YES;
     [root addSubview:_audience];
-    _schedule = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _schedule = [ExteriaButton() retain];
     _schedule.backgroundColor = glass;
     _schedule.layer.cornerRadius = 17;
     _schedule.titleLabel.font = [UIFont boldSystemFontOfSize:14];

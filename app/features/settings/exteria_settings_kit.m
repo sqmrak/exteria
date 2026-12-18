@@ -1700,7 +1700,7 @@ static UIImage *ExteriaBatteryImage(float fill, UIColor *color) {
     _emptyLabel.text = NSLocalizedString(@"settings.search.empty", nil);
     _emptyLabel.hidden = YES;
     [root addSubview:_emptyLabel];
-    _back = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _back = [ExteriaButton() retain];
     [_back setImage:ExteriaSymbolImage(ExteriaSymbolBack, 24, ExteriaImportedThemeColor("root.navBar.button") ?: ExteriaColorTitle()) forState:UIControlStateNormal];
     _back.accessibilityLabel = NSLocalizedString(@"story.close", nil);
     [_back addTarget:self action:@selector(goBack) forControlEvents:UIControlEventTouchUpInside];
@@ -1716,7 +1716,7 @@ static UIImage *ExteriaBatteryImage(float fill, UIColor *color) {
     [root addSubview:title];
     for (UIView *view in _barViews) [root addSubview:view];
     if (_leadingView) [root addSubview:_leadingView];
-    _searchButton = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _searchButton = [ExteriaButton() retain];
     [_searchButton setImage:ExteriaSymbolImage(ExteriaSymbolMagnifier, 24, ExteriaImportedThemeColor("root.navBar.button") ?: ExteriaColorTitle()) forState:UIControlStateNormal];
     _searchButton.accessibilityLabel = NSLocalizedString(@"settings.search", nil);
     [_searchButton addTarget:self action:@selector(beginSearch) forControlEvents:UIControlEventTouchUpInside];

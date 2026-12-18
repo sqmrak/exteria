@@ -1,3 +1,4 @@
+#import "exteria_loading_indicator.h"
 #import "exteria_name_badge.h"
 #import "exteria_story_viewer_controller.h"
 #import "exteria_caption_view.h"
@@ -119,7 +120,7 @@ static NSString *const kStorySpeedKeys[SPEED_COUNT] = {@"story.speed.veryslow", 
 
     UIImageView *_image;
     ExteriaStoryVideoView *_videoView;
-    UIActivityIndicatorView *_spinner;
+    ExteriaActivityIndicator *_spinner;
     UILabel *_notice;
     UIView *_scrim;
     UIView *_scrimBottom;
@@ -309,7 +310,7 @@ static UIView *ExteriaStoryShade(BOOL fromTop, BOOL classic) {
 
 /* a glossy bar button of the classic chrome: a violet grey plate with a white bold title engraved under a dark shadow */
 static UIButton *ExteriaStoryClassicButton(NSString *title) {
-    UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+    UIButton *button = ExteriaButton();
     [button setBackgroundImage:ExteriaClassicGlossButtonImage(ExteriaClassicGlossSlate, NO) forState:UIControlStateNormal];
     [button setBackgroundImage:ExteriaClassicGlossButtonImage(ExteriaClassicGlossSlate, YES) forState:UIControlStateHighlighted];
     if (title) {
@@ -354,7 +355,7 @@ static UIColor *ExteriaStoryClassicPattern(BOOL fill) {
     _videoView.hidden = YES;
     ((AVPlayerLayer *)_videoView.layer).videoGravity = AVLayerVideoGravityResizeAspect;
     [root addSubview:_videoView];
-    _spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleWhiteLarge];
+    _spinner = [[ExteriaActivityIndicator alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleWhiteLarge];
     _spinner.hidesWhenStopped = YES;
     [root addSubview:_spinner];
     _notice = [ExteriaStoryLabel(15, NO) retain];
@@ -386,11 +387,11 @@ static UIColor *ExteriaStoryClassicPattern(BOOL fill) {
     ExteriaLabelFitToWidth(_time, 9);
     _time.textColor = [UIColor colorWithWhite:1 alpha:0.8];
     [_top addSubview:_time];
-    _sound = [(_classic ? ExteriaStoryClassicButton(nil) : [UIButton buttonWithType:UIButtonTypeCustom]) retain];
+    _sound = [(_classic ? ExteriaStoryClassicButton(nil) : ExteriaButton()) retain];
     [_sound addTarget:self action:@selector(soundTapped) forControlEvents:UIControlEventTouchUpInside];
     [_top addSubview:_sound];
     [self refreshSoundButton];
-    _menu = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _menu = [ExteriaButton() retain];
     [_menu setImage:ExteriaSymbolImage(ExteriaSymbolEllipsisVertical, 22, [UIColor whiteColor]) forState:UIControlStateNormal];
     [_menu addTarget:self action:@selector(menuTapped) forControlEvents:UIControlEventTouchUpInside];
     _menu.accessibilityLabel = NSLocalizedString(@"story.menu", nil);
@@ -435,7 +436,7 @@ static UIColor *ExteriaStoryClassicPattern(BOOL fill) {
     _reply.keyboardAppearance = UIKeyboardAppearanceAlert;
     [_replyPill addSubview:_reply];
     [_bottom addSubview:_replyPill];
-    _locked = [(_classic ? ExteriaStoryClassicButton(nil) : [UIButton buttonWithType:UIButtonTypeCustom]) retain];
+    _locked = [(_classic ? ExteriaStoryClassicButton(nil) : ExteriaButton()) retain];
     [_locked setImage:ExteriaSymbolImage(ExteriaSymbolLock, 15, [UIColor colorWithWhite:1 alpha:0.55]) forState:UIControlStateNormal];
     [_locked setTitle:NSLocalizedString(@"story.locked", nil) forState:UIControlStateNormal];
     [_locked setTitleColor:[UIColor colorWithWhite:1 alpha:0.6] forState:UIControlStateNormal];
@@ -452,13 +453,13 @@ static UIColor *ExteriaStoryClassicPattern(BOOL fill) {
     _locked.hidden = YES;
     [_locked addTarget:self action:@selector(lockedTapped) forControlEvents:UIControlEventTouchUpInside];
     [_bottom addSubview:_locked];
-    _heart = [(_classic ? ExteriaStoryClassicButton(nil) : [UIButton buttonWithType:UIButtonTypeCustom]) retain];
+    _heart = [(_classic ? ExteriaStoryClassicButton(nil) : ExteriaButton()) retain];
     [_heart addTarget:self action:@selector(heartTapped) forControlEvents:UIControlEventTouchUpInside];
     _heart.accessibilityLabel = NSLocalizedString(@"story.like", nil);
     /* the heart is a button of its own at the right of the pill */
     _heart.contentMode = UIViewContentModeCenter;
     [_bottom addSubview:_heart];
-    _share = [(_classic ? ExteriaStoryClassicButton(nil) : [UIButton buttonWithType:UIButtonTypeCustom]) retain];
+    _share = [(_classic ? ExteriaStoryClassicButton(nil) : ExteriaButton()) retain];
     [_share addTarget:self action:@selector(shareTapped) forControlEvents:UIControlEventTouchUpInside];
     _share.accessibilityLabel = NSLocalizedString(@"story.share", nil);
     _share.contentMode = UIViewContentModeCenter;
@@ -1714,7 +1715,7 @@ typedef enum {
     if (premiumRange.location != NSNotFound) [bold addObject:[[[ExteriaTextEntity alloc] initWithStyle:ExteriaTextStyleBold range:premiumRange url:nil] autorelease]];
     text.entities = bold;
     [banner addSubview:text];
-    UIButton *more = [UIButton buttonWithType:UIButtonTypeCustom];
+    UIButton *more = ExteriaButton();
     more.tag = 3;
     more.titleLabel.font = ExteriaFontMedium(15);
     [more setTitle:NSLocalizedString(@"story.more", nil) forState:UIControlStateNormal];

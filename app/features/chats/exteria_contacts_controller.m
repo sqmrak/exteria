@@ -128,7 +128,7 @@ void ExteriaConfirmDeleteContact(ExteriaSession *session, ExteriaPerson *person,
 #pragma mark bar and search
 
 static UIButton *ExteriaContactsBarButton(ExteriaSymbol symbol, id target, SEL action) {
-    UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+    UIButton *button = ExteriaButton();
     button.frame = CGRectMake(0, 0, BUTTON_SIDE, BUTTON_SIDE);
     [button setImage:ExteriaSymbolImage(symbol, 24, ExteriaThemeIsApple() ? ExteriaColorAccent() : ExteriaColorTitle()) forState:UIControlStateNormal];
     [button addTarget:target action:action forControlEvents:UIControlEventTouchUpInside];
@@ -191,7 +191,7 @@ static UIButton *ExteriaContactsBarButton(ExteriaSymbol symbol, id target, SEL a
     _creationActions = [[UIView alloc] initWithFrame:CGRectMake(0, SEARCH_HEIGHT, width, row * 3)];
     _creationActions.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     for (NSUInteger i = 0; i < 3; ++i) {
-        UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+        UIButton *button = ExteriaButton();
         button.frame = CGRectMake(0, i * row, width, row);
         button.autoresizingMask = UIViewAutoresizingFlexibleWidth;
         button.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;

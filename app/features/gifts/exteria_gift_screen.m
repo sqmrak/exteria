@@ -307,7 +307,7 @@ void ExteriaGiftAlert(NSString *title, NSString *message) {
         return;
     }
     if (!_actionIcon) {
-        _actionIcon = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+        _actionIcon = [ExteriaButton() retain];
         _actionIcon.contentMode = UIViewContentModeCenter;
         if (ExteriaThemeIsApple()) ExteriaAppleSurface(_actionIcon, 20);
         [_actionIcon addTarget:self action:@selector(actionTapped) forControlEvents:UIControlEventTouchUpInside];

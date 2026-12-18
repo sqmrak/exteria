@@ -61,7 +61,7 @@ static ExteriaCrashPromptTarget *ExteriaCrashPromptShown;
 @end
 
 static UIButton *ExteriaPromptButton(NSString *title, BOOL primary, id target, SEL action) {
-    UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+    UIButton *button = ExteriaButton();
     button.titleLabel.font = ExteriaFontSemibold(17);
     [button setTitle:title forState:UIControlStateNormal];
     if (ExteriaThemeIsClassic()) {

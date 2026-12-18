@@ -278,7 +278,7 @@ typedef enum { ExteriaSectionFaved, ExteriaSectionRecent, ExteriaSectionSet } Ex
 #pragma mark strip
 
 - (UIButton *)tabButtonWithTag:(NSInteger)tag {
-    UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+    UIButton *button = ExteriaButton();
     button.tag = tag;
     button.layer.cornerRadius = 8;
     button.imageView.contentMode = UIViewContentModeScaleAspectFit;
@@ -515,7 +515,7 @@ typedef enum { ExteriaSectionFaved, ExteriaSectionRecent, ExteriaSectionSet } Ex
     title.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     [header addSubview:title];
     if ((ExteriaSectionKind)[[info objectForKey:@"kind"] intValue] == ExteriaSectionRecent && [[info objectForKey:@"stickers"] count]) {
-        UIButton *clear = [UIButton buttonWithType:UIButtonTypeCustom];
+        UIButton *clear = ExteriaButton();
         clear.frame = CGRectMake(header.bounds.size.width - 50, 0, 50, HEADER_HEIGHT);
         clear.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
         [clear setImage:ExteriaSymbolImage(ExteriaSymbolClose, 16, ExteriaColorSecondary()) forState:UIControlStateNormal];

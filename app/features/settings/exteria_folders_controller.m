@@ -106,7 +106,7 @@ static exteria_peer_ref dialog_peer(ExteriaDialog *dialog) {
     _text.text = _initialTitle;
     _text.customEmojiEntities = _entities;
     [_card addSubview:_text];
-    _emojiButton = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _emojiButton = [ExteriaButton() retain];
     [_emojiButton setTitle:NSLocalizedString(@"folders.emoji", nil) forState:UIControlStateNormal];
     [_emojiButton setTitleColor:ExteriaColorAccent() forState:UIControlStateNormal];
     [_emojiButton addTarget:self action:@selector(showEmoji) forControlEvents:UIControlEventTouchUpInside];

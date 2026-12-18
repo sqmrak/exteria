@@ -1,3 +1,4 @@
+#import "exteria_loading_indicator.h"
 #import "exteria_translate_sheet.h"
 
 #import <QuartzCore/QuartzCore.h>
@@ -63,7 +64,7 @@
     UILabel *_title;
     UIButton *_language;
     UIScrollView *_body;
-    UIActivityIndicatorView *_spinner;
+    ExteriaActivityIndicator *_spinner;
     UILabel *_status;
     ExteriaTranslateTextView *_translatedView;
     UILabel *_originalCaption;
@@ -157,7 +158,7 @@
 }
 
 - (UIButton *)pillWithTitle:(NSString *)title fill:(UIColor *)fill color:(UIColor *)color action:(SEL)action {
-    UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+    UIButton *button = ExteriaButton();
     button.backgroundColor = fill;
     button.layer.cornerRadius = 12;
     button.titleLabel.font = ExteriaFontSemibold(16);
@@ -182,7 +183,7 @@
     _title = [[self labelWithFont:ExteriaFontSemibold(18) color:ExteriaColorTitle()] retain];
     _title.text = NSLocalizedString(@"tr.sheet.title", nil);
     [_card addSubview:_title];
-    _language = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _language = [ExteriaButton() retain];
     _language.titleLabel.font = ExteriaFontMedium(15);
     [_language setTitleColor:ExteriaColorAccent() forState:UIControlStateNormal];
     [_language addTarget:self action:@selector(chooseLanguage) forControlEvents:UIControlEventTouchUpInside];
@@ -206,12 +207,12 @@
     [_body addSubview:_originalCaption];
     _originalView = [[ExteriaTranslateTextView alloc] init];
     [_body addSubview:_originalView];
-    _spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:ExteriaThemeIsDark() ? UIActivityIndicatorViewStyleWhite : UIActivityIndicatorViewStyleGray];
+    _spinner = [[ExteriaActivityIndicator alloc] initWithActivityIndicatorStyle:ExteriaThemeIsDark() ? UIActivityIndicatorViewStyleWhite : UIActivityIndicatorViewStyleGray];
     [_card addSubview:_spinner];
     _status = [[self labelWithFont:ExteriaFontRegular(15) color:ExteriaColorSecondary()] retain];
     _status.numberOfLines = 0;
     [_card addSubview:_status];
-    _toggle = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _toggle = [ExteriaButton() retain];
     _toggle.titleLabel.font = ExteriaFontMedium(14);
     [_toggle setTitleColor:ExteriaColorAccent() forState:UIControlStateNormal];
     [_toggle addTarget:self action:@selector(toggleOriginal) forControlEvents:UIControlEventTouchUpInside];
@@ -306,7 +307,7 @@
         _spinner.frame = CGRectMake(PAD, headerHeight + 6, 24, 24);
         _status.frame = CGRectMake(PAD + (waiting ? 34 : 0), headerHeight + 6, inner - (waiting ? 34 : 0), contentHeight);
     } else {
-        _spinner.hidden = YES;
+        [_spinner stopAnimating];
         _status.hidden = YES;
     }
     _status.hidden = _result != nil;

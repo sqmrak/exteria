@@ -34,7 +34,7 @@
     [_card addSubview:_picker];
     NSString *titles[2] = {NSLocalizedString(@"picker.cancel", nil), NSLocalizedString(@"tr.ok", nil)};
     for (int i = 0; i < 2; ++i) {
-        UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+        UIButton *button = ExteriaButton();
         button.tag = i;
         [button setTitle:titles[i] forState:UIControlStateNormal];
         [button setTitleColor:ExteriaColorAccent() forState:UIControlStateNormal];

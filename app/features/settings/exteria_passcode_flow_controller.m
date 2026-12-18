@@ -49,7 +49,7 @@
     ExteriaPasscodeFlowController *flow = self;
     _entry.submit = ^(NSString *code) { [flow codeEntered:code]; };
     [root addSubview:_entry];
-    _cancel = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _cancel = [ExteriaButton() retain];
     [_cancel setTitle:NSLocalizedString(@"passcode.cancel", nil) forState:UIControlStateNormal];
     [_cancel setTitleColor:ExteriaColorAccent() forState:UIControlStateNormal];
     _cancel.titleLabel.font = ExteriaFontRegular(17);
@@ -64,7 +64,7 @@
     }
     [root addSubview:_cancel];
     if (_mode == ExteriaPasscodeFlowSetup) {
-        _options = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+        _options = [ExteriaButton() retain];
         [_options setTitleColor:ExteriaColorAccent() forState:UIControlStateNormal];
         _options.titleLabel.font = ExteriaFontRegular(16);
         _options.frame = CGRectMake(self.view.bounds.size.width - 188, 22, 180, 44);

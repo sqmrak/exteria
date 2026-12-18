@@ -1,3 +1,4 @@
+#import "exteria_circular_indicator.h"
 #import "exteria_loading_indicator.h"
 
 #import <QuartzCore/QuartzCore.h>
@@ -149,7 +150,7 @@ static UIBezierPath *rounded_star(NSUInteger lobes, CGFloat rounding, CGFloat ro
     return rounded_polygon(vertices, lobes * 2);
 }
 
-/* Vertices and corner radii follow the seven loading shapes in MaterialShapes.kt. */
+/* the seven outlines use the vertices and corner radii from MaterialShapes.kt */
 static NSArray *loading_shapes(void) {
     const MaterialVertex softBurst[] = {{0.193, 0.277, 0.053}, {0.176, 0.055, 0.053}};
     const MaterialVertex pentagon[] = {{0.500, -0.009, 0.172}, {1.030, 0.365, 0.164}, {0.828, 0.970, 0.169}};
@@ -196,7 +197,7 @@ static const CGFloat (*shape_radii(void))[SHAPE_SAMPLES] {
     NSUInteger step = (NSUInteger)(elapsed / MORPH_INTERVAL);
     NSUInteger from = step % SHAPE_COUNT, to = (from + 1) % SHAPE_COUNT;
     double time = fmod(elapsed, MORPH_INTERVAL);
-    // Material's spring uses damping ratio 0.6 and stiffness 200.
+    /* the loading shapes use the Material spring with damping ratio 0.6 and stiffness 200 */
     double omega = sqrt(200.0);
     double spring = 1 - exp(-0.6 * omega * time) * (cos(0.8 * omega * time) + 0.75 * sin(0.8 * omega * time));
     CGFloat blend = (CGFloat)MIN(1, MAX(0, spring));
@@ -220,6 +221,71 @@ static const CGFloat (*shape_radii(void))[SHAPE_SAMPLES] {
     [path closePath];
     [ExteriaColorAccent() setFill];
     [path fill];
+}
+
+@end
+
+@implementation ExteriaActivityIndicator {
+    UIView *_indicator;
+    UIActivityIndicatorView *_system;
+    BOOL _animating;
+    BOOL _hidesWhenStopped;
+}
+
+@synthesize animating = _animating;
+@synthesize hidesWhenStopped = _hidesWhenStopped;
+
+- (id)initWithActivityIndicatorStyle:(UIActivityIndicatorViewStyle)style {
+    BOOL large = style == UIActivityIndicatorViewStyleWhiteLarge;
+    CGFloat side = large ? 37 : 20;
+    self = [super initWithFrame:CGRectMake(0, 0, side, side)];
+    if (!self) return nil;
+    self.userInteractionEnabled = NO;
+    if (ExteriaThemeIsClassic() || ExteriaThemeIsApple()) {
+        _system = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:style];
+        _system.hidesWhenStopped = NO;
+        _indicator = _system;
+    } else if (large) {
+        ExteriaLoadingIndicator *loading = [[ExteriaLoadingIndicator alloc] initWithFrame:self.bounds];
+        loading.contained = YES;
+        _indicator = loading;
+    } else {
+        ExteriaCircularIndicator *circle = [[ExteriaCircularIndicator alloc] initWithFrame:self.bounds];
+        circle.strokeWidth = 2.5;
+        circle.indeterminate = YES;
+        if (style == UIActivityIndicatorViewStyleWhite) circle.indicatorColor = [UIColor whiteColor];
+        _indicator = circle;
+    }
+    _indicator.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    self.hidesWhenStopped = YES;
+    return self;
+}
+
+- (void)dealloc {
+    [_indicator release];
+    [super dealloc];
+}
+
+- (void)setHidesWhenStopped:(BOOL)hide {
+    _hidesWhenStopped = hide;
+    if (!_animating) self.hidden = hide;
+}
+
+- (void)startAnimating {
+    self.hidden = NO;
+    if (_animating) return;
+    _animating = YES;
+    _indicator.frame = self.bounds;
+    [self addSubview:_indicator];
+    [_system startAnimating];
+}
+
+- (void)stopAnimating {
+    _animating = NO;
+    [_system stopAnimating];
+    /* a hidden parent still leaves the child's display link on the run loop */
+    [_indicator removeFromSuperview];
+    self.hidden = _hidesWhenStopped;
 }
 
 @end

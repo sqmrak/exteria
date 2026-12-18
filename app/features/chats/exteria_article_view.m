@@ -94,8 +94,8 @@
     _title.textAlignment = ExteriaTextAlignmentCenter;
     _title.text = document.pageURL ? [[NSURL URLWithString:document.pageURL] host] : NSLocalizedString(@"article.title", nil);
     [_bar addSubview:_title];
-    _close = [UIButton buttonWithType:UIButtonTypeCustom];
-    _size = [UIButton buttonWithType:UIButtonTypeCustom];
+    _close = ExteriaButton();
+    _size = ExteriaButton();
     [_close setTitle:NSLocalizedString(@"story.close", nil) forState:UIControlStateNormal];
     [_size setTitle:@"Aa" forState:UIControlStateNormal];
     [_close addTarget:self action:@selector(close) forControlEvents:UIControlEventTouchUpInside];

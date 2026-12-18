@@ -1,3 +1,4 @@
+#import "exteria_loading_indicator.h"
 #import "exteria_video_editor.h"
 #import "exteria_apple_surface.h"
 #import "exteria_alert_view.h"
@@ -45,7 +46,7 @@
     ExteriaEditorButton *_mirror;
     ExteriaEditorButton *_cropButton;
     UILabel *_length;
-    UIActivityIndicatorView *_spinner;
+    ExteriaActivityIndicator *_spinner;
     CADisplayLink *_link;
     double _duration;
     double _start;
@@ -161,7 +162,7 @@
     _rotate = [self tool:ExteriaSymbolRotate title:@"media.rotate" action:@selector(rotate)];
     _mirror = [self tool:ExteriaSymbolMirror title:@"media.flip" action:@selector(mirror)];
     _cropButton = [self tool:ExteriaSymbolCrop title:@"video.crop.original" action:@selector(crop)];
-    _spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleWhiteLarge];
+    _spinner = [[ExteriaActivityIndicator alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleWhiteLarge];
     _spinner.hidesWhenStopped = YES; [self.view addSubview:_spinner]; [_spinner startAnimating];
     _top.alpha = 0; _bottom.alpha = 0; _playBadge.alpha = 0;
     [self updateControls];

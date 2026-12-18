@@ -184,7 +184,7 @@ static void ExteriaMenuSkin(UIView *view, CGFloat radius) {
         _headerLabel.text = _headerText;
         _headerMark.image = ExteriaCheckImage(_headerRead, 18, ExteriaMenuText());
         if (_headerHandler && _headerView.subviews.count < 3) {
-            UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+            UIButton *button = ExteriaButton();
             button.frame = _headerView.bounds;
             button.accessibilityLabel = _headerText;
             [button addTarget:self action:@selector(headerTapped) forControlEvents:UIControlEventTouchUpInside];
@@ -258,7 +258,7 @@ static void ExteriaMenuSkin(UIView *view, CGFloat radius) {
 }
 
 - (UIButton *)rowForItem:(ExteriaMenuItem *)item width:(CGFloat)width {
-    UIButton *row = [UIButton buttonWithType:UIButtonTypeCustom];
+    UIButton *row = ExteriaButton();
     BOOL apple = ExteriaThemeIsApple();
     CGFloat height = apple ? 44 : ROW_HEIGHT;
     if (apple) {
@@ -334,7 +334,7 @@ static void ExteriaMenuSkin(UIView *view, CGFloat radius) {
     label.adjustsFontSizeToFitWidth = YES;
     [header addSubview:label];
     if (action) {
-        UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+        UIButton *button = ExteriaButton();
         button.frame = header.bounds;
         button.accessibilityLabel = text;
         [button addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
@@ -408,7 +408,7 @@ static void ExteriaMenuSkin(UIView *view, CGFloat radius) {
         CGFloat each = width / (CGFloat)_icons.count;
         for (NSUInteger i = 0; i < _icons.count; ++i) {
             ExteriaMenuItem *item = [_icons objectAtIndex:i];
-            UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+            UIButton *button = ExteriaButton();
             button.frame = CGRectMake(each * (CGFloat)i, y, each, ICON_ROW_HEIGHT);
             button.tag = (NSInteger)item.tag;
             button.accessibilityLabel = item.title;
@@ -512,7 +512,7 @@ static void ExteriaMenuSkin(UIView *view, CGFloat radius) {
     }
     for (NSUInteger i = 0; i < shown; ++i) {
         ExteriaReaction *reaction = [_reactions objectAtIndex:i];
-        UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+        UIButton *button = ExteriaButton();
         button.frame = CGRectMake(PILL_PAD + (CGFloat)i * pitch, (PILL_HEIGHT - pitch) / 2, pitch, pitch);
         button.tag = (NSInteger)i;
         button.layer.cornerRadius = pitch / 2;
@@ -534,7 +534,7 @@ static void ExteriaMenuSkin(UIView *view, CGFloat radius) {
         [pill addSubview:button];
         [self playAppearOfReaction:reaction inButton:button label:label];
     }
-    UIButton *more = [UIButton buttonWithType:UIButtonTypeCustom];
+    UIButton *more = ExteriaButton();
     more.frame = CGRectMake(width - PILL_PAD - arrow, (PILL_HEIGHT - arrow) / 2, arrow, arrow);
     more.layer.cornerRadius = arrow / 2;
     more.backgroundColor = ExteriaMenuCharcoal() ? [UIColor colorWithWhite:1 alpha:0.18] : (ExteriaMenuClassic() ? [UIColor colorWithWhite:0 alpha:0.1] : [UIColor colorWithWhite:0.5 alpha:0.3]);

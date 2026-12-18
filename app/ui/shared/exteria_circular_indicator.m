@@ -95,7 +95,7 @@ static const CGFloat ExteriaCircularMaximum = 0.87;
 
 - (CGFloat)displayProgressAt:(CFTimeInterval)now {
     if (!_animatingProgress || ExteriaReduceMotionEnabled()) return _progress;
-    // Compose's critically damped progress spring uses unit mass and stiffness 50.
+    /* the progress spring in Compose has unit mass and stiffness 50 */
     double phase = sqrt(50.0) * MAX(0, now - _progressStart);
     CGFloat remainder = (_progressFrom - _progress) * (1 + phase) * exp(-phase);
     if (fabs(remainder) <= 0.001) {
@@ -162,7 +162,7 @@ static const CGFloat ExteriaCircularMaximum = 0.87;
 }
 
 static CGFloat standard_easing(CGFloat x) {
-    // Solve the Material standard cubic Bézier (0.2, 0, 0, 1) by its x coordinate.
+    /* solve the Material standard cubic Bézier (0.2, 0, 0, 1) by its x coordinate */
     CGFloat lo = 0, hi = 1;
     for (NSUInteger i = 0; i < 18; ++i) {
         CGFloat t = (lo + hi) / 2;
