@@ -339,7 +339,7 @@ static NSArray *ExteriaSearchMarks(NSString *text, NSString *words) {
     root.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     self.view = root;
 
-    if (ExteriaThemeIsApple()) {
+    if (!ExteriaThemeIsClassic()) {
         _field = [[ExteriaSearchField fieldWithPlaceholder:NSLocalizedString(@"chats.search", nil) height:FIELD_HEIGHT] retain];
     } else {
         _field = [[UITextField alloc] init];

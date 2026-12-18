@@ -220,7 +220,7 @@ static UIButton *ExteriaContactsBarButton(ExteriaSymbol symbol, id target, SEL a
     if (!_creationMenu) [self configureBar];
     UIView *header = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, 320, SEARCH_HEIGHT)] autorelease];
     header.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-    if (_apple) {
+    if (!ExteriaThemeIsClassic()) {
         _search = [[ExteriaSearchField fieldWithPlaceholder:NSLocalizedString(@"contacts.search", nil) height:36] retain];
     } else {
         _search = [[ExteriaContactsSearchField alloc] init];

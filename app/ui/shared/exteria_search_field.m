@@ -17,11 +17,13 @@ static const CGFloat ExteriaSearchIconWidth = 38.0;
     ExteriaSearchField *field = [[[ExteriaSearchField alloc] init] autorelease];
     field.contentVerticalAlignment = UIControlContentVerticalAlignmentCenter;
     BOOL apple = ExteriaThemeIsApple();
+    BOOL material = ExteriaThemeIsMaterial();
+    if (apple || material) field.keyboardAppearance = ExteriaThemeIsDark() ? UIKeyboardAppearanceAlert : UIKeyboardAppearanceDefault;
     if (apple) {
         ExteriaAppleSurface(field, height / 2);
-        field.keyboardAppearance = ExteriaThemeIsDark() ? UIKeyboardAppearanceAlert : UIKeyboardAppearanceDefault;
     } else {
-        field.backgroundColor = ExteriaImportedThemeColor("root.searchBar.inputFill") ?: ExteriaColorField();
+        UIColor *surface = material ? ExteriaMixedColor(ExteriaColorCard(), ExteriaColorTitle(), 0.08) : ExteriaColorField();
+        field.backgroundColor = ExteriaImportedThemeColor("root.searchBar.inputFill") ?: surface;
         field.layer.cornerRadius = height / 2;
     }
     field.placeholder = placeholder;
@@ -30,7 +32,7 @@ static const CGFloat ExteriaSearchIconWidth = 38.0;
     field.autocorrectionType = UITextAutocorrectionTypeNo;
     field.clearButtonMode = UITextFieldViewModeWhileEditing;
     UIColor *ink = ExteriaImportedThemeColor("root.searchBar.inputIcon") ?: ExteriaColorMuted();
-    UIImage *icon = apple ? ExteriaTintedAssetImage(@"apple-list-search", 14, ink) : ExteriaSymbolImage(ExteriaSymbolMagnifier, 16, ink);
+    UIImage *icon = apple ? ExteriaTintedAssetImage(@"apple-list-search", 14, ink) : ExteriaSymbolImage(ExteriaSymbolMagnifier, material ? MIN(24, height - 10) : 16, ink);
     UIImageView *glass = [[[UIImageView alloc] initWithImage:icon] autorelease];
     glass.contentMode = UIViewContentModeCenter;
     glass.frame = CGRectMake(0, 0, ExteriaSearchIconWidth, height);
@@ -41,7 +43,7 @@ static const CGFloat ExteriaSearchIconWidth = 38.0;
 
 + (UITextField *)listFieldWithPlaceholder:(NSString *)placeholder {
     UITextField *field;
-    if (ExteriaThemeIsApple()) {
+    if (!ExteriaThemeIsClassic()) {
         field = [self fieldWithPlaceholder:placeholder height:36];
     } else {
         field = [[[ExteriaCenteredHintField alloc] init] autorelease];
@@ -62,8 +64,17 @@ static const CGFloat ExteriaSearchIconWidth = 38.0;
     return field;
 }
 
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    if (ExteriaThemeIsMaterial()) self.layer.cornerRadius = self.bounds.size.height / 2;
+}
+
+- (CGFloat)iconWidth {
+    return ExteriaThemeIsMaterial() ? 48 : ExteriaSearchIconWidth;
+}
+
 - (CGRect)textRectForBounds:(CGRect)bounds {
-    return CGRectMake(ExteriaSearchIconWidth, 0, MAX(0, bounds.size.width - ExteriaSearchIconWidth - 30), bounds.size.height);
+    return CGRectMake([self iconWidth], 0, MAX(0, bounds.size.width - [self iconWidth] - 30), bounds.size.height);
 }
 
 - (CGRect)editingRectForBounds:(CGRect)bounds {
@@ -83,7 +94,7 @@ static const CGFloat ExteriaSearchIconWidth = 38.0;
 }
 
 - (CGRect)leftViewRectForBounds:(CGRect)bounds {
-    return CGRectMake(0, 0, ExteriaSearchIconWidth, bounds.size.height);
+    return CGRectMake(0, 0, [self iconWidth], bounds.size.height);
 }
 
 - (CGRect)clearButtonRectForBounds:(CGRect)bounds {
