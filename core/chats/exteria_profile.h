@@ -145,8 +145,7 @@ exteria_status exteria_profile_video_request(exteria_arena *arena, exteria_tl_va
 
 /* contacts.updateContactNote: the note is plain text without entities, empty to take it off; a user needs a hash, and a note of EXTERIA_CONTACT_NOTE_MAX bytes or more is EXTERIA_E_ARG */
 exteria_status exteria_contact_note_request(exteria_arena *arena, const exteria_peer_ref *user, const char *note, exteria_tl_value **out);
-/* photos.uploadContactProfilePhoto for a file already uploaded: suggest sends it to the contact as a proposal for their own photo; without it the photo is set for
-   this contact on the account's side only */
+/* telegram requires one action: save a private photo or suggest it to the contact */
 exteria_status exteria_contact_photo_request(exteria_arena *arena, const exteria_peer_ref *user, exteria_tl_value *file, int suggest, exteria_tl_value **out);
 /* the same call with the save flag and no file, which takes away the photo the account set for the contact, so the contact's own photo shows again */
 exteria_status exteria_contact_photo_reset_request(exteria_arena *arena, const exteria_peer_ref *user, exteria_tl_value **out);

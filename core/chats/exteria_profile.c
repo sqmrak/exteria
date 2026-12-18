@@ -748,7 +748,7 @@ exteria_status exteria_contact_photo_request(exteria_arena *arena, const exteria
     if (!request) return EXTERIA_E_NOMEM;
     status = exteria_tl_set(request, "user_id", input);
     if (status == EXTERIA_OK) status = exteria_tl_set(request, "file", file);
-    if (status == EXTERIA_OK && suggest) status = exteria_tl_set_flag(request, "suggest");
+    if (status == EXTERIA_OK) status = exteria_tl_set_flag(request, suggest ? "suggest" : "save");
     if (status == EXTERIA_OK) *out = request;
     return status;
 }

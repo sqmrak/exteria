@@ -268,7 +268,7 @@ static void test_contact_note_photo(void) {
     CHECK_EQ_INT(exteria_contact_note_request(&arena, &contact, big, &request), EXTERIA_E_ARG);
     /* a photo for the contact: set on the account's side, or suggested to them with the suggest flag */
     CHECK_EQ_INT(exteria_contact_photo_request(&arena, &contact, file, 0, &request), EXTERIA_OK);
-    CHECK(exteria_tl_has(request, "file") && !exteria_tl_has(request, "suggest") && !exteria_tl_has(request, "save"));
+    CHECK(exteria_tl_has(request, "file") && !exteria_tl_has(request, "suggest") && exteria_tl_has(request, "save"));
     roundtrip(request, EXTERIA_TL_ID_photos_uploadContactProfilePhoto);
     CHECK_EQ_INT(exteria_contact_photo_request(&arena, &contact, file, 1, &request), EXTERIA_OK);
     CHECK(exteria_tl_has(request, "file") && exteria_tl_has(request, "suggest") && !exteria_tl_has(request, "save"));
