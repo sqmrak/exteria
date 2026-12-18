@@ -635,7 +635,7 @@ static UIColor *ExteriaDarkenedBackdrop(uint32_t rgb) {
         [NSArray arrayWithObjects:NSLocalizedString(@"contact.note.caption", nil), user.note ? user.note : @"", nil],
         [NSArray arrayWithObjects:NSLocalizedString(@"profile.birthday", nil), birthday, nil], nil];
     [infoRows addObjectsFromArray:ExteriaIdentityRows(person.userId, person.photo)];
-    [_details configure:user];
+    [_details configure:user balanceLoaded:^{ [self layoutHead]; }];
     [_details insertHoursInRows:infoRows inlineRange:NO];
     [_info setRows:infoRows];
     /* the line under the name tells that the photo is the person's own pick once the profile says so */

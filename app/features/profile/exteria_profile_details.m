@@ -1,3 +1,4 @@
+#import "exteria_toggle.h"
 #import "exteria_profile_details.h"
 #import <QuartzCore/QuartzCore.h>
 #import "exteria_theme.h"
@@ -167,7 +168,10 @@ static NSString *day_text(const exteria_work_hours *hours, int day, int offset, 
 }
 
 - (void)history:(NSArray *)rows error:(NSString *)error {
-    if (error || !rows.count) _body.text = error ?: NSLocalizedString(@"gram.nohistory", nil);
+    if (error) {
+        NSLog(@"exteria: wallet history unavailable: %@", error);
+        _body.text = NSLocalizedString(@"gram.history.error", nil);
+    } else if (!rows.count) _body.text = NSLocalizedString(@"gram.nohistory", nil);
     else {
         NSDateFormatter *formatter = [[[NSDateFormatter alloc] init] autorelease];
         formatter.dateStyle = NSDateFormatterShortStyle;
@@ -400,8 +404,10 @@ static NSString *day_text(const exteria_work_hours *hours, int day, int offset, 
         if (!sheet.window || sheet->_receive.hidden || !sheet->_receive.userInteractionEnabled) return;
         NSString *choice = ExteriaBrowserChoice();
         if ([choice isEqualToString:@"exteria"]) choice = @"safari";
-        if (error || !ExteriaBrowserOpenExternal(url, choice))
-            ExteriaGiftAlert(NSLocalizedString(@"gram.wallet", nil), error ?: NSLocalizedString(@"gram.unavailable", nil));
+        if (error || !ExteriaBrowserOpenExternal(url, choice)) {
+            NSLog(@"exteria: gram purchase failed: %@", error ?: @"cannot open provider");
+            ExteriaGiftAlert(NSLocalizedString(@"gram.wallet", nil), NSLocalizedString(@"gram.unavailable", nil));
+        }
     }];
 }
 
@@ -595,7 +601,7 @@ static NSString *day_text(const exteria_work_hours *hours, int day, int offset, 
     _gram.layer.borderColor = ExteriaColorHairline().CGColor;
     _gram.layer.borderWidth = ExteriaThemeIsClassic() ? 1 : 0;
     _gram.contentEdgeInsets = UIEdgeInsetsMake(0, 9, 0, 9);
-    [self configure:nil];
+    [self configure:nil balanceLoaded:nil];
     return self;
 }
 
@@ -608,19 +614,18 @@ static NSString *day_text(const exteria_work_hours *hours, int day, int offset, 
 }
 
 - (void)updateBalance {
-    NSString *title = _wallet.address[0] ? [NSString stringWithFormat:NSLocalizedString(@"gram.balance", nil), gram_number(exteria_gram_display_balance(_wallet.balance))] :
-        NSLocalizedString(@"gram.wallet", nil);
+    self.hidden = !_wallet.address[0];
+    if (self.hidden) return;
+    NSString *title = [NSString stringWithFormat:NSLocalizedString(@"gram.balance", nil), gram_number(exteria_gram_display_balance(_wallet.balance))];
     [_gram setTitle:title forState:UIControlStateNormal];
 }
 
-- (void)configure:(ExteriaFullUser *)user {
+- (void)configure:(ExteriaFullUser *)user balanceLoaded:(void (^)(void))loaded {
     NSUInteger generation = ++_generation;
     [_owner release];
     _owner = [user.person.name copy];
-    _gram.enabled = YES;
     _hours = user ? user.hours : (exteria_work_hours){0};
     _wallet = user ? user.wallet : (exteria_wallet){0};
-    self.hidden = !_own && !_wallet.address[0];
     [self updateBalance];
     if (!_own || !user || _wallet.address[0]) return;
     /* a private wallet is absent from the public profile even for its owner */
@@ -634,6 +639,7 @@ static NSString *day_text(const exteria_work_hours *hours, int day, int offset, 
         }
         details->_wallet = wallet;
         [details updateBalance];
+        if (wallet.address[0] && loaded) loaded();
     }];
 }
 
@@ -676,35 +682,11 @@ static NSString *day_text(const exteria_work_hours *hours, int day, int offset, 
     [sheet showFrom:source];
 }
 
-- (void)presentWallet:(exteria_wallet)wallet error:(NSString *)error {
-    _gram.enabled = YES;
-    if (!self.window) return;
-    if (error) {
-        ExteriaGiftAlert(NSLocalizedString(@"gram.wallet", nil), error);
-        return;
-    }
-    ExteriaDetailSheet *sheet = [[[ExteriaDetailSheet alloc] initWithFrame:CGRectZero] autorelease];
-    [sheet showWallet:wallet session:_session own:_own owner:_owner];
-    [sheet showFrom:_gram];
-}
-
 - (void)wallet {
-    if (_wallet.address[0]) {
-        [self presentWallet:_wallet error:nil];
-        return;
-    }
-    _gram.enabled = NO;
-    NSUInteger generation = ++_generation;
-    ExteriaWeakReference *weak = _weak;
-    [_session loadGramWallet:^(exteria_wallet wallet, NSString *error) {
-        ExteriaProfileDetails *details = weak.target;
-        if (!details || details->_generation != generation) return;
-        if (!error) {
-            details->_wallet = wallet;
-            [details updateBalance];
-        }
-        [details presentWallet:wallet error:error];
-    }];
+    if (!self.window || !_wallet.address[0]) return;
+    ExteriaDetailSheet *sheet = [[[ExteriaDetailSheet alloc] initWithFrame:CGRectZero] autorelease];
+    [sheet showWallet:_wallet session:_session own:_own owner:_owner];
+    [sheet showFrom:_gram];
 }
 @end
 
@@ -713,7 +695,7 @@ static NSString *day_text(const exteria_work_hours *hours, int day, int offset, 
 
 @implementation ExteriaHoursController {
     UIScrollView *_scroll;
-    UISwitch *_enabled;
+    ExteriaToggle *_enabled;
     UILabel *_hint;
     UILabel *_names[8];
     UITextField *_fields[8];
@@ -741,7 +723,7 @@ static NSString *day_text(const exteria_work_hours *hours, int day, int offset, 
     [self setActionTitle:NSLocalizedString(@"profile.edit.save", nil) handler:^{ [owner save]; }];
     _scroll = [[[UIScrollView alloc] init] autorelease];
     [root addSubview:_scroll];
-    _enabled = [[[UISwitch alloc] init] autorelease];
+    _enabled = [[[ExteriaToggle alloc] init] autorelease];
     _enabled.on = _hours.zone[0] != 0;
     _enabled.accessibilityLabel = self.screenTitle;
     [_enabled addTarget:self action:@selector(toggle) forControlEvents:UIControlEventValueChanged];
@@ -787,7 +769,8 @@ static NSString *day_text(const exteria_work_hours *hours, int day, int offset, 
     _scroll.frame = body;
     CGFloat width = MIN(480, body.size.width - 32);
     CGFloat x = floor((body.size.width - width) / 2);
-    _enabled.frame = CGRectMake(x, 12, _enabled.bounds.size.width, _enabled.bounds.size.height);
+    CGSize toggle = [ExteriaToggle controlSize];
+    _enabled.frame = CGRectMake(x, 12, toggle.width, toggle.height);
     CGFloat left = CGRectGetMaxX(_enabled.frame) + 12;
     CGFloat room = x + width - left;
     _hint.frame = CGRectMake(left, 10, room, ceil([_hint sizeThatFits:CGSizeMake(room, 250)].height));

@@ -704,7 +704,7 @@ static UIFont *ExteriaClassicInfoCaptionFont(void) { return [UIFont systemFontOf
             return;
         }
         [_full release];
-        [_details configure:user];
+        [_details configure:user balanceLoaded:^{ [self fitHeader]; }];
         _full = [user retain];
         _hero.publicPhoto = user.publicPhoto;
         _ratingBadge.hidden = !user.hasRating;

@@ -648,6 +648,13 @@ static void test_hours_wallet(void) {
     set(hours, "weekly_open", vec_of(&shift, 1));
     CHECK_EQ_INT(exteria_tl_set_i32(&arena, shift, "start_minute", 10020), EXTERIA_OK);
     CHECK_EQ_INT(exteria_tl_set_i32(&arena, shift, "end_minute", 10140), EXTERIA_OK);
+    CHECK_EQ_INT(exteria_full_user_parse(answer, &full), EXTERIA_OK);
+    CHECK(!full.wallet.address[0]);
+    exteria_tl_value *private_wallet = obj("walletState");
+    str(private_wallet, "address", "EQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAM9c");
+    CHECK_EQ_INT(exteria_tl_set_i64(&arena, private_wallet, "balance", 0), EXTERIA_OK);
+    CHECK_EQ_INT(exteria_wallet_parse(private_wallet, &full.wallet), EXTERIA_OK);
+    CHECK(full.wallet.address[0] && full.wallet.balance == 0);
     set(inner, "wallet_card", card);
     str(card, "address", "EQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAM9c");
     CHECK_EQ_INT(exteria_tl_set_i64(&arena, card, "balance", 12345678901LL), EXTERIA_OK);

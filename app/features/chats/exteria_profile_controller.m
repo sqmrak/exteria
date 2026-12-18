@@ -517,7 +517,7 @@ static UILabel *ExteriaProfileLabel(UIColor *color, UIFont *font, NSInteger alig
             return;
         }
         [_full release];
-        [_details configure:user];
+        [_details configure:user balanceLoaded:^{ [self layoutHead]; }];
         _full = [user retain];
         [_about release];
         _about = [user.about copy];

@@ -3,7 +3,7 @@
 
 @interface ExteriaProfileDetails : UIView
 - (id)initWithSession:(ExteriaSession *)session own:(BOOL)own;
-- (void)configure:(ExteriaFullUser *)user;
+- (void)configure:(ExteriaFullUser *)user balanceLoaded:(void (^)(void))loaded;
 - (CGFloat)layoutMusic:(UIControl *)music x:(CGFloat)x y:(CGFloat)y width:(CGFloat)width;
 - (void)insertHoursInRows:(NSMutableArray *)rows inlineRange:(BOOL)inlineRange;
 - (void)schedule:(UIView *)source;
