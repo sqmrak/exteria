@@ -1,3 +1,4 @@
+#import "exteria_animation.h"
 #import "exteria_md3_gallery.h"
 
 #import <QuartzCore/QuartzCore.h>
@@ -9,8 +10,6 @@ typedef enum { GalleryButtons, GalleryFabs, GallerySegments } GalleryExamples;
 @interface ExteriaMD3Button : UIButton {
     UIColor *_fill;
     UIColor *_ink;
-    CALayer *_rippleClip;
-    CALayer *_ripple;
     BOOL _hovered;
 }
 - (id)initWithTitle:(NSString *)title fill:(UIColor *)fill ink:(UIColor *)ink radius:(CGFloat)radius;
@@ -26,14 +25,6 @@ typedef enum { GalleryButtons, GalleryFabs, GallerySegments } GalleryExamples;
     self.titleLabel.font = ExteriaFontMedium(14);
     [self setTitle:title forState:UIControlStateNormal];
     [self setFill:fill ink:ink];
-    _rippleClip = [CALayer layer];
-    _rippleClip.masksToBounds = YES;
-    _rippleClip.cornerRadius = radius;
-    _ripple = [CALayer layer];
-    _ripple.opacity = 0;
-    [_rippleClip addSublayer:_ripple];
-    [self.layer insertSublayer:_rippleClip atIndex:0];
-
     Class hoverClass = NSClassFromString(@"UIHoverGestureRecognizer");
     if (hoverClass) {
         UIGestureRecognizer *hover = [[[hoverClass alloc] initWithTarget:self action:@selector(hoverChanged:)] autorelease];
@@ -73,42 +64,9 @@ typedef enum { GalleryButtons, GalleryFabs, GallerySegments } GalleryExamples;
     [self updateFill];
 }
 
-- (void)layoutSubviews {
-    [super layoutSubviews];
-    [CATransaction begin];
-    [CATransaction setDisableActions:YES];
-    _rippleClip.frame = self.bounds;
-    [CATransaction commit];
-}
-
 - (BOOL)beginTrackingWithTouch:(UITouch *)touch withEvent:(UIEvent *)event {
     if (![super beginTrackingWithTouch:touch withEvent:event]) return NO;
-    CGPoint point = [touch locationInView:self];
-    CGFloat x = MAX(point.x, CGRectGetWidth(self.bounds) - point.x);
-    CGFloat y = MAX(point.y, CGRectGetHeight(self.bounds) - point.y);
-    CGFloat radius = hypot(x, y);
-    [_ripple removeAllAnimations];
-    [CATransaction begin];
-    [CATransaction setDisableActions:YES];
-    _ripple.bounds = CGRectMake(0, 0, 2 * radius, 2 * radius);
-    _ripple.position = point;
-    _ripple.cornerRadius = radius;
-    _ripple.backgroundColor = _ink.CGColor;
-    [CATransaction commit];
-
-    CAKeyframeAnimation *fade = [CAKeyframeAnimation animationWithKeyPath:@"opacity"];
-    fade.values = @[@0.0, @0.12, @0.10, @0.0];
-    fade.keyTimes = @[@0.0, @0.12, @0.55, @1.0];
-    fade.duration = 0.45;
-    [_ripple addAnimation:fade forKey:@"ripple.opacity"];
-    if (!ExteriaReduceMotionEnabled()) {
-        CABasicAnimation *expand = [CABasicAnimation animationWithKeyPath:@"transform.scale"];
-        expand.fromValue = @0.08;
-        expand.toValue = @1.0;
-        expand.duration = 0.45;
-        expand.timingFunction = [CAMediaTimingFunction functionWithControlPoints:0.2f:0:0:1];
-        [_ripple addAnimation:expand forKey:@"ripple.scale"];
-    }
+    ExteriaMaterialRipple(self, [touch locationInView:self], _ink);
     return YES;
 }
 
@@ -139,7 +97,11 @@ typedef enum { GalleryButtons, GalleryFabs, GallerySegments } GalleryExamples;
     UIColor *primary = ExteriaColorAccent();
     UIColor *surface = ExteriaColorScreen();
     if (examples == GalleryButtons) {
-        NSArray *titles = @[@"Filled", @"Filled tonal", @"Outlined", @"Elevated", @"Text"];
+        NSArray *titles = @[NSLocalizedString(@"developer.gallery.filled", nil),
+            NSLocalizedString(@"developer.gallery.tonal", nil),
+            NSLocalizedString(@"developer.gallery.outlined", nil),
+            NSLocalizedString(@"developer.gallery.elevated", nil),
+            NSLocalizedString(@"developer.gallery.text", nil)];
         UIColor *surfaceContainerLow = ExteriaMixedColor(surface, ExteriaColorTitle(), 0.04);
         UIColor *onSurfaceVariant = ExteriaMixedColor(ExteriaColorTitle(), ExteriaColorSecondary(), 0.55);
         UIColor *outlineVariant = ExteriaMixedColor(surface, ExteriaColorSecondary(), 0.65);
@@ -157,10 +119,14 @@ typedef enum { GalleryButtons, GalleryFabs, GallerySegments } GalleryExamples;
             [buttons addObject:button];
         }
     } else if (examples == GalleryFabs) {
-        NSArray *labels = @[@"Small FAB", @"FAB", @"Medium FAB", @"Large FAB", @"Extended FAB"];
+        NSArray *labels = @[NSLocalizedString(@"developer.gallery.fab.small", nil),
+            NSLocalizedString(@"developer.gallery.fab", nil),
+            NSLocalizedString(@"developer.gallery.fab.medium", nil),
+            NSLocalizedString(@"developer.gallery.fab.large", nil),
+            NSLocalizedString(@"developer.gallery.fab.extended", nil)];
         const CGFloat radii[] = {12, 16, 20, 28, 16};
         for (NSUInteger index = 0; index < labels.count; ++index) {
-            ExteriaMD3Button *button = [self addButton:index == 4 ? @"＋  Extended" : @"＋"
+            ExteriaMD3Button *button = [self addButton:index == 4 ? [@"＋  " stringByAppendingString:NSLocalizedString(@"developer.gallery.extended", nil)] : @"＋"
                                                  fill:ExteriaMaterialPrimaryContainer() ink:ExteriaColorTitle()
                                                radius:radii[index] action:@selector(exampleTapped:)];
             button.accessibilityLabel = [labels objectAtIndex:index];
@@ -179,9 +145,16 @@ typedef enum { GalleryButtons, GalleryFabs, GallerySegments } GalleryExamples;
             [_segmentFrame.layer addSublayer:_dividers[i]];
         }
         [self addSubview:_segmentFrame];
-        for (NSString *title in @[@"Day", @"Week", @"Month", @"Inbox", @"Mentions", @"Archived"]) {
+        for (NSString *title in @[NSLocalizedString(@"developer.gallery.day", nil),
+            NSLocalizedString(@"developer.gallery.week", nil),
+            NSLocalizedString(@"developer.gallery.month", nil),
+            NSLocalizedString(@"developer.gallery.inbox", nil),
+            NSLocalizedString(@"developer.gallery.mentions", nil),
+            NSLocalizedString(@"developer.gallery.archived", nil)]) {
             NSUInteger index = buttons.count;
             UIButton *button = [self addButton:title fill:surface ink:ExteriaColorTitle() radius:0 action:@selector(segmentTapped:)];
+            button.accessibilityLabel = title;
+            button.titleLabel.adjustsFontSizeToFitWidth = YES;
             button.tag = index;
             [buttons addObject:button];
         }
@@ -277,13 +250,11 @@ typedef enum { GalleryButtons, GalleryFabs, GallerySegments } GalleryExamples;
 }
 
 - (void)updateSelection {
-    NSArray *titles = @[@"Day", @"Week", @"Month", @"Inbox", @"Mentions", @"Archived"];
     for (NSUInteger index = 0; index < _buttons.count; ++index) {
         ExteriaMD3Button *button = [_buttons objectAtIndex:index];
         BOOL selected = index < 3 ? index == _selectedSegment : index - 3 == _selectedListItem;
-        NSString *title = [titles objectAtIndex:index];
+        NSString *title = button.accessibilityLabel;
         [button setTitle:selected ? [@"✓  " stringByAppendingString:title] : title forState:UIControlStateNormal];
-        button.accessibilityLabel = title;
         button.accessibilityTraits = UIAccessibilityTraitButton | (selected ? UIAccessibilityTraitSelected : 0);
         UIColor *fill = selected ? ExteriaMaterialSecondaryContainer() : index < 3 ? ExteriaColorCard() : ExteriaColorField();
         [button setFill:fill ink:selected ? ExteriaMaterialOnSecondaryContainer() : ExteriaColorTitle()];

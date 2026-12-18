@@ -168,7 +168,7 @@ typedef enum { NoticeOffer, NoticeWorking, NoticeDone, NoticeHandedOff, NoticeFa
         [_secondary setTitle:NSLocalizedString(@"release.cancel", nil) forState:UIControlStateNormal];
     } else if (mode == NoticeDone) {
         _title.text = [NSString stringWithFormat:NSLocalizedString(@"release.updated", nil), _version];
-        _message.text = NSLocalizedString(@"release.restart.note", nil);
+        _message.text = NSLocalizedString(_preview ? @"developer.popup.release.done" : @"release.restart.note", nil);
         [_primary setTitle:NSLocalizedString(@"release.restart", nil) forState:UIControlStateNormal];
     } else if (mode == NoticeHandedOff) {
         _title.text = [NSString stringWithFormat:NSLocalizedString(@"release.handoff.title", nil), _version];
@@ -180,7 +180,6 @@ typedef enum { NoticeOffer, NoticeWorking, NoticeDone, NoticeHandedOff, NoticeFa
         [_primary setTitle:NSLocalizedString(@"release.retry", nil) forState:UIControlStateNormal];
         [_secondary setTitle:NSLocalizedString(@"release.open", nil) forState:UIControlStateNormal];
     }
-    if (_preview && mode == NoticeDone) _message.text = NSLocalizedString(@"devmenu.update.done", nil);
     [self setNeedsLayout];
 }
 - (void)layoutSubviews {

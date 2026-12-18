@@ -93,14 +93,6 @@ meow build
 
 built with [meow](https://github.com/sqmrak/meow), see `meow.toml`. needs `EXTERIA_TC EXTERIA_SDK_V7 EXTERIA_SDK_V64 EXTERIA_OPENSSL_V7 EXTERIA_OPENSSL_V64 EXTERIA_VIDEO_V7 EXTERIA_VIDEO_V64 EXTERIA_PYTHON_V7 EXTERIA_PYTHON_V64 EXTERIA_PYTHON_BUNDLE`, optional `EXTERIA_CRT_V7` (the `crt1.3.1.o` of the armv7 sdk when left out) and `MEOW_LDID` (the ldid of the toolchain when left out). api id and hash come from `local/credentials.env` (`EXTERIA_API_ID`, `EXTERIA_API_HASH`). output: `build/ios/Exteria-v<version>.ipa`, its `.sha256` and `build/ios/Exteria-v<version>.deb`.
 
-For a quick test IPA with both armv7 and arm64:
-
-```bash
-meow build ipa-minimal
-```
-
-This writes `build/ios/Exteria-v<version>-minimal.ipa`. Set the same toolchain, SDK, OpenSSL and Telegram API variables as above. Skip `scripts/build_python.sh` and `scripts/build_sticker_codecs.sh` and leave `EXTERIA_PYTHON_*` and `EXTERIA_VIDEO_*` unset. Python plugins, WebM video stickers, VP8 video calls and the FFmpeg FLAC fallback are unavailable in this build.
-
 - `meow build livecontainer`: builds `build/ios/Exteria-v<version>-livecontainer.ipa` with thin arm64 binaries for the app and share extension, for import and signing in LiveContainer
 - `meow doctor`: the toolchain and sdks meow found
 - `meow build check-symbols`: imports of the armv7 slice against the ios 5 runtime, needs `EXTERIA_SDK_V5`
