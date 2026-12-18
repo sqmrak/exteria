@@ -64,6 +64,7 @@ extern NSString *const ExteriaSpoilerTarget;
 
 /* text under a spoiler is covered until this is set; the cover is drawn, not laid out, so setting it needs only a redraw */
 @property (nonatomic, readonly) BOOL hasSpoilers;
+- (void)appendSpoilerRects:(NSMutableArray *)rects atPoint:(CGPoint)origin;
 @property (nonatomic, assign) BOOL spoilersRevealed;
 
 /* draws with the top left corner of the text box at origin, in the current UIKit context */

@@ -442,6 +442,16 @@ static CGRect ExteriaAspectFill(CGSize image, CGRect box) {
     CGContextRestoreGState(context);
 }
 
+- (void)appendSpoilerRects:(NSMutableArray *)rects atPoint:(CGPoint)origin {
+    if (_spoilersRevealed) return;
+    for (ExteriaRichPiece *piece in _pieces) {
+        CGRect frame = CGRectOffset(piece->frame, origin.x, origin.y);
+        if (piece->kind == ExteriaRichPieceText) [piece->layout appendSpoilerRects:rects atPoint:frame.origin];
+        if (piece->kind == ExteriaRichPieceMedia && piece->slides == 1 && [self mediaAtIndex:piece->media].spoiler)
+            [rects addObject:[NSValue valueWithCGRect:frame]];
+    }
+}
+
 - (void)drawAtPoint:(CGPoint)origin images:(NSDictionary *)images {
     CGContextRef context = UIGraphicsGetCurrentContext();
     if (!context) return;

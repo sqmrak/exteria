@@ -28,6 +28,7 @@
 /* the width of the last line when the article ends in left aligned words at its foot, so the time can stand beside it; negative otherwise */
 @property (nonatomic, readonly) CGFloat trailingLineWidth;
 /* covered spoilers in the words, and the pictures marked as spoilers, show once this is set */
+- (void)appendSpoilerRects:(NSMutableArray *)rects atPoint:(CGPoint)origin;
 @property (nonatomic, assign) BOOL spoilersRevealed;
 
 /* images holds the loaded pictures by media index (NSNumber to UIImage); a picture still loading is drawn as a plain box */

@@ -275,6 +275,14 @@ static void ambient_phase_survives_rebuild(void) {
 }
 
 int main(void) {
+    CHECK(near(exteria_spoiler_reach(60, 80, 30, 40), 50));
+    CHECK(near(exteria_spoiler_reach(60, 80, 60, 0), 100));
+    CHECK(near(exteria_spoiler_reach(24, 40, -6, 40), 50));
+    CHECK(!exteria_spoiler_reach(0, 40, 0, 0));
+    CHECK(!exteria_spoiler_reach(60, 80, NAN, 0));
+    CHECK(!exteria_spoiler_duration(INFINITY));
+    CHECK(near(exteria_spoiler_duration(100), 0.365));
+    CHECK(near(exteria_spoiler_duration(4000), 0.55));
     reference_curves();
     popup_curves();
     navigation_decelerates();

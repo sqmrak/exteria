@@ -1,5 +1,6 @@
 #import "exteria_custom_emoji.h"
 #import "exteria_message_cell.h"
+#import "exteria_spoiler.h"
 #import "exteria_rich_document.h"
 #import "exteria_plural.h"
 #import "exteria_map_view.h"
@@ -663,68 +664,18 @@ static void ExteriaDrawPollMark(CGContextRef context, CGRect mark, UIColor *fill
 
 @end
 
-/* the spoiler over a photo or a video its sender hid */
-#define SPOILER_FPS_INTERVAL 2
-#define SPOILER_SPECK 1.4
-#define SPOILER_LEVELS 3
-
-@interface ExteriaSpoilerTicker : NSObject {
-    ExteriaWeakReference *_target;
-}
-- (id)initWithTarget:(id)target;
-- (void)tick:(CADisplayLink *)link;
-@end
-
 @interface ExteriaSpoilerCover : UIView {
     UIImageView *_source;
     UIImage *_blurred;
     UIImage *_blurredFrom;
-    CADisplayLink *_link;
-    ExteriaSpoilerTicker *_ticker;
-    CGPoint *_position;
-    CGPoint *_motion;
-    float *_age;
-    float *_life;
-    uint8_t *_level;
-    NSUInteger _count;
-    CFTimeInterval _last;
-    BOOL _revealing;
-    CFTimeInterval _revealStart;
-    CFTimeInterval _revealLength;
-    CGPoint _revealCenter;
-    CGFloat _revealReach;
-    void (^_revealDone)(void);
+    CALayer *_dust;
 }
-/* the picture that is covered; its image is blurred for the plate and follows it when it arrives late */
 @property (nonatomic, assign) UIImageView *source;
-/* lifts the cover from a point in its own coordinates, and runs done when the circle has covered it all */
-- (void)revealFromPoint:(CGPoint)point done:(void (^)(void))done;
-- (void)step:(CADisplayLink *)link;
-@end
-
-@implementation ExteriaSpoilerTicker
-- (id)initWithTarget:(id)target {
-    self = [super init];
-    if (!self) return nil;
-    _target = [[ExteriaWeakReference referenceTo:target] retain];
-    return self;
-}
-- (void)dealloc {
-    [_target release];
-    [super dealloc];
-}
-- (void)tick:(CADisplayLink *)link {
-    [(ExteriaSpoilerCover *)_target.target step:link];
-}
 @end
 
 @implementation ExteriaSpoilerCover
 
 @synthesize source = _source;
-
-static float ExteriaSpoilerRandom(void) {
-    return (float)arc4random() / 4294967296.0f;
-}
 
 - (id)initWithFrame:(CGRect)frame {
     self = [super initWithFrame:frame];
@@ -732,132 +683,44 @@ static float ExteriaSpoilerRandom(void) {
     self.backgroundColor = [UIColor clearColor];
     self.opaque = NO;
     self.clipsToBounds = YES;
+    self.userInteractionEnabled = NO;
     self.contentMode = UIViewContentModeRedraw;
-    _ticker = [[ExteriaSpoilerTicker alloc] initWithTarget:self];
     return self;
 }
 
 - (void)dealloc {
-    [_link invalidate];
-    [_ticker release];
     [_blurred release];
     [_blurredFrom release];
-    [_revealDone release];
-    free(_position);
-    free(_motion);
-    free(_age);
-    free(_life);
-    free(_level);
+    [_dust release];
     [super dealloc];
 }
 
-/* a speck starts somewhere in the plate and goes off at a speed of eight to twenty points a second in a direction of its own */
-- (void)respawn:(NSUInteger)index {
-    CGSize size = self.bounds.size;
-    float angle = ExteriaSpoilerRandom() * 2 * (float)M_PI;
-    float speed = (4 + ExteriaSpoilerRandom() * 6) * 2;
-    _position[index] = CGPointMake(ExteriaSpoilerRandom() * (float)size.width, ExteriaSpoilerRandom() * (float)size.height);
-    _motion[index] = CGPointMake(cosf(angle) * speed, sinf(angle) * speed);
-    _age[index] = 0;
-    _life[index] = 1 + ExteriaSpoilerRandom() * 2;
-    _level[index] = (uint8_t)(arc4random() % SPOILER_LEVELS);
-}
-
-/* a speck for about every hundred and fifty square points, as many as an old phone draws at thirty frames */
-- (void)resizeSwarm {
-    CGSize size = self.bounds.size;
-    NSUInteger want = (NSUInteger)MIN(450.0, MAX(0.0, size.width * size.height / 150.0));
-    if (want == _count) return;
-    free(_position); free(_motion); free(_age); free(_life); free(_level);
-    _count = want;
-    _position = calloc(want ? want : 1, sizeof(CGPoint));
-    _motion = calloc(want ? want : 1, sizeof(CGPoint));
-    _age = calloc(want ? want : 1, sizeof(float));
-    _life = calloc(want ? want : 1, sizeof(float));
-    _level = calloc(want ? want : 1, sizeof(uint8_t));
-    if (!_position || !_motion || !_age || !_life || !_level) {
-        _count = 0;
-        return;
-    }
-    for (NSUInteger i = 0; i < want; ++i) {
-        [self respawn:i];
-        /* the first frame has them at every point of their life, so the swarm does not pulse in step */
-        _age[i] = ExteriaSpoilerRandom() * _life[i];
-    }
-}
-
-- (void)setFrame:(CGRect)frame {
-    [super setFrame:frame];
-    [self resizeSwarm];
-}
-
-- (BOOL)animates {
-    return ExteriaLiteEnabled(EXTERIA_LITE_CHAT_SPOILER) && !ExteriaReduceMotionEnabled();
-}
-
-- (void)updateLink {
-    BOOL run = self.window && !self.hidden && (_revealing || [self animates]);
-    if (run && !_link) {
-        _link = [CADisplayLink displayLinkWithTarget:_ticker selector:@selector(tick:)];
-        ExteriaSetFrameRate(_link, 60 / SPOILER_FPS_INTERVAL);
-        _last = 0;
-        [_link addToRunLoop:[NSRunLoop mainRunLoop] forMode:NSRunLoopCommonModes];
-    } else if (!run && _link) {
-        [_link invalidate];
-        _link = nil;
-    }
+- (void)updateDust {
+    [_dust removeFromSuperlayer];
+    [_dust release];
+    _dust = nil;
+    if (!self.window || self.hidden || CGRectIsEmpty(self.bounds)) return;
+    NSArray *rects = [NSArray arrayWithObject:[NSValue valueWithCGRect:self.bounds]];
+    _dust = [ExteriaSpoilerDust(rects, [UIColor whiteColor], YES) retain];
+    _dust.frame = self.bounds;
+    if (_dust) [self.layer addSublayer:_dust];
 }
 
 - (void)didMoveToWindow {
     [super didMoveToWindow];
-    [self updateLink];
+    [self updateDust];
 }
 
 - (void)setHidden:(BOOL)hidden {
     [super setHidden:hidden];
-    [self updateLink];
-}
-
-- (void)step:(CADisplayLink *)link {
-    CFTimeInterval now = link.timestamp;
-    CFTimeInterval dt = _last ? MIN(0.1, now - _last) : 0;
-    _last = now;
-    CGSize size = self.bounds.size;
-    for (NSUInteger i = 0; i < _count; ++i) {
-        _age[i] += (float)dt;
-        _position[i].x += _motion[i].x * (float)dt;
-        _position[i].y += _motion[i].y * (float)dt;
-        if (_age[i] >= _life[i] || _position[i].x < 0 || _position[i].y < 0 || _position[i].x > size.width || _position[i].y > size.height) [self respawn:i];
+    if (hidden) {
+        self.layer.mask = nil;
+        [_blurred release];
+        _blurred = nil;
+        [_blurredFrom release];
+        _blurredFrom = nil;
     }
-    if (_revealing && now - _revealStart >= _revealLength) {
-        _revealing = NO;
-        void (^done)(void) = [_revealDone retain];
-        [_revealDone release];
-        _revealDone = nil;
-        [self updateLink];
-        if (done) done();
-        [done release];
-        return;
-    }
-    [self setNeedsDisplay];
-}
-
-- (void)revealFromPoint:(CGPoint)point done:(void (^)(void))done {
-    CGSize size = self.bounds.size;
-    CGFloat reach = 0;
-    CGPoint corners[4] = {CGPointMake(0, 0), CGPointMake(size.width, 0), CGPointMake(0, size.height), CGPointMake(size.width, size.height)};
-    for (int i = 0; i < 4; ++i) reach = MAX(reach, hypot(corners[i].x - point.x, corners[i].y - point.y));
-    _revealCenter = point;
-    _revealReach = reach;
-    /* the time: three tenths of a millisecond for each point of reach, between a quarter and just over half a
-       second */
-    _revealLength = MIN(550.0, MAX(250.0, reach * 0.3)) / 1000.0;
-    _revealStart = CACurrentMediaTime();
-    _revealing = YES;
-    [_revealDone release];
-    _revealDone = [done copy];
-    [self updateLink];
-    [self setNeedsDisplay];
+    [self updateDust];
 }
 
 /* the picture shrunk to a few dozen points, box blurred, and drawn large again; the shrunk picture alone shows as blocks when it is stretched, which reads as
@@ -887,17 +750,6 @@ static float ExteriaSpoilerRandom(void) {
     (void)rect;
     CGContextRef context = UIGraphicsGetCurrentContext();
     CGRect bounds = self.bounds;
-    CGFloat progress = 0;
-    CGContextSaveGState(context);
-    if (_revealing) {
-        progress = MIN(1, (CACurrentMediaTime() - _revealStart) / _revealLength);
-        /* what stays is everything outside the circle that grows from the finger */
-        CGContextBeginPath(context);
-        CGContextAddRect(context, bounds);
-        CGContextAddEllipseInRect(context, CGRectMake(_revealCenter.x - _revealReach * progress, _revealCenter.y - _revealReach * progress,
-                                                      2 * _revealReach * progress, 2 * _revealReach * progress));
-        CGContextEOClip(context);
-    }
     UIImage *plate = [self blurredPlate];
     if (plate) {
         CGContextSetInterpolationQuality(context, kCGInterpolationHigh);
@@ -911,21 +763,13 @@ static float ExteriaSpoilerRandom(void) {
         [[UIColor colorWithRed:0.18 green:0.19 blue:0.22 alpha:1] setFill];
         CGContextFillRect(context, bounds);
     }
-    static const CGFloat strengths[SPOILER_LEVELS] = {0.3, 0.6, 1.0};
-    for (int level = 0; level < SPOILER_LEVELS; ++level) {
-        [[UIColor colorWithWhite:1 alpha:strengths[level] * (1 - progress)] setFill];
-        for (NSUInteger i = 0; i < _count; ++i) {
-            if (_level[i] != level) continue;
-            CGContextFillRect(context, CGRectMake(_position[i].x, _position[i].y, SPOILER_SPECK, SPOILER_SPECK));
-        }
-    }
-    CGContextRestoreGState(context);
 }
 
 @end
 
 @interface ExteriaMessageCell () <UIGestureRecognizerDelegate> {
     ExteriaSpoilerCover *_spoilerCover;
+    CALayer *_textDust;
     /* the band that lights the row of a message the list scrolled to */
     UIView *_flash;
     UIPanGestureRecognizer *_swipe;
@@ -1238,6 +1082,7 @@ static float ExteriaSpoilerRandom(void) {
     [_albumMarks release];
     [_albumUploads release];
     [_tappedMedia release];
+    [_textDust release];
     [_spoilerCover release];
     [_doubleTap release];
     [_commenters release];
@@ -1288,8 +1133,107 @@ static float ExteriaSpoilerRandom(void) {
     return ExteriaLiteEnabled(_item.kind == ExteriaChatItemEmoji ? EXTERIA_LITE_EMOJI_CHAT : EXTERIA_LITE_STICKERS_CHAT);
 }
 
+- (NSArray *)spoilerRects {
+    NSMutableArray *rects = [NSMutableArray array];
+    CGFloat tail = _item.message.outgoing ? 0 : _body.tailWidth;
+    CGPoint text = _item.textOrigin, rich = _item.richOrigin;
+    text.x += tail;
+    rich.x += tail;
+    [_item.textLayout appendSpoilerRects:rects atPoint:text];
+    [_item.richLayout appendSpoilerRects:rects atPoint:rich];
+    return rects;
+}
+
+/* copy only the covered spans so a translucent bubble never doubles in opacity */
+- (void)freezeCoveredText:(CALayer *)dust {
+    NSArray *rects = [self spoilerRects];
+    CGRect area = dust.bounds;
+    CGFloat scale = exteria_motion_snapshot_scale(area.size.width, area.size.height, ExteriaScreenScale());
+    if (!scale) return;
+    UIGraphicsBeginImageContextWithOptions(area.size, NO, scale);
+    CGContextRef context = UIGraphicsGetCurrentContext();
+    if (context) {
+        CGContextTranslateCTM(context, -area.origin.x, -area.origin.y);
+        CGContextBeginPath(context);
+        for (NSValue *box in rects) CGContextAddRect(context, box.CGRectValue);
+        CGContextClip(context);
+        [_body drawBody:context];
+        CALayer *plate = [CALayer layer];
+        plate.frame = area;
+        plate.contents = (id)UIGraphicsGetImageFromCurrentImageContext().CGImage;
+        [dust insertSublayer:plate atIndex:0];
+    }
+    UIGraphicsEndImageContext();
+}
+
+- (void)revealSpoilersAtPoint:(CGPoint)point {
+    if (_item.message.spoilersRevealed) return;
+    if (_textDust && ExteriaSpoilerAnimates()) {
+        CALayer *dust = _textDust;
+        [self freezeCoveredText:dust];
+        CGPoint local = [self.contentView convertPoint:point toView:_body];
+        ExteriaWeakReference *weak = _weak;
+        ExteriaRevealSpoiler(dust, local, ^{
+            ExteriaMessageCell *cell = weak.target;
+            if (cell && cell->_textDust == dust) [cell clearSpoilerDust];
+        });
+    } else {
+        [self clearSpoilerDust];
+    }
+    _item.message.spoilersRevealed = YES;
+    _item.textLayout.spoilersRevealed = YES;
+    _item.richLayout.spoilersRevealed = YES;
+    for (UIView *pager in _slideshows) for (UIView *page in pager.subviews) [page setNeedsDisplay];
+    [_body setNeedsDisplay];
+    if (_spoilerCover && !_spoilerCover.hidden) {
+        ExteriaSpoilerCover *cover = _spoilerCover;
+        ExteriaChatItem *item = _item;
+        ExteriaWeakReference *weak = _weak;
+        ExteriaRevealSpoiler(cover.layer, [self.contentView convertPoint:point toView:cover], ^{
+            ExteriaMessageCell *cell = weak.target;
+            if (!cell || cell->_item != item) return;
+            cover.hidden = YES;
+            if ([cell.delegate respondsToSelector:@selector(messageCellDidRevealSpoiler:)]) [cell.delegate messageCellDidRevealSpoiler:cell];
+        });
+    }
+}
+
+- (void)clearSpoilerDust {
+    [_textDust removeFromSuperlayer];
+    [_textDust release];
+    _textDust = nil;
+}
+
+- (void)updateSpoilerDust {
+    [self clearSpoilerDust];
+    if (!self.window || _item.message.spoilersRevealed || (!_item.textLayout.hasSpoilers && !_item.richLayout) || !ExteriaSpoilerAnimates()) return;
+    NSArray *rects = [self spoilerRects];
+    if (!rects.count) return;
+    /* a short spoiler in a long message only needs a mask over its own lines */
+    CGRect area = CGRectNull;
+    for (NSValue *box in rects) area = CGRectUnion(area, box.CGRectValue);
+    area = CGRectIntersection(CGRectIntegral(area), _body.bounds);
+    if (CGRectIsEmpty(area)) return;
+    _textDust = [ExteriaSpoilerDust(rects, ExteriaColorBubbleText(_item.message.outgoing), NO) retain];
+    if (!_textDust) return;
+    _textDust.bounds = area;
+    _textDust.position = CGPointMake(CGRectGetMidX(area), CGRectGetMidY(area));
+    [_body.layer addSublayer:_textDust];
+}
+
+- (void)refreshSpoilerMotion {
+    if (_item.message.spoilersRevealed) return;
+    [self updateSpoilerDust];
+    if (_spoilerCover && !_spoilerCover.hidden) {
+        [_spoilerCover updateDust];
+        [_spoilerCover setNeedsDisplay];
+    }
+}
+
 - (void)prepareForReuse {
     [super prepareForReuse];
+    [self clearSpoilerDust];
+    _spoilerCover.hidden = YES;
     /* a menu can still be showing the snapshot of the previous row */
     self.contentView.hidden = NO;
     [self clearTextSelection];
@@ -1904,6 +1848,7 @@ static CGFloat ExteriaPictureSide(ExteriaChatItem *item) {
     _body.frame = bodyFrame;
     _body.bounds = CGRectMake(bodyFrame.origin.x - bubble.origin.x + (!item.message.outgoing ? tail : 0), 0, bodyFrame.size.width, bodyFrame.size.height);
     [_body setNeedsDisplay];
+    [self updateSpoilerDust];
     _picture.hidden = YES;
     _map.hidden = YES;
     _transcriptPlate.hidden = YES;
@@ -2525,6 +2470,7 @@ static CGRect ExteriaAlbumRingFrame(CGRect tile) {
 
 - (void)didMoveToWindow {
     [super didMoveToWindow];
+    [self updateSpoilerDust];
     if (self.window) [self adoptRound];
     else if (_roundView) [self detachRound];
 }
@@ -3430,11 +3376,6 @@ static void ExteriaSwipeTick(void) {
     NSString *words = [self pickedWords];
     if (words.length) [UIPasteboard generalPasteboard].string = words;
     [self clearTextSelection];
-    if (_item.dayDate && !_selecting && CGRectContainsPoint(_item.bubbleFrame, [tap locationInView:self.contentView]) &&
-        [_delegate respondsToSelector:@selector(messageCellDidTapDay:)]) {
-        [_delegate messageCellDidTapDay:self];
-        return;
-    }
 }
 
 - (void)exteriaQuotePick {
@@ -3489,6 +3430,11 @@ static void ExteriaSwipeTick(void) {
         [_delegate messageCellDidTapGift:self];
         return;
     }
+    if (_item.dayDate && !_selecting && CGRectContainsPoint(_item.bubbleFrame, [tap locationInView:self.contentView]) &&
+        [_delegate respondsToSelector:@selector(messageCellDidTapDay:)]) {
+        [_delegate messageCellDidTapDay:self];
+        return;
+    }
     if (_item && _item.kind == ExteriaChatItemPill && _item.message.service && CGRectContainsPoint(_item.bubbleFrame, [tap locationInView:self.contentView]) &&
         [_delegate respondsToSelector:@selector(messageCellDidTapService:)]) {
         [_delegate messageCellDidTapService:self];
@@ -3525,11 +3471,7 @@ static void ExteriaSwipeTick(void) {
     NSUInteger richMedia = _item.richLayout ? [_item.richLayout mediaIndexAtPoint:inRich] : NSNotFound;
     BOOL coveredPicture = richMedia != NSNotFound && [_item.richLayout mediaAtIndex:richMedia].spoiler && !_item.richLayout.spoilersRevealed;
     if ([url isEqualToString:ExteriaSpoilerTarget] || coveredPicture) {
-        message.spoilersRevealed = YES;
-        _item.textLayout.spoilersRevealed = YES;
-        _item.richLayout.spoilersRevealed = YES;
-        for (UIView *pager in _slideshows) for (UIView *page in pager.subviews) [page setNeedsDisplay];
-        [_body setNeedsDisplay];
+        [self revealSpoilersAtPoint:[tap locationInView:self.contentView]];
         return;
     }
     if (url) {
@@ -3561,9 +3503,7 @@ static void ExteriaSwipeTick(void) {
                 spoilers[count++].length = (int32_t)entity.range.length;
             }
             if (!message.spoilersRevealed && exteria_code_has_hidden_spoiler(code.range.location, code.range.length, spoilers, count)) {
-                message.spoilersRevealed = YES;
-                _item.textLayout.spoilersRevealed = YES;
-                [_body setNeedsDisplay];
+                [self revealSpoilersAtPoint:[tap locationInView:self.contentView]];
             } else [_delegate messageCell:self didTapCode:code];
             return;
         }
@@ -3607,16 +3547,7 @@ static void ExteriaSwipeTick(void) {
     /* the first tap on a hidden picture shows it and nothing more; the cover does not exist until the first spoiler, and a nil cover reads as not hidden, which
        swallowed every tap on a picture, a sticker, a gif and a round video */
     if (_spoilerCover && !_spoilerCover.hidden && CGRectContainsPoint(_picture.frame, [tap locationInView:self.contentView])) {
-        _item.message.spoilersRevealed = YES;
-        ExteriaSpoilerCover *cover = _spoilerCover;
-        NSUInteger token = _token;
-        ExteriaWeakReference *weak = _weak;
-        [cover revealFromPoint:[tap locationInView:cover] done:^{
-            ExteriaMessageCell *cell = weak.target;
-            if (!cell || token != cell->_token) return;
-            cover.hidden = YES;
-            if ([cell.delegate respondsToSelector:@selector(messageCellDidRevealSpoiler:)]) [cell.delegate messageCellDidRevealSpoiler:cell];
-        }];
+        [self revealSpoilersAtPoint:[tap locationInView:self.contentView]];
         return;
     }
     if (!_picture.hidden && _item.content == ExteriaChatItemContentPicture &&

@@ -525,6 +525,24 @@ static void ExteriaAddDetectedLinks(NSMutableAttributedString *string, NSString 
     return boxes;
 }
 
+- (void)appendSpoilerRects:(NSMutableArray *)rects atPoint:(CGPoint)origin {
+    if (!_hasSpoilers || _spoilersRevealed) return;
+    for (NSUInteger i = 0; i < _lineCount; ++i) {
+        CGRect span = CGRectNull;
+        for (NSValue *box in [self boxesOfAttribute:ExteriaSpoilerAttribute inLine:i]) {
+            CGRect next = CGRectOffset(box.CGRectValue, origin.x, origin.y);
+            if (CGRectIsEmpty(next)) continue;
+            /* a font change or an emoji splits a single spoiler into several CoreText runs */
+            if (!CGRectIsNull(span) && !CGRectIntersectsRect(CGRectInset(span, -0.5, 0), next)) {
+                [rects addObject:[NSValue valueWithCGRect:span]];
+                span = CGRectNull;
+            }
+            span = CGRectUnion(span, next);
+        }
+        if (!CGRectIsNull(span)) [rects addObject:[NSValue valueWithCGRect:span]];
+    }
+}
+
 - (void)drawAtPoint:(CGPoint)origin {
     [self drawAtPoint:origin hidingCustomEmoji:0];
 }
@@ -597,8 +615,23 @@ static void ExteriaAddDetectedLinks(NSMutableAttributedString *string, NSString 
         else CTLineDraw(_lines[i], context);
         CGContextRestoreGState(context);
         for (NSValue *box in spoilers) {
-            [[ink colorWithAlphaComponent:0.3] setFill];
-            [[UIBezierPath bezierPathWithRoundedRect:CGRectOffset([box CGRectValue], origin.x, origin.y) cornerRadius:4] fill];
+            CGRect span = CGRectOffset(box.CGRectValue, origin.x, origin.y);
+            CGContextSaveGState(context);
+            [[UIBezierPath bezierPathWithRoundedRect:span cornerRadius:4] addClip];
+            [[ink colorWithAlphaComponent:0.12] setFill];
+            CGContextFillRect(context, span);
+            /* a stable grain keeps the cover visible when motion is off or the emitter is warming up */
+            CGRect dots[256];
+            size_t count = (size_t)MIN(256, MAX(0, span.size.width * span.size.height * 0.12));
+            uint32_t seed = 17;
+            for (size_t j = 0; j < count; ++j) {
+                seed = seed * 1664525u + 1013904223u;
+                CGFloat x = (seed >> 16) / 65536.0, y = (seed & 65535) / 65536.0;
+                dots[j] = CGRectMake(span.origin.x + x * span.size.width, span.origin.y + y * span.size.height, 1, 1);
+            }
+            [[ink colorWithAlphaComponent:0.45] setFill];
+            CGContextFillRects(context, dots, count);
+            CGContextRestoreGState(context);
         }
         for (NSValue *box in [self boxesOfAttribute:ExteriaStrikeAttribute inLine:i]) {
             CGRect rect = CGRectOffset([box CGRectValue], origin.x, origin.y);

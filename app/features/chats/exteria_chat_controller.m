@@ -5757,6 +5757,10 @@ static void ExteriaRedrawTree(UIView *view) {
     for (NSIndexPath *path in [_table indexPathsForVisibleRows]) {
         if (path.row < 0 || (NSUInteger)path.row >= _items.count) continue;
         ExteriaChatItemKind kind = ((ExteriaChatItem *)[_items objectAtIndex:(NSUInteger)path.row]).kind;
+        if (kind == ExteriaChatItemBubble) {
+            UITableViewCell *cell = [_table cellForRowAtIndexPath:path];
+            if ([cell isKindOfClass:[ExteriaMessageCell class]]) [(ExteriaMessageCell *)cell refreshSpoilerMotion];
+        }
         if (kind == ExteriaChatItemSticker || kind == ExteriaChatItemEmoji) [paths addObject:path];
     }
     if (paths.count) [_table reloadRowsAtIndexPaths:paths withRowAnimation:UITableViewRowAnimationNone];

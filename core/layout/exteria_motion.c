@@ -2,6 +2,16 @@
 
 #include <math.h>
 
+double exteria_spoiler_reach(double width, double height, double x, double y) {
+    if (!isfinite(width) || !isfinite(height) || !isfinite(x) || !isfinite(y) || width <= 0 || height <= 0) return 0;
+    return hypot(fmax(fabs(x), fabs(width - x)), fmax(fabs(y), fabs(height - y)));
+}
+
+double exteria_spoiler_duration(double reach) {
+    if (!(reach > 0) || !isfinite(reach)) return 0;
+    return fmin(0.55, 0.32 + reach * 0.00045);
+}
+
 static double cubic(double t, double first, double second) {
     double inverse = 1.0 - t;
     return 3.0 * inverse * inverse * t * first + 3.0 * inverse * t * t * second + t * t * t;

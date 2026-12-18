@@ -134,6 +134,7 @@
 - (void)startRound;
 /* the lottie sticker plays or rests on its first frame; any other cell ignores it */
 - (void)setAnimating:(BOOL)animating;
+- (void)refreshSpoilerMotion;
 - (BOOL)replySwipeActive;
 /* the height of the bubble as it is drawn now; the table reads it before a row is configured again and passes it to growBodyFromHeight: after, so a bubble that gains a
    reaction row grows instead of jumping */

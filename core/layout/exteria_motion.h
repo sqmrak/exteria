@@ -64,4 +64,8 @@ exteria_motion_swipe exteria_motion_back_swipe(double width, double translation,
 /* absolute media time keeps ambient wave motion continuous across view rebuilds */
 double exteria_motion_alternating(double time, double seconds);
 
+/* the soft edge must clear the farthest corner before the cover disappears */
+double exteria_spoiler_reach(double width, double height, double x, double y);
+double exteria_spoiler_duration(double reach);
+
 #endif
