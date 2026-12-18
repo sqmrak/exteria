@@ -154,6 +154,9 @@ static CAShapeLayer *ExteriaShiroShapeLayer(CALayer *parent) {
     CGSize size = self.bounds.size;
     if (size.width < 1 || size.height < 1 || CGSizeEqualToSize(size, _laidSize)) return;
     _laidSize = size;
+    /* path keyframes still use the old bounds after rotation */
+    [_front removeAnimationForKey:ExteriaShiroCycleKey];
+    [_front removeAnimationForKey:ExteriaShiroMorphKey];
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
     /* bounds and position, never frame: the frame of a layer that is rotated or scaled is its bounding box, and assigning it shrinks the layer, which
