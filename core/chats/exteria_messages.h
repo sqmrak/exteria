@@ -369,6 +369,11 @@ typedef enum exteria_shared_kind {
     EXTERIA_SHARED_AUDIO,
     EXTERIA_SHARED_VOICE
 } exteria_shared_kind;
+exteria_status exteria_calendar_request(exteria_arena *arena, const exteria_peer_ref *peer, const exteria_peer_ref *saved,
+                                         int32_t start, int32_t end, exteria_tl_value **out);
+exteria_status exteria_day_target(const exteria_tl_value *answer, int32_t date, int32_t *target);
+exteria_status exteria_day_request(exteria_arena *arena, const exteria_peer_ref *peer, const exteria_peer_ref *saved,
+                                    int32_t date, exteria_tl_value **out);
 /* messages.search with the filter of a kind and no text, newest first, a page of limit (1 to EXTERIA_MESSAGES_MAX) older than offset_id (zero for the
    newest); read with exteria_messages_parse */
 exteria_status exteria_shared_request(exteria_arena *arena, const exteria_peer_ref *peer, exteria_shared_kind kind, int32_t offset_id, int32_t limit, exteria_tl_value **out);

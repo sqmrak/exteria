@@ -2,6 +2,16 @@
 #define EXTERIA_SCROLL_H
 
 #include "exteria_status.h"
+#include <stdint.h>
+
+#define EXTERIA_REPLY_DEPTH 32
+typedef struct {
+    int32_t ids[EXTERIA_REPLY_DEPTH];
+    unsigned count;
+} exteria_reply_path;
+
+void exteria_reply_push(exteria_reply_path *path, int32_t id);
+int32_t exteria_reply_pop(exteria_reply_path *path);
 
 /* how fast a list moves, from the offsets its scroll events report */
 typedef struct exteria_scroll_state {

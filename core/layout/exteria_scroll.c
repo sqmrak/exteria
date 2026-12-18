@@ -1,6 +1,7 @@
 #include "exteria_scroll.h"
 
 #include <math.h>
+#include <string.h>
 
 /* below this speed a list counts as resting in no direction */
 #define SPEED_FLOOR 60.0
@@ -148,4 +149,19 @@ exteria_status exteria_scroll_prepare_window(double offset, double predicted, do
     window->min_y = low - (direction < 0 ? ahead : behind);
     window->max_y = high + viewport + (direction > 0 ? ahead : behind);
     return EXTERIA_OK;
+}
+
+void exteria_reply_push(exteria_reply_path *path, int32_t id) {
+    if (!path || id <= 0 || path->count > EXTERIA_REPLY_DEPTH) return;
+    if (path->count && path->ids[path->count - 1] == id) return;
+    if (path->count == EXTERIA_REPLY_DEPTH) {
+        --path->count;
+        memmove(path->ids, path->ids + 1, path->count * sizeof(path->ids[0]));
+    }
+    path->ids[path->count++] = id;
+}
+
+int32_t exteria_reply_pop(exteria_reply_path *path) {
+    if (!path || !path->count || path->count > EXTERIA_REPLY_DEPTH) return 0;
+    return path->ids[--path->count];
 }

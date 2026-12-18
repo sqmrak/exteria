@@ -43,6 +43,7 @@
 - (void)messageCellDidTapSender:(ExteriaMessageCell *)cell;
 /* a service line (somebody joined, left, was added, renamed the chat) was tapped; the delegate opens the profile of who it is about */
 @optional
+- (void)messageCellDidTapDay:(ExteriaMessageCell *)cell;
 - (void)messageCellDidTapService:(ExteriaMessageCell *)cell;
 @required
 @optional

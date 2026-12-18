@@ -79,6 +79,7 @@
 @synthesize singleEmoji = _singleEmoji;
 @synthesize content = _content;
 @synthesize message = _message;
+@synthesize dayDate = _dayDate;
 @synthesize pillText = _pillText;
 @synthesize sharingExpired = _sharingExpired;
 @synthesize giftCard = _giftCard;
@@ -371,7 +372,7 @@ static NSString *ExteriaViaLine(ExteriaMessage *message, NSDictionary *people) {
 }
 
 - (BOOL)isSameRowAs:(ExteriaChatItem *)other {
-    if (!_message || !other->_message) return !_message && !other->_message && ExteriaSameString(_pillText, other->_pillText);
+    if (!_message || !other->_message) return !_message && !other->_message && _dayDate == other->_dayDate && ExteriaSameString(_pillText, other->_pillText);
     if (_builtRandomId || other->_builtRandomId) return _builtRandomId == other->_builtRandomId;
     return _builtMessageId == other->_builtMessageId;
 }

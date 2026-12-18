@@ -124,6 +124,28 @@ static exteria_tl_value *message(int32_t id, const char *text) {
     return m;
 }
 
+static void test_calendar_day(void) {
+    exteria_tl_value *answer = obj("messages.messages");
+    exteria_tl_value *items[] = {message(8, "before"), message(12, "after"), message(20, "extra")};
+    int32_t target = -1;
+    set(answer, "messages", vec_of(items, 2));
+    CHECK_EQ_INT(exteria_day_target(answer, 1008, &target), EXTERIA_OK);
+    CHECK_EQ_INT(target, 8);
+    CHECK_EQ_INT(exteria_day_target(answer, 1010, &target), EXTERIA_OK);
+    CHECK_EQ_INT(target, 12);
+    CHECK_EQ_INT(exteria_day_target(answer, 1013, &target), EXTERIA_OK);
+    CHECK_EQ_INT(target, 12);
+    set(answer, "messages", vec_of(items, 3));
+    CHECK_EQ_INT(exteria_day_target(answer, 1010, &target), EXTERIA_E_MALFORMED);
+    CHECK_EQ_INT(target, 0);
+    set(answer, "messages", vec_of(items, 0));
+    CHECK_EQ_INT(exteria_day_target(answer, 1010, &target), EXTERIA_E_NOTFOUND);
+    CHECK_EQ_INT(target, 0);
+    set_i32(items[0], "date", 0);
+    set(answer, "messages", vec_of(items, 1));
+    CHECK_EQ_INT(exteria_day_target(answer, 1010, &target), EXTERIA_E_MALFORMED);
+}
+
 static exteria_tl_value *size(const char *type, int32_t w, int32_t h, int32_t bytes) {
     exteria_tl_value *s = obj("photoSize");
     set_str(s, "type", type);
@@ -1456,6 +1478,24 @@ static void test_topic_requests(void) {
     exteria_peer_ref forum = {3, 7, 88, 0, 12}, general = {3, 7, 88, 0, 1}, whole = {3, 7, 88, 0, 0};
     exteria_tl_value *request = NULL, *reply;
     int32_t value = 0;
+    CHECK_EQ_INT(exteria_calendar_request(&arena, &whole, NULL, 100, 200, &request), EXTERIA_OK);
+    check_encodes(request, EXTERIA_TL_ID_messages_getSearchResultsCalendar);
+    CHECK_EQ_INT(exteria_tl_get_i32(request, "offset_date", &value), EXTERIA_OK);
+    CHECK_EQ_INT(value, 200);
+    CHECK_EQ_INT(exteria_calendar_request(&arena, &forum, NULL, 100, 200, &request), EXTERIA_OK);
+    check_encodes(request, EXTERIA_TL_ID_messages_search);
+    CHECK_EQ_INT(exteria_tl_get_i32(request, "top_msg_id", &value), EXTERIA_OK);
+    CHECK_EQ_INT(value, 12);
+    CHECK_EQ_INT(exteria_calendar_request(&arena, &whole, NULL, 100, 100, &request), EXTERIA_E_ARG);
+    CHECK(request == NULL);
+    CHECK_EQ_INT(exteria_day_request(&arena, &forum, NULL, 100, &request), EXTERIA_OK);
+    check_encodes(request, EXTERIA_TL_ID_messages_getReplies);
+    CHECK_EQ_INT(exteria_tl_get_i32(request, "offset_date", &value), EXTERIA_OK);
+    CHECK_EQ_INT(value, 100);
+    CHECK_EQ_INT(exteria_day_request(&arena, &whole, &forum, 100, &request), EXTERIA_OK);
+    check_encodes(request, EXTERIA_TL_ID_messages_getSavedHistory);
+    CHECK_EQ_INT(exteria_day_request(&arena, &whole, NULL, 0, &request), EXTERIA_E_ARG);
+    CHECK(request == NULL);
     /* a topic is paged with getReplies, which takes the same window */
     CHECK_EQ_INT(exteria_history_window_request(&arena, &forum, 51, -20, 40, &request), EXTERIA_OK);
     check_encodes(request, EXTERIA_TL_ID_messages_getReplies);
@@ -2406,6 +2446,7 @@ int main(void) {
     test_paid_media();
     test_story_media();
     test_history_page_cursor();
+    test_calendar_day();
     test_text_message();
     test_edit_hide();
     test_gif_preview();

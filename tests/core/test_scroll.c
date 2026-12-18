@@ -289,7 +289,18 @@ static void archive_requires_a_completed_pull_from_top(void) {
     CHECK(!exteria_scroll_opens_archive(0, -60, 1));
 }
 
+static void returns_through_replies(void) {
+    exteria_reply_path path = {0};
+    exteria_reply_push(&path, -1);
+    CHECK_EQ_INT(exteria_reply_pop(&path), 0);
+    for (int i = 1; i <= EXTERIA_REPLY_DEPTH + 1; ++i) exteria_reply_push(&path, i);
+    exteria_reply_push(&path, EXTERIA_REPLY_DEPTH + 1);
+    for (int i = EXTERIA_REPLY_DEPTH + 1; i > 1; --i) CHECK_EQ_INT(exteria_reply_pop(&path), i);
+    CHECK_EQ_INT(exteria_reply_pop(&path), 0);
+}
+
 int main(void) {
+    returns_through_replies();
     archive_requires_a_completed_pull_from_top();
     bottom_follows_user_intent();
     keyboard_preserves_reading_position();

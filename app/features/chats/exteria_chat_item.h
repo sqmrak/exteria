@@ -41,6 +41,7 @@ CGFloat ExteriaPollVotersWidth(NSUInteger count);
     NSUInteger _singleEmoji;
     ExteriaChatItemContent _content;
     ExteriaMessage *_message;
+    int32_t _dayDate;
     NSString *_pillText;
     NSString *_giftTitle;
     NSString *_giftSubtitle;
@@ -187,6 +188,7 @@ NSString *ExteriaForwardName(ExteriaMessage *message, NSDictionary *people);
 @property (nonatomic, readonly) NSUInteger singleEmoji;
 @property (nonatomic, readonly) ExteriaChatItemContent content;
 @property (nonatomic, readonly, retain) ExteriaMessage *message;
+@property (nonatomic, assign) int32_t dayDate;
 @property (nonatomic, readonly, copy) NSString *pillText;
 @property (nonatomic, assign) BOOL sharingExpired;
 /* a gift service row is a card instead of a capsule; its frame is bubbleFrame. nil for every other row */

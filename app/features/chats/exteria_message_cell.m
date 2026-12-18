@@ -3430,6 +3430,11 @@ static void ExteriaSwipeTick(void) {
     NSString *words = [self pickedWords];
     if (words.length) [UIPasteboard generalPasteboard].string = words;
     [self clearTextSelection];
+    if (_item.dayDate && !_selecting && CGRectContainsPoint(_item.bubbleFrame, [tap locationInView:self.contentView]) &&
+        [_delegate respondsToSelector:@selector(messageCellDidTapDay:)]) {
+        [_delegate messageCellDidTapDay:self];
+        return;
+    }
 }
 
 - (void)exteriaQuotePick {

@@ -1,3 +1,4 @@
+#import "exteria_chat_calendar.h"
 #import "exteria_rich_document.h"
 #import "exteria_article_view.h"
 #import "exteria_article_editor.h"
@@ -431,6 +432,11 @@ static NSString *ExteriaMessageSummary(ExteriaMessage *message);
     UILabel *_pollNotice;
     ExteriaArticleView *_reader;
     UIButton *_toEnd;
+    exteria_reply_path _replyPath;
+    int32_t _replyOrigin;
+    int32_t _calendarTarget;
+    UIButton *_floatingDay;
+    int32_t _floatingDate;
     /* the heart over the way down: the messages that got a reaction not seen yet, oldest last, and the count on its corner */
     UIButton *_reactionJump;
     UILabel *_reactionBadge;
@@ -658,6 +664,7 @@ static NSString *ExteriaMessageSummary(ExteriaMessage *message);
     [_boys release];
     _miniPlayer.changeHandler = nil;
     [_miniPlayer release];
+    [_floatingDay release];
     [_toEnd release];
     [_reactionJump release];
     [_reactionBadge release];
@@ -933,6 +940,14 @@ static UILabel *ExteriaChatLabel(UIColor *color, NSInteger alignment) {
     _table.delegate = self;
     _table.hidden = YES;
     [root addSubview:_table];
+    _floatingDay = [ExteriaButton() retain];
+    _floatingDay.backgroundColor = ExteriaColorBubbleCapsule();
+    _floatingDay.layer.cornerRadius = 12;
+    _floatingDay.titleLabel.font = ExteriaFontSemibold(13);
+    [_floatingDay setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    _floatingDay.alpha = 0;
+    [_floatingDay addTarget:self action:@selector(floatingDayTapped) forControlEvents:UIControlEventTouchUpInside];
+    [root addSubview:_floatingDay];
     /* the pill is translucent and the list runs under it, so it has to stand above the list */
     [root insertSubview:_miniPlayer aboveSubview:_table];
     /* a tap on the list puts the keyboard or the panel away, or brings the keyboard back while a message is edited from the panel */
@@ -2205,6 +2220,13 @@ static UILabel *ExteriaChatLabel(UIColor *color, NSInteger alignment) {
         _scrollTarget = 0;
         [self stopFollowingBottom];
         _stickToBottom = NO;
+        /* a deleted original must not leave a return point */
+        if (_replyOrigin > 0) {
+            exteria_reply_push(&_replyPath, _replyOrigin);
+            _toEnd.accessibilityLabel = NSLocalizedString(@"chat.reply.return", nil);
+            _replyOrigin = 0;
+            [self showToEnd:YES];
+        }
         [self scrollQuicklyToRow:i];
         return;
     }
@@ -2722,7 +2744,12 @@ static NSString *ExteriaBareEmoji(NSString *emoji) {
 }
 
 - (void)jumpToMessageId:(int32_t)messageId {
+    [self jumpToMessageId:messageId fromReply:0];
+}
+
+- (void)jumpToMessageId:(int32_t)messageId fromReply:(int32_t)origin {
     [self stopScrollForJump];
+    _replyOrigin = origin;
     _restoringScroll = NO;
     _scrollTarget = messageId;
     _scrollPages = 0;
@@ -2730,6 +2757,7 @@ static NSString *ExteriaBareEmoji(NSString *emoji) {
 }
 
 - (void)stopScrollForJump {
+    _replyOrigin = 0;
     [self stopFollowingBottom];
     _scrollTarget = 0;
     _restoringScroll = NO;
@@ -2976,6 +3004,10 @@ static NSString *ExteriaBareEmoji(NSString *emoji) {
     CGFloat inputY = size.height - _keyboardOverlap - bottomPad - inputHeight;
     /* the reply or edit strip stands directly above the field */
     CGFloat contextHeight = _context.hidden || _pinnedList ? 0 : [ExteriaComposeContext height];
+    CGFloat available = inputY - contextHeight;
+    BOOL compact = floating && !searching && available < headerHeight + 44;
+    if (floating) _header.hidden = searching || compact;
+    if (compact) headerHeight = insets.top;
     CGFloat contextSide = floating ? 8 : 0;
     _context.frame = CGRectMake(left + contextSide, inputY - contextHeight, width - contextSide * 2, contextHeight);
     _reactionPicker.frame = self.view.bounds;
@@ -3004,10 +3036,6 @@ static NSString *ExteriaBareEmoji(NSString *emoji) {
         _titleSurface.frame = ExteriaAppleTitleFrame(column, y, _back.hidden ? 8 : backWidth + 16, _pinnedList ? 8 : 56, topic ? 360 : 300);
         CGFloat x = CGRectGetMinX(_titleSurface.frame);
         CGFloat span = _titleSurface.bounds.size.width;
-    CGFloat available = inputY - contextHeight;
-    BOOL compact = floating && !searching && available < headerHeight + 44;
-    if (floating) _header.hidden = searching || compact;
-    if (compact) headerHeight = insets.top;
         _avatar.frame = CGRectInset(_menuButton.frame, 3, 3);
         _topicIcon.hidden = !topic;
         _topicIcon.frame = CGRectMake(x + 7, y + 4, 32, 32);
@@ -3045,6 +3073,13 @@ static NSString *ExteriaBareEmoji(NSString *emoji) {
     CGFloat previousOffset = _table.contentOffset.y;
     /* the modern chat holds the pinned message and the player in one card that floats under the header with room around it; the classic one keeps a bar and a strip */
     CGFloat playerHeight = _miniPlayer.showing ? (_dock ? [ExteriaMiniPlayer height] : [ExteriaMiniPlayer heightForPill:YES]) : 0;
+    CGFloat voiceHeight = _voiceBar.hidden ? 0 : VOICE_HEIGHT;
+    /* keep one message visible above a landscape keyboard without changing the pin or playback state */
+    CGFloat room = MAX(0, available - headerHeight - 44);
+    CGFloat margins = _dock ? 12 : 0;
+    if (pinnedHeight + margins > room) pinnedHeight = 0;
+    if (pinnedHeight + playerHeight + margins > room) playerHeight = 0;
+    if (pinnedHeight + playerHeight + voiceHeight + ((pinnedHeight || playerHeight) ? margins : 0) > room) voiceHeight = 0;
     CGFloat listTop;
     if (_dock) {
         CGFloat side = 8, gap = 6;
@@ -3073,13 +3108,6 @@ static NSString *ExteriaBareEmoji(NSString *emoji) {
     _pinnedTitle.font = ExteriaFontSemibold(13);
     _pinnedText.font = ExteriaFontRegular(14);
     CGFloat pinnedX = _pinnedThumb.hidden ? 24 : 24 + 34 + 10;
-    CGFloat voiceHeight = _voiceBar.hidden ? 0 : VOICE_HEIGHT;
-    /* keep one message visible above a landscape keyboard without changing the pin or playback state */
-    CGFloat room = MAX(0, available - headerHeight - 44);
-    CGFloat margins = _dock ? 12 : 0;
-    if (pinnedHeight + margins > room) pinnedHeight = 0;
-    if (pinnedHeight + playerHeight + margins > room) playerHeight = 0;
-    if (pinnedHeight + playerHeight + voiceHeight + ((pinnedHeight || playerHeight) ? margins : 0) > room) voiceHeight = 0;
     CGFloat pinnedRight = _pinnedListButton.hidden ? 12 : 52;
     _pinnedLine.frame = CGRectMake(12, 0, 2, PINNED_HEIGHT);
     _pinnedThumb.frame = CGRectMake(24, (PINNED_HEIGHT - 34) / 2, 34, 34);
@@ -3291,6 +3319,12 @@ static NSString *ExteriaBareEmoji(NSString *emoji) {
 
 - (void)viewDidAppear:(BOOL)animated {
     [super viewDidAppear:animated];
+    if (_calendarTarget) {
+        _replyPath.count = 0;
+        _toEnd.accessibilityLabel = NSLocalizedString(@"chat.toend", nil);
+        [self jumpToMessageId:_calendarTarget];
+        _calendarTarget = 0;
+    }
     /* visible rows are unavailable until the table has entered the window */
     [_table layoutIfNeeded];
     [self markReadIfNeeded];
@@ -3347,6 +3381,8 @@ static NSString *const ExteriaChatScrollKey = @"exteria.chat.scrollpos";
     if (_typingSent) { [_session setTyping:NO inDialog:_dialog]; _typingSent = NO; }
     [self clearTextSelection];
     [super viewWillDisappear:animated];
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(hideFloatingDay) object:nil];
+    _floatingDay.alpha = 0;
     ++_codeCopyToken;
     _visible = NO;
     [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(sharingExpiryReached) object:nil];
@@ -4770,7 +4806,9 @@ static void ExteriaRedrawTree(UIView *view) {
         }
         NSInteger day = ExteriaDayKey(calendar, message.date, &daySpan);
         if (!previous || day != previousDay) {
-            [items addObject:[ExteriaChatItem pillWithText:ExteriaDayText(message.date)]];
+            ExteriaChatItem *pill = [ExteriaChatItem pillWithText:ExteriaDayText(message.date)];
+            pill.dayDate = message.date;
+            [items addObject:pill];
             previous = nil;
             previousItem.joinsNext = NO;
             previousItem = nil;
@@ -4940,7 +4978,11 @@ static void ExteriaRedrawTree(UIView *view) {
     ExteriaMessage *message = cell.item.message;
     int32_t reply = message.replyTo ? message.replyTo : message.sendReplyTo;
     if (reply <= 0) return;
-    if ([self replyIsInThisChat:message]) { [self jumpToMessageId:reply]; return; }
+    if ([self replyIsInThisChat:message]) {
+        if (reply == message.messageId || _loadingWindow) return;
+        [self jumpToMessageId:reply fromReply:message.messageId];
+        return;
+    }
     ExteriaDialog *source = [self replySourceOfMessage:message];
     if (!source) { ExteriaShowNotice(nil, NSLocalizedString(@"chat.reply.unavailable", nil)); return; }
     ExteriaChatController *page = [[[ExteriaChatController alloc] initWithSession:_session dialog:source avatars:_avatars media:_media stickers:_stickers] autorelease];
@@ -5366,7 +5408,14 @@ static void ExteriaRedrawTree(UIView *view) {
                                                      _scroll.last_offset, scrollView.contentOffset.y, [self scrollLimitMax]);
     [self showNextChatHintForOverscroll:-distance scrollView:scrollView];
     if (_window) _stickToBottom = NO;
-    [self showToEnd:_window || distance > scrollView.bounds.size.height * 1.2f];
+    if (moving && _interacting) {
+        [self updateFloatingDay];
+        if (_replyPath.count && !_window && distance <= 1 && !_jumpLink) {
+            _replyPath.count = 0;
+            _toEnd.accessibilityLabel = NSLocalizedString(@"chat.toend", nil);
+        }
+    }
+    [self showToEnd:_replyPath.count || _window || distance > scrollView.bounds.size.height * 1.2f];
     /* a move the code made, such as a row inserted above or a keyboard, says nothing about how fast a finger goes */
     if (moving)
         exteria_scroll_sample(&_scroll, scrollView.contentOffset.y, CFAbsoluteTimeGetCurrent(), scrollView.bounds.size.height);
@@ -5439,6 +5488,62 @@ static void ExteriaRedrawTree(UIView *view) {
     [_nextDialog release];
     _nextDialog = nil;
     [navigation setViewControllers:stack animated:YES];
+}
+
+- (void)openCalendarAt:(int32_t)date {
+    if (date <= 0 || _pinnedList || _selecting || _loadingWindow || self.navigationController.topViewController != self) return;
+    [self.view endEditing:YES];
+    ExteriaChatCalendar *page = [[[ExteriaChatCalendar alloc] initWithSession:_session avatars:_avatars media:_media] autorelease];
+    ExteriaWeakReference *weak = _weak;
+    [page openDialog:_dialog date:date selected:^(int32_t mid) {
+        ExteriaChatController *chat = weak.target;
+        if (chat) chat->_calendarTarget = mid;
+    }];
+    [self.navigationController pushViewController:page animated:YES];
+}
+
+- (void)messageCellDidTapDay:(ExteriaMessageCell *)cell { [self openCalendarAt:cell.item.dayDate]; }
+- (void)floatingDayTapped { [self openCalendarAt:_floatingDate]; }
+
+- (void)setFloatingDayVisible:(BOOL)visible {
+    CGFloat alpha = visible ? 1 : 0;
+    if (_floatingDay.alpha == alpha) return;
+    [UIView animateWithDuration:ExteriaReduceMotionEnabled() ? 0 : 0.15 delay:0
+                       options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction
+                    animations:^{ _floatingDay.alpha = alpha; } completion:nil];
+}
+
+- (void)hideFloatingDay { [self setFloatingDayVisible:NO]; }
+
+- (void)updateFloatingDay {
+    CGFloat top = _table.contentOffset.y + _table.contentInset.top;
+    NSIndexPath *path = [_table indexPathForRowAtPoint:CGPointMake(_table.bounds.size.width / 2, top)];
+    if (!path || (NSUInteger)path.row >= _items.count) {
+        [self hideFloatingDay];
+        return;
+    }
+    ExteriaChatItem *item = [_items objectAtIndex:path.row];
+    /* the date in the list takes over as it reaches the pinned bar */
+    if (item.dayDate) {
+        _floatingDay.alpha = 0;
+        return;
+    }
+    int32_t date = item.message.date;
+    if (!date && path.row > 0) date = ((ExteriaChatItem *)[_items objectAtIndex:path.row - 1]).dayDate;
+    if (!date) return;
+    if (_floatingDate != date) {
+        _floatingDate = date;
+        [_floatingDay setTitle:ExteriaDayText(date) forState:UIControlStateNormal];
+        CGFloat width = ceil([_floatingDay sizeThatFits:CGSizeMake(_table.bounds.size.width, 24)].width) + 22;
+        _floatingDay.bounds = CGRectMake(0, 0, MIN(width, _table.bounds.size.width - 16), 24);
+    }
+    CGFloat y = _table.frame.origin.y + _table.contentInset.top + 12;
+    if ((NSUInteger)path.row + 1 < _items.count && ((ExteriaChatItem *)[_items objectAtIndex:path.row + 1]).dayDate) {
+        CGFloat room = CGRectGetMaxY([_table rectForRowAtIndexPath:path]) - top;
+        y -= MAX(0, 24 - room);
+    }
+    _floatingDay.center = CGPointMake(floor(CGRectGetMidX(_table.frame)), y);
+    [self setFloatingDayVisible:YES];
 }
 
 - (void)showToEnd:(BOOL)show {
@@ -5562,6 +5667,17 @@ static void ExteriaRedrawTree(UIView *view) {
 - (void)toEndTapped {
     [self stopScrollForJump];
     [self stopJump];
+    if (_loadingWindow) {
+        _loadingWindow = NO;
+        ++_windowToken;
+    }
+    int32_t origin = exteria_reply_pop(&_replyPath);
+    if (origin) {
+        if (!_replyPath.count) _toEnd.accessibilityLabel = NSLocalizedString(@"chat.toend", nil);
+        [self jumpToMessageId:origin];
+        [self showToEnd:_replyPath.count || _window || [self scrollLimitMax] - _table.contentOffset.y > _table.bounds.size.height * 1.2];
+        return;
+    }
     if (_window) {
         [self leaveWindow];
         return;
@@ -5573,6 +5689,7 @@ static void ExteriaRedrawTree(UIView *view) {
 - (void)scrollViewWillBeginDragging:(UIScrollView *)scrollView {
     [self clearTextSelection];
     [self stopFollowingBottom];
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(hideFloatingDay) object:nil];
     _interacting = YES;
     _scrollTargetKnown = NO;
     exteria_scroll_begin(&_scroll, scrollView.contentOffset.y, CFAbsoluteTimeGetCurrent());
@@ -5591,6 +5708,8 @@ static void ExteriaRedrawTree(UIView *view) {
 
 /* the list rests: what waited for it is let go */
 - (void)scrollSettled {
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(hideFloatingDay) object:nil];
+    if (_floatingDay.alpha > 0) [self performSelector:@selector(hideFloatingDay) withObject:nil afterDelay:0.5];
     _scrollTargetKnown = NO;
     exteria_scroll_begin(&_scroll, _table.contentOffset.y, CFAbsoluteTimeGetCurrent());
     _interacting = NO;

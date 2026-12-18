@@ -2141,6 +2141,71 @@ exteria_status exteria_album_send_request(exteria_arena *arena, const exteria_pe
     return status;
 }
 
+exteria_status exteria_calendar_request(exteria_arena *arena, const exteria_peer_ref *peer, const exteria_peer_ref *saved,
+                                         int32_t start, int32_t end, exteria_tl_value **out) {
+    exteria_tl_value *request = NULL, *input = NULL, *source = NULL, *filter;
+    exteria_status status;
+    if (out) *out = NULL;
+    if (!arena || !peer || !out || start <= 0 || end <= start) return EXTERIA_E_ARG;
+    /* getSearchResultsCalendar has no thread field, keep a topic inside its own history */
+    if (peer->topic_id > 0) {
+        status = exteria_shared_request(arena, peer, EXTERIA_SHARED_MEDIA, 0, EXTERIA_MESSAGES_MAX, &request);
+        if (status == EXTERIA_OK) status = exteria_tl_set_i32(arena, request, "min_date", start - 1);
+        if (status == EXTERIA_OK) status = exteria_tl_set_i32(arena, request, "max_date", end);
+    } else {
+        status = exteria_input_peer(arena, peer, &input);
+        if (status == EXTERIA_OK && saved) status = exteria_input_peer(arena, saved, &source);
+        if (status != EXTERIA_OK) return status;
+        request = exteria_tl_new_obj(arena, "messages.getSearchResultsCalendar");
+        filter = exteria_tl_new_obj(arena, "inputMessagesFilterPhotoVideo");
+        if (!request || !filter) return EXTERIA_E_NOMEM;
+        status = exteria_tl_set(request, "peer", input);
+        if (status == EXTERIA_OK && source) status = exteria_tl_set(request, "saved_peer_id", source);
+        if (status == EXTERIA_OK) status = exteria_tl_set(request, "filter", filter);
+        if (status == EXTERIA_OK) status = exteria_tl_set_i32(arena, request, "offset_id", 0);
+        if (status == EXTERIA_OK) status = exteria_tl_set_i32(arena, request, "offset_date", end);
+    }
+    if (status == EXTERIA_OK) *out = request;
+    return status;
+}
+
+exteria_status exteria_day_target(const exteria_tl_value *answer, int32_t date, int32_t *target) {
+    exteria_history_page page;
+    const exteria_tl_value *messages;
+    int32_t next = 0, previous = 0;
+    if (!target) return EXTERIA_E_ARG;
+    *target = 0;
+    if (date <= 0) return EXTERIA_E_ARG;
+    if (exteria_history_page_read(answer, &page) != EXTERIA_OK || page.count > 2 ||
+        exteria_tl_get_vec(answer, "messages", &messages) != EXTERIA_OK) return EXTERIA_E_MALFORMED;
+    for (uint32_t i = 0; i < page.count; ++i) {
+        const exteria_tl_value *item = messages->u.vec.items[i];
+        int32_t stamp, id;
+        if (exteria_tl_is(item, EXTERIA_TL_ID_messageEmpty)) continue;
+        if (exteria_tl_get_i32(item, "date", &stamp) != EXTERIA_OK || stamp <= 0 ||
+            exteria_tl_get_i32(item, "id", &id) != EXTERIA_OK || id == INT32_MAX) return EXTERIA_E_MALFORMED;
+        if (stamp >= date) {
+            if (!next || id < next) next = id;
+        } else if (id > previous) previous = id;
+    }
+    *target = next ? next : previous;
+    return *target ? EXTERIA_OK : EXTERIA_E_NOTFOUND;
+}
+
+exteria_status exteria_day_request(exteria_arena *arena, const exteria_peer_ref *peer, const exteria_peer_ref *saved,
+                                    int32_t date, exteria_tl_value **out) {
+    exteria_tl_value *request = NULL;
+    exteria_status status;
+    if (out) *out = NULL;
+    if (!arena || !peer || !out || date <= 0) return EXTERIA_E_ARG;
+    /* the two messages on either side of midnight also give an empty day a destination */
+    status = saved ? exteria_saved_history_window_request(arena, saved, 0, -1, 2, &request) :
+                     exteria_history_window_request(arena, peer, 0, -1, 2, &request);
+    if (status == EXTERIA_OK) status = exteria_tl_set_i32(arena, request, "offset_date", date);
+    if (status == EXTERIA_OK) *out = request;
+    return status;
+}
+
 exteria_status exteria_shared_request(exteria_arena *arena, const exteria_peer_ref *peer, exteria_shared_kind kind, int32_t offset_id, int32_t limit, exteria_tl_value **out) {
     static const char *const filters[] = {"inputMessagesFilterPhotoVideo", "inputMessagesFilterDocument", "inputMessagesFilterUrl", "inputMessagesFilterMusic", "inputMessagesFilterRoundVoice"};
     exteria_status status;
