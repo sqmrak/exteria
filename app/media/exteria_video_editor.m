@@ -129,18 +129,29 @@
     [self.view addSubview:_cropView];
     UITapGestureRecognizer *tap = [[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(togglePlay)] autorelease];
     [_preview addGestureRecognizer:tap];
-    /* the mark of a paused picture, which comes back when the video stops and goes when it plays */
-    _playBadge = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 72, 72)];
+    BOOL apple = ExteriaThemeIsApple();
+    CGFloat side = apple ? 60 : 72;
+    _playBadge = [[UIView alloc] initWithFrame:CGRectMake(0, 0, side, side)];
     _playBadge.userInteractionEnabled = NO;
-    if (ExteriaThemeIsApple()) {
-        ExteriaAppleMediaSurface(_playBadge, 36);
+    _playBadge.backgroundColor = [UIColor colorWithWhite:0 alpha:apple ? 0.6 : 0.45];
+    _playBadge.layer.cornerRadius = side / 2;
+    if (apple) {
+        UIBezierPath *path = [UIBezierPath bezierPath];
+        [path moveToPoint:CGPointMake(23, 18.5)];
+        [path addLineToPoint:CGPointMake(43, 30)];
+        [path addLineToPoint:CGPointMake(23, 41.5)];
+        [path closePath];
+        CAShapeLayer *play = [CAShapeLayer layer];
+        play.frame = _playBadge.bounds;
+        play.path = path.CGPath;
+        play.fillColor = [UIColor whiteColor].CGColor;
+        [_playBadge.layer addSublayer:play];
     } else {
-        _playBadge.backgroundColor = [UIColor colorWithWhite:0 alpha:0.45];
-        _playBadge.layer.cornerRadius = 36;
+        UIImageView *glyph = [[[UIImageView alloc] initWithImage:ExteriaSymbolImage(ExteriaSymbolPlay, 30, [UIColor whiteColor])] autorelease];
+        glyph.contentMode = UIViewContentModeCenter;
+        glyph.frame = CGRectMake(4, 0, 72, 72);
+        [_playBadge addSubview:glyph];
     }
-    UIImageView *glyph = [[[UIImageView alloc] initWithImage:ExteriaSymbolImage(ExteriaSymbolPlay, 30, [UIColor whiteColor])] autorelease];
-    glyph.contentMode = UIViewContentModeCenter; glyph.frame = CGRectMake(4, 0, 72, 72);
-    [_playBadge addSubview:glyph];
     [self.view addSubview:_playBadge];
 
     _top = [[ExteriaEditorPanel alloc] init]; [self.view addSubview:_top];
