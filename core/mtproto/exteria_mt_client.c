@@ -36,6 +36,7 @@ struct exteria_mt_pending {
     uint8_t need_new_id;
     uint8_t solo;
     uint8_t sends;
+    uint8_t cluster_retried;
     uint64_t deadline_ms;
 };
 
@@ -635,6 +636,7 @@ static exteria_status client_connect(exteria_mt_client *c) {
 
 void exteria_mt_client_disconnected(exteria_mt_client *c) {
     if (!c) return;
+    c->transport_error = 0;
     exteria_mt_transport_free(&c->transport);
     exteria_mt_transport_init(&c->transport);
     c->ack_count = 0;
@@ -713,7 +715,14 @@ static exteria_status handle_rpc_result(exteria_mt_client *c, const uint8_t *bod
             (void)exteria_tl_get_i32(any, "error_code", &code);
             (void)exteria_tl_get_bytes(any, "error_message", &text, &text_len);
             if (memchr(text, 0, text_len)) finish(c, index, EXTERIA_E_MALFORMED, NULL, 0, NULL);
-            else finish(c, index, EXTERIA_E_RPC, NULL, code, (const char *)text);
+            else if (!p->cluster_retried &&
+                     (!strcmp((const char *)text, "MTPROTO_CLUSTER_INVALID") || !strcmp((const char *)text, "MTPROTO_CLUSTER_ERROR") ||
+                      !strcmp((const char *)text, "MT_PROTO_CLUSTER_ERROR") || !strcmp((const char *)text, "MT_PROTO_CLUSTER_INVALID"))) {
+                /* reconnect once with the same request body, random id and deadline */
+                p->cluster_retried = 1;
+                exteria_arena_free(&a);
+                return EXTERIA_E_IO;
+            } else finish(c, index, EXTERIA_E_RPC, NULL, code, (const char *)text);
         } else {
             finish(c, index, s == EXTERIA_E_TRUNCATED ? EXTERIA_E_MALFORMED : s, NULL, 0, NULL);
         }

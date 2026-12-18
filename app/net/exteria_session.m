@@ -1760,7 +1760,8 @@ static void ExteriaAuthChanged(void *ctx, exteria_auth_state state, exteria_stat
           securityNote ? securityNote : "", (long long)securityValue);
     [self closeSocket];
     if (_clientLive) exteria_client_disconnected(&_client);
-    if (transport == TRANSPORT_AUTH_KEY_UNKNOWN) {
+    /* an unauthenticated transport frame cannot revoke a signed-in account */
+    if (transport == TRANSPORT_AUTH_KEY_UNKNOWN && _account <= 0 && ![ExteriaSession hasAccountInDirectory:_directory]) {
         [self dropSessionKey];
         return;
     }
@@ -1771,6 +1772,11 @@ static void ExteriaAuthChanged(void *ctx, exteria_auth_state state, exteria_stat
         return;
     }
     if (_failures < UINT_MAX) ++_failures;
+    if (_failures >= RETRY_LIMIT && transport == TRANSPORT_AUTH_KEY_UNKNOWN && _account > 0) {
+        _wantLink = NO;
+        [self deliverKind:ExteriaAuthEventOffline];
+        return;
+    }
     if (_failures >= RETRY_LIMIT && _account <= 0) {
         _wantLink = NO;
         if (_clientLive) exteria_auth_cancel(&_client.auth);

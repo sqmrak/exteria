@@ -321,19 +321,18 @@ static exteria_status OpenTelegramWebSocket(ExteriaShiro *shiro, exteria_mt_sock
     }
     const char *address = exteria_dc_host(dc);
     if (!address || timeout <= 0) return EXTERIA_E_ARG;
-    char hosts[2][32];
-    snprintf(hosts[0], sizeof(hosts[0]), "kws%d%s.web.telegram.org", (int)dc, media ? "-1" : "");
-    snprintf(hosts[1], sizeof(hosts[1]), "kws%d%s.web.telegram.org", (int)dc, media ? "" : "-1");
+    /* keep the same cluster when retrying by address */
+    char host[32];
+    snprintf(host, sizeof(host), "kws%d%s.web.telegram.org", (int)dc, media ? "-1" : "");
     uint64_t deadline = exteria_system_clock.monotonic_ms(NULL) + (uint64_t)timeout;
     exteria_traffic_set_cellular(ExteriaNetworkOnCellular());
-    /* byebyedpi tries both dns hosts before dialing the dc address with the same tls names */
     exteria_status status = EXTERIA_E_IO;
-    for (unsigned attempt = 0; attempt < 4; ++attempt) {
+    for (unsigned attempt = 0; attempt < 2; ++attempt) {
         if (ShiroUsesOwnRoute(shiro)) return EXTERIA_E_STATE;
         uint64_t now = exteria_system_clock.monotonic_ms(NULL);
         if (now >= deadline) return EXTERIA_E_TIMEOUT;
-        int slice = (int)(deadline - now) / (int)(4 - attempt);
-        status = exteria_mt_socket_connect_ws(socket, hosts[attempt % 2], attempt < 2 ? NULL : address,
+        int slice = (int)(deadline - now) / (int)(2 - attempt);
+        status = exteria_mt_socket_connect_ws(socket, host, attempt ? address : NULL,
                                              443, roots.bytes, roots.length, slice > 0 ? slice : 1);
         if (status == EXTERIA_OK && ShiroUsesOwnRoute(shiro)) {
             exteria_mt_socket_close(socket);

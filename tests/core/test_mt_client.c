@@ -578,6 +578,60 @@ static uint64_t outgoing_id(client_fixture *f, uint64_t *session_id) {
     return h.msg_id;
 }
 
+static void test_transport_error_clears_on_disconnect(void) {
+    client_fixture f;
+    const uint8_t frame[] = {4, 0, 0, 0, 0x6c, 0xfe, 0xff, 0xff};
+    fixture_init(&f, 0);
+    uint64_t key_id = f.client.key.id;
+    CHECK_EQ_INT(exteria_mt_client_feed(&f.client, frame, sizeof(frame)), EXTERIA_E_NOTFOUND);
+    CHECK_EQ_INT(exteria_mt_client_transport_error(&f.client), -404);
+    exteria_mt_client_disconnected(&f.client);
+    CHECK_EQ_INT(exteria_mt_client_transport_error(&f.client), 0);
+    CHECK_EQ_INT(f.client.key.id, key_id);
+    fixture_free(&f);
+}
+
+static void test_cluster_retry(const char *name, int succeeds) {
+    client_fixture f;
+    exteria_arena a;
+    exteria_writer rpc;
+    fixture_init(&f, 0);
+    uint64_t request = submit(&f, 43, 0, 5000);
+    uint64_t session = f.client.session_id;
+    exteria_arena_init(&a, 16384);
+    exteria_writer_init(&rpc, 16384);
+    exteria_tl_value *error = exteria_tl_new_obj(&a, "rpc_error");
+    CHECK_EQ_INT(exteria_tl_set_i32(&a, error, "error_code", 500), EXTERIA_OK);
+    CHECK_EQ_INT(exteria_tl_set_str(&a, error, "error_message", name), EXTERIA_OK);
+    CHECK_EQ_INT(exteria_wr_u32le(&rpc, EXTERIA_TL_ID_rpc_result), EXTERIA_OK);
+    CHECK_EQ_INT(exteria_wr_u64le(&rpc, request), EXTERIA_OK);
+    CHECK_EQ_INT(exteria_tl_encode(error, &rpc, NULL), EXTERIA_OK);
+    CHECK_EQ_INT(receive(&f, rpc.data, rpc.len, f.server_id, 1, 0), EXTERIA_E_IO);
+    CHECK_EQ_INT(f.results, 0);
+    CHECK_EQ_INT(exteria_mt_client_pending_count(&f.client), 1);
+    exteria_mt_client_disconnected(&f.client);
+    exteria_mt_transport_free(&f.server);
+    exteria_mt_transport_init(&f.server);
+    CHECK_EQ_INT(exteria_mt_transport_start_server(&f.server, NULL), EXTERIA_OK);
+    CHECK_EQ_INT(exteria_mt_client_connect(&f.client), EXTERIA_OK);
+    CHECK(f.client.session_id != session);
+    exteria_put_u64le(rpc.data + 4, outgoing_id(&f, NULL));
+    if (succeeds) {
+        exteria_put_u32le(rpc.data + 12, EXTERIA_TL_ID_boolTrue);
+        rpc.len = 16;
+    }
+    CHECK_EQ_INT(receive(&f, rpc.data, rpc.len, f.server_id, 1, 0), EXTERIA_OK);
+    CHECK_EQ_INT(f.results, 1);
+    CHECK_EQ_INT(f.request_id, 43);
+    CHECK_EQ_INT(exteria_mt_client_pending_count(&f.client), 0);
+    CHECK_EQ_INT(f.result_status, succeeds ? EXTERIA_OK : EXTERIA_E_RPC);
+    if (succeeds) CHECK_EQ_INT(f.result_ctor, EXTERIA_TL_ID_boolTrue);
+    else CHECK(strcmp(f.error_text, name) == 0);
+    exteria_writer_free(&rpc);
+    exteria_arena_free(&a);
+    fixture_free(&f);
+}
+
 static void test_reconnect_services(void) {
     client_fixture f;
     exteria_arena a;
@@ -916,6 +970,10 @@ int main(void) {
     test_teardown_and_send_error();
     test_rpc_gzip();
     test_rpc_error();
+    test_transport_error_clears_on_disconnect();
+    test_cluster_retry("MTPROTO_CLUSTER_INVALID", 0);
+    test_cluster_retry("MTPROTO_CLUSTER_INVALID", 1);
+    test_cluster_retry("MT_PROTO_CLUSTER_ERROR", 1);
     test_container();
     test_bad_container();
     test_refusals();
