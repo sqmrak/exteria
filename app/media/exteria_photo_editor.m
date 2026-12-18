@@ -449,7 +449,7 @@ static UIImage *ExteriaPhotoRender(UIImage *source, NSArray *operations, CGFloat
     NSMutableArray *_swatches;
     ExteriaPhotoLoupe *_loupe;
     UILabel *_value;
-    UISlider *_slider;
+    UIControl<ExteriaSliderValues> *_slider;
     UIScrollView *_choices;
     ExteriaActivityIndicator *_spinner;
     UIPanGestureRecognizer *_drawPan;
@@ -605,7 +605,7 @@ enum { ExteriaPhotoEnterNone, ExteriaPhotoEnterRotate, ExteriaPhotoEnterFlip, Ex
     _value = [[UILabel alloc] init]; _value.backgroundColor = [UIColor clearColor]; _value.textColor = [UIColor colorWithWhite:1 alpha:0.9];
     _value.font = ExteriaFontSemibold(14); _value.adjustsFontSizeToFitWidth = YES; _value.minimumFontSize = 10; _value.textAlignment = ExteriaTextAlignmentCenter;
     [_options.content addSubview:_value];
-    _slider = [[ExteriaSlider alloc] init];
+    _slider = [ExteriaMediaSlider() retain];
     [_slider addTarget:self action:@selector(sliderChanged) forControlEvents:UIControlEventValueChanged]; [_options.content addSubview:_slider];
     _choices = [[UIScrollView alloc] init]; _choices.showsHorizontalScrollIndicator = NO; [_options.content addSubview:_choices];
 

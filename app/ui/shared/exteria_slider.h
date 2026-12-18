@@ -1,6 +1,10 @@
 #import <UIKit/UIKit.h>
 
-/* keeps UISlider tracking and accessibility while drawing the modern theme consistently on ios 5 */
-@interface ExteriaSlider : UISlider
+@protocol ExteriaSliderValues
+@property (nonatomic, assign) float minimumValue;
+@property (nonatomic, assign) float maximumValue;
+@property (nonatomic, assign) float value;
 - (void)setTrackColor:(UIColor *)color;
 @end
+
+UIControl<ExteriaSliderValues> *ExteriaMediaSlider(void);

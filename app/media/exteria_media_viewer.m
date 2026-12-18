@@ -99,8 +99,8 @@ static char ExteriaMediaPlayerStatusContext;
     UIButton *_forward;
     UIButton *_retry;
     UILabel *_time;
-    UISlider *_seek;
-    UIActivityIndicatorView *_spinner;
+    UIControl<ExteriaSliderValues> *_seek;
+    ExteriaActivityIndicator *_spinner;
     ExteriaProgressBar *_progress;
     ExteriaMediaActionView *_playGlyph;
     AVPlayer *_player;
@@ -336,8 +336,8 @@ static char ExteriaMediaPlayerStatusContext;
     ExteriaLabelFitToWidth(_time, 9);
     _time.textColor = [UIColor whiteColor]; _time.font = [UIFont systemFontOfSize:12];
     _time.textAlignment = UITextAlignmentCenter; [_bottom addSubview:_time];
-    _seek = [[ExteriaSlider alloc] init];
-    [(ExteriaSlider *)_seek setTrackColor:[UIColor whiteColor]];
+    _seek = [ExteriaMediaSlider() retain];
+    [_seek setTrackColor:[UIColor whiteColor]];
     [_seek addTarget:self action:@selector(beginSeek) forControlEvents:UIControlEventTouchDown];
     [_seek addTarget:self action:@selector(seekChanged) forControlEvents:UIControlEventValueChanged];
     [_seek addTarget:self action:@selector(endSeek) forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside | UIControlEventTouchCancel];
@@ -471,7 +471,7 @@ static char ExteriaMediaPlayerStatusContext;
     _captionInput.frame = CGRectMake(left + 16, controls, MAX(0, inner - 76), caption);
     _send.frame = CGRectMake(width - right - 54, controls, 50, caption);
     _spinner.center = CGPointMake(width / 2, height / 2);
-    _progress.frame = CGRectMake(width / 2 - 80, height / 2 + 36, 160, 4);
+    _progress.frame = CGRectMake(width / 2 - 80, height / 2 + 36, 160, ExteriaThemeIsMaterial() ? 10 : 4);
     _retry.frame = CGRectMake(left + 24, height / 2 - 44, MAX(0, inner - 48), 88);
 }
 
@@ -750,7 +750,7 @@ static NSString *ExteriaVideoTime(double seconds) {
     [_mute setImage:ExteriaSymbolImage(_muted ? ExteriaSymbolSpeakerSlash : ExteriaSymbolSpeaker, 23, [UIColor whiteColor]) forState:UIControlStateNormal];
 }
 - (void)beginSeek { _scrubbing = YES; _resumeAfterSeek = _wantsPlay; [_player pause]; }
-- (void)seekChanged { [self tick]; }
+- (void)seekChanged { if (_scrubbing) [self tick]; }
 - (void)endSeek {
     if (!_playerItem) return;
     double duration = CMTimeGetSeconds(_playerItem.duration);

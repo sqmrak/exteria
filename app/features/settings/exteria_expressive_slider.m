@@ -27,6 +27,7 @@
     BOOL _released;
     CALayer *_handle;
     CGFloat _grabOffset;
+    UIColor *_trackColor;
     float _minimum;
     float _maximum;
     float _value;
@@ -84,6 +85,7 @@ static CGFloat size_handle(CGFloat height) { return MIN(height, 44); }
 - (void)dealloc {
     [[NSNotificationCenter defaultCenter] removeObserver:self];
     [NSObject cancelPreviousPerformRequestsWithTarget:self];
+    [_trackColor release];
     [_inactive release];
     [_active release];
     [_endStop release];
@@ -164,6 +166,13 @@ static CGPathRef track_path(CGRect rect, CGFloat outerRadius, BOOL isActive) {
     [self place];
 }
 
+- (void)setTrackColor:(UIColor *)color {
+    if (_trackColor == color) return;
+    [_trackColor release];
+    _trackColor = [color retain];
+    [self setNeedsLayout];
+}
+
 - (void)layoutSubviews {
     [super layoutSubviews];
     [CATransaction begin];
@@ -171,14 +180,15 @@ static CGPathRef track_path(CGRect rect, CGFloat outerRadius, BOOL isActive) {
     BOOL apple = ExteriaThemeIsApple();
     CGFloat side = [self inset] * 2;
     _inactive.fillColor = (apple ? [UIColor colorWithWhite:ExteriaThemeIsDark() ? 0.3 : 0.84 alpha:1] : ExteriaMaterialSecondaryContainer()).CGColor;
-    UIColor *primary = ExteriaColorAccent();
+    UIColor *primary = _trackColor ?: ExteriaColorAccent();
+    if (_trackColor) _inactive.fillColor = [_trackColor colorWithAlphaComponent:0.28].CGColor;
     UIColor *onSurface = ExteriaColorTitle();
     _handle.backgroundColor = (apple ? [UIColor whiteColor] : self.enabled ? primary :
         ExteriaMixedColor(ExteriaColorCard(), onSurface, 0.38)).CGColor;
     _active.fillColor = (self.enabled || apple ? primary : [onSurface colorWithAlphaComponent:0.38]).CGColor;
     if (!self.enabled && !apple) _inactive.fillColor = [onSurface colorWithAlphaComponent:0.12].CGColor;
     _endStop.backgroundColor = _active.fillColor;
-    _stateLayer.backgroundColor = ExteriaColorAccent().CGColor;
+    _stateLayer.backgroundColor = primary.CGColor;
     _handle.borderWidth = 0;
     _handle.bounds = apple ? CGRectMake(0, 0, side, side) : CGRectMake(0, 0, _pressed ? HANDLE_PRESSED_WIDTH : HANDLE_WIDTH, size_handle(self.bounds.size.height));
     _handle.cornerRadius = apple ? side / 2 : HANDLE_WIDTH / 2;
@@ -289,12 +299,17 @@ static CGPathRef track_path(CGRect rect, CGFloat outerRadius, BOOL isActive) {
 }
 
 - (void)stepBy:(float)step {
-    float before = _value;
-    self.value = _value + step;
-    if (_value != before) [self sendActionsForControlEvents:UIControlEventValueChanged];
+    if (!self.enabled) return;
+    float next = MAX(_minimum, MIN(_maximum, _value + step));
+    if (next == _value) return;
+    /* media players pause on touch down and seek on release */
+    [self sendActionsForControlEvents:UIControlEventTouchDown];
+    self.value = next;
+    [self sendActionsForControlEvents:UIControlEventValueChanged];
+    [self sendActionsForControlEvents:UIControlEventTouchUpInside];
 }
 
-- (void)accessibilityIncrement { [self stepBy:MAX(1, (_maximum - _minimum) / 20)]; }
-- (void)accessibilityDecrement { [self stepBy:-MAX(1, (_maximum - _minimum) / 20)]; }
+- (void)accessibilityIncrement { [self stepBy:exteria_track_step(_minimum, _maximum)]; }
+- (void)accessibilityDecrement { [self stepBy:-exteria_track_step(_minimum, _maximum)]; }
 
 @end

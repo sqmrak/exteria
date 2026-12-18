@@ -2,6 +2,16 @@
 #import "exteria_platform.h"
 #import "exteria_theme.h"
 
+#import "exteria_expressive_slider.h"
+
+@interface ExteriaSlider : UISlider <ExteriaSliderValues>
+@end
+
+UIControl<ExteriaSliderValues> *ExteriaMediaSlider(void) {
+    if (ExteriaThemeIsMaterial()) return [[[ExteriaExpressiveSlider alloc] init] autorelease];
+    return [[[ExteriaSlider alloc] init] autorelease];
+}
+
 @implementation ExteriaSlider
 - (id)initWithFrame:(CGRect)frame {
     self = [super initWithFrame:frame];

@@ -51,12 +51,12 @@
     _track.layer.cornerRadius = TOGGLE_HEIGHT / 2;
     [self addSubview:_track];
     Class hoverClass = NSClassFromString(@"UIHoverGestureRecognizer");
+    _hoverLayer = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 40, 40)];
+    _hoverLayer.userInteractionEnabled = NO;
+    _hoverLayer.layer.cornerRadius = 20;
+    _hoverLayer.alpha = 0;
+    [self addSubview:_hoverLayer];
     if (hoverClass) {
-        _hoverLayer = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 40, 40)];
-        _hoverLayer.userInteractionEnabled = NO;
-        _hoverLayer.layer.cornerRadius = 20;
-        _hoverLayer.alpha = 0;
-        [self addSubview:_hoverLayer];
         UIGestureRecognizer *hover = [[[hoverClass alloc] initWithTarget:self action:@selector(hoverChanged:)] autorelease];
         [self addGestureRecognizer:hover];
     }
@@ -67,7 +67,6 @@
     [self addSubview:_thumb];
     self.isAccessibilityElement = YES;
     self.accessibilityTraits = UIAccessibilityTraitButton;
-    [self addTarget:self action:@selector(tapped) forControlEvents:UIControlEventTouchUpInside];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(themeChanged) name:ExteriaThemeDidChangeNotification object:nil];
     [self applyTheme];
     return self;
@@ -93,7 +92,9 @@
 
 /* the thumb stands at the left and is moved by its transform: small when off, full size and 20 points to the right when on */
 - (CGAffineTransform)thumbTransform {
-    return _on ? CGAffineTransformMakeTranslation(TOGGLE_WIDTH - TOGGLE_HEIGHT, 0) : CGAffineTransformMakeScale(0.667, 0.667);
+    CGFloat side = _pressed ? 28 : (_on ? TOGGLE_THUMB : 16);
+    CGFloat scale = side / TOGGLE_THUMB;
+    return CGAffineTransformMake(scale, 0, 0, scale, _on ? TOGGLE_WIDTH - TOGGLE_HEIGHT : 0, 0);
 }
 
 - (CGPoint)hoverCenter {
@@ -106,7 +107,7 @@
     _hoverLayer.backgroundColor = _on ? ExteriaColorAccent() : ExteriaColorMessage();
     NSTimeInterval duration = animated && !ExteriaReduceMotionEnabled() ? 0.15 : 0;
     [UIView animateWithDuration:duration delay:0 options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction
-                     animations:^{ _hoverLayer.alpha = material && _hovered ? 0.08 : 0; } completion:nil];
+                     animations:^{ _hoverLayer.alpha = material ? (_pressed ? 0.12 : _hovered ? 0.08 : 0) : 0; } completion:nil];
 }
 
 - (void)hoverChanged:(UIGestureRecognizer *)hover {
@@ -144,7 +145,7 @@
     _track.backgroundColor = _on ? ExteriaColorAccent() : ExteriaColorField();
     _track.layer.borderWidth = _on ? 0 : 2;
     _track.layer.borderColor = ExteriaColorSecondary().CGColor;
-    _thumb.backgroundColor = _on ? [UIColor whiteColor] : ExteriaColorSecondary();
+    _thumb.backgroundColor = _on ? ExteriaMaterialOnPrimary() : ExteriaColorSecondary();
 }
 
 - (void)placeAppleThumb:(CGFloat)progress {
@@ -255,36 +256,54 @@
 }
 
 - (BOOL)pointInside:(CGPoint)point withEvent:(UIEvent *)event {
-    if (!ExteriaThemeIsApple()) return [super pointInside:point withEvent:event];
-    return CGRectContainsPoint(CGRectInset(self.bounds, 0, (APPLE_HEIGHT - 44) / 2), point);
+    if ([self classic]) return [super pointInside:point withEvent:event];
+    CGFloat height = ExteriaThemeIsApple() ? 44 : 48;
+    return CGRectContainsPoint(CGRectInset(self.bounds, 0, MIN(0, (self.bounds.size.height - height) / 2)), point);
 }
 
 - (BOOL)beginTrackingWithTouch:(UITouch *)touch withEvent:(UIEvent *)event {
-    if (!ExteriaThemeIsApple()) return [super beginTrackingWithTouch:touch withEvent:event];
+    if ([self classic]) return [super beginTrackingWithTouch:touch withEvent:event];
     _startX = [touch locationInView:self].x;
     _pressed = YES;
-    [self settleAppleThumb:YES];
+    if (ExteriaThemeIsApple()) {
+        [self settleAppleThumb:YES];
+    } else {
+        ExteriaAnimateView(_thumb, [self thumbTransform], 1, EXTERIA_MOTION_WOBBLE, nil);
+        [self refreshHoverAnimated:YES];
+    }
     return YES;
 }
 
 - (BOOL)continueTrackingWithTouch:(UITouch *)touch withEvent:(UIEvent *)event {
-    if (!ExteriaThemeIsApple()) return [super continueTrackingWithTouch:touch withEvent:event];
+    if ([self classic]) return [super continueTrackingWithTouch:touch withEvent:event];
     if (!_pressed) return NO;
     CGFloat delta = [touch locationInView:self].x - _startX;
+    if (ExteriaThemeIsMaterial()) {
+        if (fabs(delta) < 4 && [_thumb.layer animationForKey:@"exteria.motion"]) return YES;
+        [_thumb.layer removeAnimationForKey:@"exteria.motion"];
+        [_hoverLayer.layer removeAnimationForKey:@"exteria.position"];
+        CGAffineTransform transform = [self thumbTransform];
+        transform.tx = MAX(0, MIN(TOGGLE_WIDTH - TOGGLE_HEIGHT, transform.tx + delta));
+        _thumb.transform = transform;
+        _hoverLayer.center = CGPointMake(TOGGLE_HEIGHT / 2 + transform.tx, TOGGLE_HEIGHT / 2);
+        return YES;
+    }
     if (fabs(delta) >= 4) [_thumb.layer removeAllAnimations];
     [self placeAppleThumb:MAX(0, MIN(1, (_on ? 1 : 0) + delta / APPLE_TRAVEL))];
     return YES;
 }
 
 - (void)endTrackingWithTouch:(UITouch *)touch withEvent:(UIEvent *)event {
-    if (!ExteriaThemeIsApple()) {
+    if ([self classic]) {
         [super endTrackingWithTouch:touch withEvent:event];
         return;
     }
     if (!_pressed) return;
     CGPoint point = [touch locationInView:self];
     BOOL next = _on;
-    if (touch && fabs(point.y - APPLE_HEIGHT / 2) <= 32) next = exteria_switch_target(_on, point.x - _startX, APPLE_TRAVEL);
+    CGFloat travel = ExteriaThemeIsApple() ? APPLE_TRAVEL : TOGGLE_WIDTH - TOGGLE_HEIGHT;
+    if (touch && fabs(point.y - CGRectGetMidY(self.bounds)) <= 32) next = exteria_switch_target(_on, point.x - _startX, travel);
+    _pressed = NO;
     BOOL changed = next != _on;
     [self setOn:next animated:YES];
     if (changed) [self sendActionsForControlEvents:UIControlEventValueChanged];
@@ -294,7 +313,7 @@
     [super cancelTrackingWithEvent:event];
     if (!_pressed) return;
     _pressed = NO;
-    [self settleAppleThumb:YES];
+    [self setOn:_on animated:YES];
 }
 
 - (BOOL)accessibilityActivate {
@@ -302,13 +321,6 @@
     [self setOn:!_on animated:YES];
     [self sendActionsForControlEvents:UIControlEventValueChanged];
     return YES;
-}
-
-- (void)tapped {
-    /* a tap on the system switch is its own event, this control sees it as well and must not turn it back */
-    if ([self classic] || ExteriaThemeIsApple()) return;
-    [self setOn:!_on animated:YES];
-    [self sendActionsForControlEvents:UIControlEventValueChanged];
 }
 
 - (void)systemChanged {

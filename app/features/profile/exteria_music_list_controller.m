@@ -196,7 +196,7 @@ static NSString *ExteriaClock(NSTimeInterval seconds) {
     ExteriaMusicCard *_card;
     ExteriaEmojiLabel *_panelTitle;
     ExteriaEmojiLabel *_panelPerformer;
-    UISlider *_slider;
+    UIControl<ExteriaSliderValues> *_slider;
     UILabel *_elapsed;
     UILabel *_remaining;
     UIButton *_previous;
@@ -300,7 +300,7 @@ static UIButton *ExteriaPanelButton(ExteriaSymbol symbol, CGFloat size, id targe
     [_panel addSubview:_panelTitle];
     _panelPerformer = ExteriaListTextLabel(ExteriaColorSecondary(), ExteriaFontRegular(14), ExteriaTextAlignmentCenter);
     [_panel addSubview:_panelPerformer];
-    _slider = [[ExteriaSlider alloc] init];
+    _slider = [ExteriaMediaSlider() retain];
     _slider.accessibilityLabel = NSLocalizedString(@"media.seek", nil);
     [_slider addTarget:self action:@selector(scrubBegan) forControlEvents:UIControlEventTouchDown];
     [_slider addTarget:self action:@selector(scrubEnded) forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside | UIControlEventTouchCancel];
@@ -642,7 +642,7 @@ static UIButton *ExteriaPanelButton(ExteriaSymbol symbol, CGFloat size, id targe
 }
 
 - (void)scrubBegan { _scrubbing = YES; }
-- (void)scrubMoved { [self refreshProgress]; }
+- (void)scrubMoved { if (_scrubbing) [self refreshProgress]; }
 
 - (void)scrubEnded {
     _scrubbing = NO;

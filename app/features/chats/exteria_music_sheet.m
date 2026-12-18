@@ -95,7 +95,7 @@
     UIImageView *_cover;
     ExteriaEmojiLabel *_title;
     ExteriaEmojiLabel *_performer;
-    UISlider *_slider;
+    UIControl<ExteriaSliderValues> *_slider;
     UILabel *_elapsed;
     UILabel *_remaining;
     UIButton *_toggle;
@@ -151,7 +151,7 @@ static UIButton *SheetButton(ExteriaSymbol symbol, id target, SEL action, NSStri
     _performer.font = ExteriaFontRegular(14);
     _performer.textColor = ExteriaColorSecondary();
     [_panel addSubview:_performer];
-    _slider = [[ExteriaSlider alloc] init];
+    _slider = [ExteriaMediaSlider() retain];
     _slider.accessibilityLabel = NSLocalizedString(@"media.seek", nil);
     [_slider addTarget:self action:@selector(scrubBegan) forControlEvents:UIControlEventTouchDown];
     [_slider addTarget:self action:@selector(scrubEnded) forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside | UIControlEventTouchCancel];
