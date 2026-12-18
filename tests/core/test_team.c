@@ -16,6 +16,7 @@ int main(void) {
     CHECK(exteria_team_member_for_id(-1) == NULL);
     CHECK(exteria_team_member_at(exteria_team_member_count()) == NULL);
     CHECK_EQ_INT(exteria_team_marks(EXTERIA_TEAM_LEAD_ID), ExteriaMarkLead | ExteriaMarkSenko);
+    CHECK_EQ_INT(exteria_team_marks(INT64_C(5390055485)), ExteriaMarkDeveloper | ExteriaMarkM3Designer);
     CHECK(exteria_team_is_developer(EXTERIA_TEAM_LEAD_ID));
     CHECK(exteria_team_is_developer(INT64_C(8510741400)));
     CHECK_EQ_INT(exteria_team_marks(INT64_C(8510741400)), ExteriaMarkDeveloper | ExteriaMarkOfficialTester);

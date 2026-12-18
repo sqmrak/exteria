@@ -219,7 +219,7 @@ NSUInteger ExteriaCustomEmojiAnimatedDraws(void) { return sAnimatedDraws; }
 + (UIImage *)imageForDocument:(long long)document {
     if (document == EXTERIA_TELEGRAM_VERIFIED_DOCUMENT) return ExteriaTelegramVerifiedImage();
     if (document == EXTERIA_PREMIUM_STAR_DOCUMENT) return ExteriaPremiumStarImage();
-    static UIImage *hammer, *fox, *net, *hammers, *promotion, *bugHunter, *officialTester, *manager, *videoFix, *flawSeer;
+    static UIImage *hammer, *fox, *net, *hammers, *promotion, *bugHunter, *officialTester, *manager, *videoFix, *flawSeer, *m3Designer;
     if (document == EXTERIA_BUG_HUNTER_DOCUMENT) {
         if (!bugHunter) {
             NSString *path = [[NSBundle mainBundle] pathForResource:@"badge_bug_hunter" ofType:@"png"];
@@ -237,6 +237,7 @@ NSUInteger ExteriaCustomEmojiAnimatedDraws(void) { return sAnimatedDraws; }
     if (document == EXTERIA_LEAD_DOCUMENT) return ExteriaBundledBadge(@"badge_lead", &hammers);
     if (document == EXTERIA_TESTER_DOCUMENT) return ExteriaBundledBadge(@"badge_tester", &net);
     if (document == EXTERIA_SENKO_DOCUMENT) return ExteriaBundledBadge(@"badge_senko", &fox);
+    if (document == EXTERIA_M3_DESIGNER_DOCUMENT) return ExteriaBundledBadge(@"badge_m3", &m3Designer);
     ExteriaEmojiFrames *animated = [ExteriaAnimations() objectForKey:[NSNumber numberWithLongLong:document]];
     if (animated && !ExteriaReduceMotionEnabled()) {
         /* every emoji of a document shows the same frame at the same moment, which is what the clock of the process gives */

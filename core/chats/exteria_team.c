@@ -30,7 +30,7 @@ static const exteria_team_member members[] = {
     {INT64_C(564935517), "imcatsrsly", OFF, 1},
     {INT64_C(7061345548), "tim14885269", OFF, 1},
     {INT64_C(7801631734), "QuaIcomm", OFF, 1},
-    {INT64_C(5390055485), "nestorvashenko", DEV, 0},
+    {INT64_C(5390055485), "nestorvashenko", DEV | ExteriaMarkM3Designer, 0},
     {INT64_C(940506028), "Maks_097", ExteriaMarkTester, 0},
     {INT64_C(7752146730), "nowme77", ExteriaMarkTester, 0},
     {INT64_C(7073807722), "Radickdz", PROMO, 0},

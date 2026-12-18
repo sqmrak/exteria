@@ -230,8 +230,8 @@ static UIImage *ExteriaRoundIcon(CGFloat side) {
     _appIcon.clipsToBounds = YES;
     [self addSubview:_appIcon];
     _marks = [[NSMutableArray alloc] init];
-    const NSUInteger bits[] = {ExteriaMarkDeveloper, ExteriaMarkLead, ExteriaMarkSenko, ExteriaMarkOfficialTester, ExteriaMarkBugHunter, ExteriaMarkFlawSeer, ExteriaMarkManager, ExteriaMarkPromotion};
-    const long long documents[] = {EXTERIA_DEVELOPER_DOCUMENT, EXTERIA_LEAD_DOCUMENT, EXTERIA_SENKO_DOCUMENT, EXTERIA_OFFICIAL_TESTER_DOCUMENT, EXTERIA_BUG_HUNTER_DOCUMENT, EXTERIA_FLAW_SEER_DOCUMENT, EXTERIA_MANAGER_DOCUMENT, EXTERIA_PROMOTION_DOCUMENT};
+    const NSUInteger bits[] = {ExteriaMarkDeveloper, ExteriaMarkLead, ExteriaMarkSenko, ExteriaMarkM3Designer, ExteriaMarkOfficialTester, ExteriaMarkBugHunter, ExteriaMarkFlawSeer, ExteriaMarkManager, ExteriaMarkPromotion};
+    const long long documents[] = {EXTERIA_DEVELOPER_DOCUMENT, EXTERIA_LEAD_DOCUMENT, EXTERIA_SENKO_DOCUMENT, EXTERIA_M3_DESIGNER_DOCUMENT, EXTERIA_OFFICIAL_TESTER_DOCUMENT, EXTERIA_BUG_HUNTER_DOCUMENT, EXTERIA_FLAW_SEER_DOCUMENT, EXTERIA_MANAGER_DOCUMENT, EXTERIA_PROMOTION_DOCUMENT};
     for (NSUInteger i = 0; i < sizeof(bits) / sizeof(bits[0]); ++i) {
         if (!(marks & bits[i])) continue;
         UIImage *image = [ExteriaCustomEmoji imageForDocument:documents[i]];

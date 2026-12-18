@@ -797,7 +797,7 @@ NSString *ExteriaDialogActionText(ExteriaDialogAction action) {
     _title.frame = CGRectMake(textX, titleY, titleWidth, SCALED(20));
     CGFloat fullTitleWidth = [_title sizeThatFits:CGSizeMake(4096, 20)].width;
     NSUInteger markCount = 0;
-    for (NSUInteger bit = 1; bit <= ExteriaMarkFlawSeer; bit <<= 1) if (_marks & bit) ++markCount;
+    for (NSUInteger bit = 1; bit <= ExteriaMarkM3Designer; bit <<= 1) if (_marks & bit) ++markCount;
     CGFloat markWidth = markCount * 30.0;
     _markHit.hidden = !markCount || fullTitleWidth > titleMax;
     _markHit.frame = CGRectMake(textX + MAX(0, titleWidth - markWidth), titleY - 4, MIN(titleWidth, markWidth), 28);

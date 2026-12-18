@@ -25,6 +25,7 @@ extern NSString *const ExteriaCustomEmojiDidLoadNotification;
 #define EXTERIA_VIDEO_FIX_DOCUMENT (-12LL)
 /* the magnifier and net full of bugs, for the testers who see flaws in everything */
 #define EXTERIA_FLAW_SEER_DOCUMENT (-13LL)
+#define EXTERIA_M3_DESIGNER_DOCUMENT (-14LL)
 
 @interface ExteriaCustomEmoji : NSObject
 

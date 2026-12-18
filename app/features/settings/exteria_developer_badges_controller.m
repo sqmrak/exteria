@@ -23,6 +23,7 @@ static const ExteriaBadgeEntry ExteriaBadgeEntries[] = {
     {ExteriaMarkLead, EXTERIA_LEAD_DOCUMENT, @"developer.mark.lead", @"developer.lead"},
     {ExteriaMarkDeveloper, EXTERIA_DEVELOPER_DOCUMENT, @"developer.mark.developer", @"developer.notice"},
     {ExteriaMarkSenko, EXTERIA_SENKO_DOCUMENT, @"developer.mark.senko", @"developer.senko"},
+    {ExteriaMarkM3Designer, EXTERIA_M3_DESIGNER_DOCUMENT, @"developer.mark.m3_designer", @"developer.m3_designer"},
     {ExteriaMarkTester, EXTERIA_TESTER_DOCUMENT, @"developer.mark.tester", @"developer.tester"},
     {ExteriaMarkOfficialTester, EXTERIA_OFFICIAL_TESTER_DOCUMENT, @"developer.mark.official", @"developer.official_tester"},
     {ExteriaMarkBugHunter, EXTERIA_BUG_HUNTER_DOCUMENT, @"developer.mark.hunter", @"developer.bug_hunter.notice"},

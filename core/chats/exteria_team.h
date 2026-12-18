@@ -14,6 +14,7 @@ enum {
     ExteriaMarkOfficialTester = 128,
     ExteriaMarkManager = 256,
     ExteriaMarkVideoFix = 512,
+    ExteriaMarkM3Designer = 2048,
     /* "this person sees flaws in everything": the elite testers who wear their own nickname on the plate */
     ExteriaMarkFlawSeer = 1024
 };
