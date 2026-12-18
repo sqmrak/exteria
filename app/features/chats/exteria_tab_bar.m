@@ -294,6 +294,15 @@ static UIImage *ExteriaTabImage(ExteriaSymbol symbol, UIColor *color) {
         self.layer.shadowOffset = CGSizeMake(0, 3);
         self.layer.shadowRadius = 7;
     }
+    UIView *content = self;
+    if (ExteriaThemeIsMaterial()) {
+        /* clip the ripple and the tab bounce together, leaving the bar's shadow outside */
+        content = [[[UIView alloc] initWithFrame:self.bounds] autorelease];
+        content.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+        content.layer.cornerRadius = self.layer.cornerRadius;
+        content.clipsToBounds = YES;
+        [self addSubview:content];
+    }
     _items = [[NSMutableArray alloc] init];
     for (NSUInteger i = 0; i < [titles count]; ++i) {
         id symbol = [symbols objectAtIndex:i];
@@ -304,7 +313,7 @@ static UIImage *ExteriaTabImage(ExteriaSymbol symbol, UIColor *color) {
         hold.minimumPressDuration = 0.45;
         [item addGestureRecognizer:hold];
         [_items addObject:item];
-        [self addSubview:item];
+        [content addSubview:item];
     }
     [self setSelectedIndex:0];
     return self;
