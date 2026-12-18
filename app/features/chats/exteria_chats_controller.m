@@ -49,7 +49,7 @@
 #import "exteria_string_drawing.h"
 #include "exteria_clock.h"
 #include "exteria_list_state.h"
-#include "exteria_scroll.h"
+#import "exteria_archive_pull.h"
 
 #define SEARCH_HEIGHT (ExteriaThemeIsApple() ? 36.0 : 38.0)
 #define HEADER_HEIGHT (SEARCH_HEIGHT + 12)
@@ -66,7 +66,7 @@
     /* the picture of the old rows that is leaving while a change of folder slides the new ones in */
     UIView *_leavingRows;
     BOOL _archiveHidden;
-    CGFloat _archivePullStart;
+    ExteriaArchivePull *_archivePull;
     /* the channels the feed of unread channels has shown since the person opened one from this list */
     NSMutableSet *_feedSeen;
     BOOL _vpnHidden;
@@ -461,6 +461,7 @@
     [_folderLoad cancel];
     [_folderLoad release];
     [_folders release];
+    [_archivePull release];
     [_header release];
     _miniPlayer.changeHandler = nil;
     [_menuButton release];
@@ -609,7 +610,11 @@ static void ExteriaChatsBarSurface(UIButton *button) {
         [_folders refresh];
     }
     self.table.tableHeaderView = _header;
-    if (!_folderId && !self.showsBack) self.table.alwaysBounceVertical = YES;
+    if (!_folderId && !self.showsBack) {
+        self.table.alwaysBounceVertical = YES;
+        _archivePull = [[ExteriaArchivePull alloc] init];
+        [self.table addSubview:_archivePull];
+    }
     UILongPressGestureRecognizer *peek = [[[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(peekChat:)] autorelease];
     [self.table addGestureRecognizer:peek];
     [self.table addGestureRecognizer:[[[ExteriaForceTouchRecognizer alloc] initWithTarget:self action:@selector(peekChat:)] autorelease]];
@@ -1350,20 +1355,21 @@ static NSString *ExteriaDialogRowKey(ExteriaDialog *dialog) {
 - (void)scrollViewWillBeginDragging:(UIScrollView *)scrollView {
     [super scrollViewWillBeginDragging:scrollView];
     [self closeOpenCell];
-    _archivePullStart = scrollView.contentOffset.y + scrollView.contentInset.top;
+    if (scrollView == self.table) [_archivePull beginInTable:self.table allowArchive:!_folders.selectedFolder.folderId];
+}
+
+- (void)scrollViewDidScroll:(UIScrollView *)scrollView {
+    [super scrollViewDidScroll:scrollView];
+    if (scrollView == self.table) [_archivePull updateInTable:self.table];
 }
 
 - (void)scrollViewDidEndDragging:(UIScrollView *)scrollView willDecelerate:(BOOL)decelerate {
     [super scrollViewDidEndDragging:scrollView willDecelerate:decelerate];
-    if (scrollView != self.table || _folderId || self.showsBack ||
-        self.navigationController.topViewController != self) return;
-    CGFloat end = scrollView.contentOffset.y + scrollView.contentInset.top;
-    BOOL cancelled = scrollView.panGestureRecognizer.state == UIGestureRecognizerStateCancelled;
-    if (exteria_scroll_reveals_search(end, cancelled) && ExteriaRevealChatSearch()) {
-        [self.view setNeedsLayout];
-        return;
-    }
-    if (!_folders.selectedFolder.folderId && exteria_scroll_opens_archive(_archivePullStart, end, cancelled)) [self openArchive:nil];
+    if (scrollView != self.table || !_archivePull) return;
+    exteria_chat_pull action = [_archivePull finishInTable:self.table allowArchive:!_folders.selectedFolder.folderId];
+    if (self.navigationController.topViewController != self) return;
+    if (action == EXTERIA_PULL_ARCHIVE) [self openArchive:nil];
+    else if (action == EXTERIA_PULL_SEARCH && ExteriaRevealChatSearch()) [self.view setNeedsLayout];
 }
 
 - (void)viewDidAppear:(BOOL)animated {

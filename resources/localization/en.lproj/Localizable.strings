@@ -133,6 +133,8 @@
 "preview.service" = "Service message";
 "preview.message" = "Message";
 "chats.archive" = "Archive";
+"chats.archive.pull" = "Pull down for the archive";
+"chats.archive.release" = "Release to open the archive";
 "chats.archive.action" = "Archive";
 "chats.archive.readall" = "Mark all as read";
 "chats.unarchive.action" = "Unarchive";

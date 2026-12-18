@@ -134,6 +134,8 @@
 "preview.service" = "служебное сообщение";
 "preview.message" = "сообщение";
 "chats.archive" = "архив";
+"chats.archive.pull" = "потяните вниз для архива";
+"chats.archive.release" = "отпустите, чтобы открыть архив";
 "chats.archive.action" = "архив";
 "chats.archive.readall" = "пометить все прочитанными";
 "chats.unarchive.action" = "из архива";

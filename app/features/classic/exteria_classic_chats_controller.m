@@ -8,7 +8,7 @@
 #import "exteria_alert.h"
 #import "exteria_folder_tabs.h"
 #import "exteria_chat_settings.h"
-#include "exteria_scroll.h"
+#import "exteria_archive_pull.h"
 #import "exteria_chat_controller.h"
 #import "exteria_chat_peek.h"
 #import "exteria_force_touch.h"
@@ -85,6 +85,7 @@
     BOOL _failed;
     BOOL _floodRetried;
     BOOL _archiveHidden;
+    ExteriaArchivePull *_archivePull;
     NSUInteger _generation;
     /* keys of the chats picked after a long press; nil outside selection */
     NSMutableSet *_selection;
@@ -212,6 +213,7 @@
     [_folders release];
     _miniPlayer.changeHandler = nil;
     [_miniPlayer release];
+    [_archivePull release];
     [_header release];
     [_status release];
     [_statusLabel release];
@@ -283,6 +285,9 @@
 
     table.tableHeaderView = header;
     if (_folderId == 0) {
+        table.alwaysBounceVertical = YES;
+        _archivePull = [[ExteriaArchivePull alloc] init];
+        [table addSubview:_archivePull];
         /* the strip lives as long as this screen, so its callback must not keep the screen alive */
         ExteriaWeakReference *me = [ExteriaWeakReference referenceTo:self];
         if (!ExteriaChatFlagGet(ExteriaChatFlagHideStories)) {
@@ -763,16 +768,29 @@
     if (_foxes) [self.tableView bringSubviewToFront:_foxes];
 }
 
+- (void)openArchive:(ExteriaDialog *)entry {
+    int32_t folder = entry.folderId > 0 ? entry.folderId : 1;
+    ExteriaClassicChatsController *archive = [[[ExteriaClassicChatsController alloc] initWithSession:_session folderId:folder
+                                                                                           avatars:_avatars media:_media stickers:_stickers] autorelease];
+    [self.navigationController pushViewController:archive animated:YES];
+}
+
+- (void)scrollViewWillBeginDragging:(UIScrollView *)scrollView {
+    if (scrollView != self.tableView || _selection) return;
+    [_archivePull beginInTable:self.tableView allowArchive:!_folders.selectedFolder.folderId];
+}
+
 - (void)scrollViewDidEndDragging:(UIScrollView *)scrollView willDecelerate:(BOOL)decelerate {
     (void)decelerate;
-    if (_folderId || _selection || !_search.hidden) return;
-    CGFloat end = scrollView.contentOffset.y + scrollView.contentInset.top;
-    if (exteria_scroll_reveals_search(end, scrollView.panGestureRecognizer.state == UIGestureRecognizerStateCancelled) && ExteriaRevealChatSearch())
-        [self syncChromeWithSettings];
+    if (scrollView != self.tableView || !_archivePull) return;
+    exteria_chat_pull action = [_archivePull finishInTable:self.tableView allowArchive:!_folders.selectedFolder.folderId];
+    if (_selection || self.navigationController.topViewController != self) return;
+    if (action == EXTERIA_PULL_ARCHIVE) [self openArchive:nil];
+    else if (action == EXTERIA_PULL_SEARCH && ExteriaRevealChatSearch()) [self syncChromeWithSettings];
 }
 
 - (void)scrollViewDidScroll:(UIScrollView *)scrollView {
-    (void)scrollView;
+    if (scrollView == self.tableView) [_archivePull updateInTable:self.tableView];
     if (_snow || _foxes || _boys) [self pinFallingEffects];
 }
 
@@ -1327,9 +1345,7 @@ static NSString *ExteriaClassicKey(ExteriaDialog *dialog) {
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
     ExteriaDialog *selected = [_shown objectAtIndex:(NSUInteger)indexPath.row];
     if (selected.folder) {
-        ExteriaClassicChatsController *archive = [[[ExteriaClassicChatsController alloc] initWithSession:_session folderId:selected.folderId > 0 ? selected.folderId : 1
-                                                                                                avatars:_avatars media:_media stickers:_stickers] autorelease];
-        [self.navigationController pushViewController:archive animated:YES];
+        [self openArchive:selected];
         return;
     }
     if (selected.community) {

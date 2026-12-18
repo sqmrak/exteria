@@ -279,14 +279,15 @@ static void follows_a_moving_end(void) {
 }
 
 static void archive_requires_a_completed_pull_from_top(void) {
-    CHECK(exteria_scroll_reveals_search(-24, 0));
-    CHECK(!exteria_scroll_reveals_search(-23, 0));
-    CHECK(!exteria_scroll_reveals_search(-48, 1));
-    CHECK(exteria_scroll_opens_archive(0, -48, 0));
-    CHECK(exteria_scroll_opens_archive(1, -60, 0));
-    CHECK(!exteria_scroll_opens_archive(0, -47, 0));
-    CHECK(!exteria_scroll_opens_archive(2, -60, 0));
-    CHECK(!exteria_scroll_opens_archive(0, -60, 1));
+    CHECK_EQ_INT(exteria_chat_pull_action(0, -23, 0, 1), EXTERIA_PULL_NONE);
+    CHECK_EQ_INT(exteria_chat_pull_action(0, -24, 0, 1), EXTERIA_PULL_SEARCH);
+    CHECK_EQ_INT(exteria_chat_pull_action(0, -47, 0, 1), EXTERIA_PULL_SEARCH);
+    CHECK_EQ_INT(exteria_chat_pull_action(0, -48, 0, 1), EXTERIA_PULL_ARCHIVE);
+    CHECK_EQ_INT(exteria_chat_pull_action(1, -60, 0, 1), EXTERIA_PULL_ARCHIVE);
+    CHECK_EQ_INT(exteria_chat_pull_action(2, -60, 0, 1), EXTERIA_PULL_SEARCH);
+    CHECK_EQ_INT(exteria_chat_pull_action(0, -60, 0, 0), EXTERIA_PULL_SEARCH);
+    CHECK_EQ_INT(exteria_chat_pull_action(0, -60, 1, 1), EXTERIA_PULL_NONE);
+    CHECK_EQ_INT(exteria_chat_pull_action(0, -24, 1, 0), EXTERIA_PULL_NONE);
 }
 
 static void returns_through_replies(void) {

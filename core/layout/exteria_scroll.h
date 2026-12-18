@@ -34,13 +34,17 @@ static inline double exteria_scroll_readable_height(double height, double inset,
     return height > cover ? height - cover : 0;
 }
 
-static inline int exteria_scroll_reveals_search(double end, int cancelled) {
-    return !cancelled && end <= -24.0;
-}
+typedef enum {
+    EXTERIA_PULL_NONE,
+    EXTERIA_PULL_SEARCH,
+    EXTERIA_PULL_ARCHIVE
+} exteria_chat_pull;
 
-/* open the archive only on a completed pull that began at the top of the list */
-static inline int exteria_scroll_opens_archive(double start, double end, int cancelled) {
-    return !cancelled && start <= 1.0 && end <= -48.0;
+/* a full pull must reach the archive even before the first search of the session */
+static inline exteria_chat_pull exteria_chat_pull_action(double start, double end, int cancelled, int allow_archive) {
+    if (cancelled) return EXTERIA_PULL_NONE;
+    if (allow_archive && start <= 1 && end <= -48) return EXTERIA_PULL_ARCHIVE;
+    return end <= -24 ? EXTERIA_PULL_SEARCH : EXTERIA_PULL_NONE;
 }
 
 /* only user movement changes whether new messages follow the end; moving up stops following at once */
