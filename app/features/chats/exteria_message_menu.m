@@ -723,6 +723,14 @@ static void ExteriaRevealCard(UIView *card, BOOL fromTop) {
     [super willMoveToSuperview:view];
 }
 
+- (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
+    UIView *hit = [super hitTest:point withEvent:event];
+    /* the scroll view spans the row, but only the lifted bubble should scroll */
+    if (_litClip && (hit == _litClip || [hit isDescendantOfView:_litClip]) &&
+        (point.x < CGRectGetMinX(_bubble) || point.x > CGRectGetMaxX(_bubble))) return _dim;
+    return hit;
+}
+
 - (void)layoutSubviews {
     [super layoutSubviews];
     /* a rotated chat reflows its rows, so the captured bubble no longer matches */
