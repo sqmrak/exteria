@@ -1,3 +1,4 @@
+#import "exteria_pill_tabs_view.h"
 #import "exteria_news_controller.h"
 #import "exteria_session_feed.h"
 #import "exteria_apple_surface.h"
@@ -141,6 +142,7 @@ static CGFloat text_height(ExteriaMessage *message, CGFloat width, BOOL image) {
     ExteriaWeakReference *_weak;
     UITableView *_table;
     UISegmentedControl *_tabs;
+    ExteriaPillTabsView *_feeds;
     UIButton *_footer;
     UIButton *_modeButton;
     ExteriaLottieView *_arrows;
@@ -174,26 +176,37 @@ static CGFloat text_height(ExteriaMessage *message, CGFloat width, BOOL image) {
     [_arrows release];
     [_modeButton release];
     [_tabs release];
+    [_feeds release];
     [_posts release];
     [_stickers release];
     [super dealloc];
 }
 
 - (void)buildBodyInView:(UIView *)root {
-    _tabs = [[UISegmentedControl alloc] initWithItems:[NSArray arrayWithObjects:NSLocalizedString(@"news.forYou", nil), NSLocalizedString(@"news.added", nil), nil]];
+    NSArray *titles = [NSArray arrayWithObjects:NSLocalizedString(@"news.forYou", nil), NSLocalizedString(@"news.added", nil), nil];
+    ExteriaWeakReference *weak = _weak;
+    if (ExteriaThemeIsMaterial()) {
+        _feeds = [[ExteriaPillTabsView alloc] initWithTitles:titles];
+        _feeds.changeHandler = ^(NSUInteger index) {
+            [(ExteriaNewsController *)weak.target changeFeed];
+        };
+        [root addSubview:_feeds];
+    } else {
+        _tabs = [[UISegmentedControl alloc] initWithItems:titles];
+        _tabs.tintColor = ExteriaColorAccent();
+        [_tabs addTarget:self action:@selector(changeFeed) forControlEvents:UIControlEventValueChanged];
+        [root addSubview:_tabs];
+    }
     NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
     _compact = [defaults boolForKey:NewsCompactKey];
     _hideMedia = [defaults boolForKey:NewsHideMediaKey];
-    _tabs.selectedSegmentIndex = [defaults boolForKey:NewsAddedFirstKey] ? 1 : 0;
-    _modeButton = [[UIButton buttonWithType:UIButtonTypeCustom] retain];
+    _feeds.selectedIndex = _tabs.selectedSegmentIndex = [defaults boolForKey:NewsAddedFirstKey] ? 1 : 0;
+    _modeButton = [ExteriaButton() retain];
     _modeButton.bounds = CGRectMake(0, 0, 44, 44);
     if (ExteriaThemeIsApple()) ExteriaAppleSurface(_modeButton, 22);
     [_modeButton addTarget:self action:@selector(toggleMode) forControlEvents:UIControlEventTouchUpInside];
     [root addSubview:_modeButton];
     [self updateArrowsAnimated:NO];
-    _tabs.tintColor = ExteriaColorAccent();
-    [_tabs addTarget:self action:@selector(changeFeed) forControlEvents:UIControlEventValueChanged];
-    [root addSubview:_tabs];
     _table = [[UITableView alloc] init];
     _table.backgroundColor = [UIColor clearColor];
     _table.separatorStyle = UITableViewCellSeparatorStyleNone;
@@ -207,7 +220,6 @@ static CGFloat text_height(ExteriaMessage *message, CGFloat width, BOOL image) {
     [_footer setTitleColor:ExteriaColorAccent() forState:UIControlStateNormal];
     [_footer setTitleColor:ExteriaColorSecondary() forState:UIControlStateDisabled];
     [_footer addTarget:self action:@selector(more) forControlEvents:UIControlEventTouchUpInside];
-    ExteriaWeakReference *weak = _weak;
     [self setActionSymbol:ExteriaSymbolGear label:NSLocalizedString(@"news.settings", nil) handler:^{
         [(ExteriaNewsController *)weak.target showNewsSettings];
     }];
@@ -215,6 +227,7 @@ static CGFloat text_height(ExteriaMessage *message, CGFloat width, BOOL image) {
 }
 
 - (void)layoutBody:(CGRect)body {
+    _feeds.frame = CGRectMake(body.origin.x + 12, body.origin.y + 6, MAX(0, body.size.width - 72), 40);
     _tabs.frame = CGRectMake(body.origin.x + 12, body.origin.y + 10, MAX(0, body.size.width - 72), 32);
     _modeButton.frame = CGRectMake(CGRectGetMaxX(body) - 52, body.origin.y + 4, 44, 44);
     BOOL resized = _table.bounds.size.width != body.size.width;
@@ -283,7 +296,7 @@ static CGFloat text_height(ExteriaMessage *message, CGFloat width, BOOL image) {
         } else {
             [[NSUserDefaults standardUserDefaults] setBool:!added forKey:NewsAddedFirstKey];
             ExteriaDefaultsSaveSoon();
-            screen->_tabs.selectedSegmentIndex = added ? 0 : 1;
+            screen->_feeds.selectedIndex = screen->_tabs.selectedSegmentIndex = added ? 0 : 1;
             [screen changeFeed];
         }
     }] autorelease];
@@ -297,7 +310,7 @@ static CGFloat text_height(ExteriaMessage *message, CGFloat width, BOOL image) {
     _hasMore = NO;
     _retryRefresh = NO;
     NSUInteger generation = ++_generation;
-    BOOL recommended = _tabs.selectedSegmentIndex == 0;
+    BOOL recommended = _feeds ? _feeds.selectedIndex == 0 : _tabs.selectedSegmentIndex == 0;
     _footer.enabled = NO;
     [_footer setTitle:NSLocalizedString(@"profile.loading", nil) forState:UIControlStateDisabled];
     _table.tableFooterView = _footer;
@@ -348,7 +361,7 @@ static CGFloat text_height(ExteriaMessage *message, CGFloat width, BOOL image) {
         }
         if (!duplicate) [_posts addObject:post];
     }
-    BOOL recommended = _tabs.selectedSegmentIndex == 0;
+    BOOL recommended = _feeds ? _feeds.selectedIndex == 0 : _tabs.selectedSegmentIndex == 0;
     _hasMore = exteria_feed_can_continue(recommended, _posts.count - before, more ? _offset : (exteria_feed_position){0}, next);
     _offset = next;
     /* keep the first visible post fixed when older pages leave the window */

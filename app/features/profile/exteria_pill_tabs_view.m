@@ -31,7 +31,7 @@
         /* the classic tabs are a metal plate with a glossy key under the chosen one, not a pill */
         ExteriaClassicApplyMenuPlate(self, 10);
     } else {
-        self.backgroundColor = ExteriaColorCard();
+        self.backgroundColor = ExteriaThemeIsMaterial() ? ExteriaColorField() : ExteriaColorCard();
         self.layer.cornerRadius = TABS_HEIGHT / 2;
     }
     _scroll = [[UIScrollView alloc] initWithFrame:self.bounds];
@@ -43,7 +43,7 @@
         _chosen = [[UIImageView alloc] initWithImage:ExteriaClassicGlossButtonImage(ExteriaClassicGlossSlate, NO)];
     } else {
         _chosen = [[UIView alloc] init];
-        _chosen.backgroundColor = ExteriaColorField();
+        _chosen.backgroundColor = ExteriaThemeIsMaterial() ? ExteriaMaterialSecondaryContainer() : ExteriaColorField();
         _chosen.layer.cornerRadius = (TABS_HEIGHT - 8) / 2;
     }
     [_scroll addSubview:_chosen];
@@ -78,6 +78,8 @@
     for (NSUInteger i = 0; i < _labels.count; ++i) {
         UILabel *label = [_labels objectAtIndex:i];
         label.textColor = ExteriaThemeIsClassic() ? (i == _selectedIndex ? [UIColor whiteColor] : ExteriaColorSecondary()) : (i == _selectedIndex ? ExteriaColorAccent() : ExteriaColorSecondary());
+        if (ExteriaThemeIsMaterial() && i == _selectedIndex) label.textColor = ExteriaMaterialOnSecondaryContainer();
+        label.accessibilityTraits = UIAccessibilityTraitButton | (i == _selectedIndex ? UIAccessibilityTraitSelected : 0);
         if (ExteriaThemeIsClassic()) {
             label.shadowColor = i == _selectedIndex ? [UIColor colorWithWhite:0 alpha:0.5] : nil;
             label.shadowOffset = CGSizeMake(0, -1);
@@ -96,6 +98,10 @@
     [super layoutSubviews];
     CGFloat width = self.bounds.size.width, height = self.bounds.size.height;
     if (ExteriaThemeIsClassic()) ExteriaClassicFitPlate(self, 0);
+    if (ExteriaThemeIsMaterial()) {
+        self.layer.cornerRadius = height / 2;
+        _chosen.layer.cornerRadius = MAX(0, height / 2 - 4);
+    }
     /* the classic key sits 2 points inside the plate, so its radius of 8 stays concentric with the plate's 10; the modern pill is 4 inside */
     CGFloat inset = ExteriaThemeIsClassic() ? 2 : 4;
     CGFloat natural = 0;
