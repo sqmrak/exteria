@@ -82,7 +82,7 @@
     self = [super initWithFrame:frame];
     if (!self) return nil;
     self.opaque = YES;
-    self.backgroundColor = [UIColor whiteColor];
+    self.backgroundColor = ExteriaColorScreen();
     self.contentMode = UIViewContentModeRedraw;
     self.userInteractionEnabled = NO;
     /* the bleed of a wave only keeps a drifting wave from uncovering the edges of this view; unclipped it also showed above the view, as a stripe
@@ -115,6 +115,11 @@
     [super dealloc];
 }
 
+- (void)surfaceThemeChanged:(NSNotification *)note {
+    (void)note;
+    [self setNeedsDisplay];
+}
+
 - (void)setAnimated:(BOOL)animated {
     if (animated == _animated) return;
     _animated = animated;
@@ -132,21 +137,17 @@
 
 - (void)drawRect:(CGRect)rect {
     (void)rect;
-    /* the classic style is flat, and so is the oled one: the purple gradient of the dark palette behind the waves lit the whole screen on black bars */
-    if (ExteriaThemeIsClassic() || ExteriaThemeIsApple() || ExteriaThemeIsOLED()) {
+    /* Signed-in surfaces follow the current palette. The welcome screen keeps its launch gradient. */
+    if (_plain || ExteriaThemeIsClassic() || ExteriaThemeIsApple() || ExteriaThemeIsOLED()) {
         [ExteriaColorScreen() setFill];
         UIRectFill(self.bounds);
         return;
     }
-    CGFloat w = self.bounds.size.width;
     CGFloat h = self.bounds.size.height;
     /* tools/make_assets.py paints the launch images with the first pair of colours */
     static const CGFloat welcome[] = {0.988, 0.980, 1.0, 1.0, 0.910, 0.839, 0.957, 1.0};
-    static const CGFloat signedIn[] = {0.984, 0.980, 0.996, 1.0, 0.965, 0.957, 0.992, 1.0};
-    static const CGFloat signedInDark[] = {0.094, 0.080, 0.137, 1.0, 0.070, 0.060, 0.106, 1.0};
     static const CGFloat welcomeDark[] = {0.110, 0.086, 0.165, 1.0, 0.160, 0.098, 0.220, 1.0};
-    ExteriaFillGradient(UIGraphicsGetCurrentContext(), CGPointMake(0, 0), CGPointMake(0, h), _plain ? (ExteriaThemeIsDark() ? signedInDark : signedIn) : (ExteriaThemeIsDark() ? welcomeDark : welcome), 2);
-    (void)w;
+    ExteriaFillGradient(UIGraphicsGetCurrentContext(), CGPointMake(0, 0), CGPointMake(0, h), ExteriaThemeIsDark() ? welcomeDark : welcome, 2);
 }
 
 /* the outline of one wave in coordinates local to its layer; the amplitude is the ripple height, and its sign picks the phase */
@@ -468,6 +469,8 @@ static void ExteriaRipple(ExteriaWaveLayer *layer, CGPathRef opposite, CFTimeInt
         if (motion) [center addObserver:self selector:@selector(refreshMotion) name:motion object:nil];
         [center addObserver:self selector:@selector(refreshMotion) name:ExteriaLiteModeDidChangeNotification object:nil];
         [center addObserver:self selector:@selector(refreshMotion) name:ExteriaChatSettingsDidChangeNotification object:nil];
+        [center addObserver:self selector:@selector(surfaceThemeChanged:) name:ExteriaThemeDidChangeNotification object:nil];
+        [self setNeedsDisplay];
         [center addObserver:self selector:@selector(refreshMotion) name:UIApplicationDidEnterBackgroundNotification object:nil];
         _observing = YES;
     }

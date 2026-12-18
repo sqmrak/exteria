@@ -56,6 +56,10 @@ UIColor *ExteriaColorBar(void);
 UIColor *ExteriaColorHairline(void);
 UIColor *ExteriaAppleCustomAccent(void);
 UIColor *ExteriaColorAccent(void);
+UIColor *ExteriaMaterialOnPrimary(void);
+UIColor *ExteriaMaterialPrimaryContainer(void);
+UIColor *ExteriaMaterialSecondaryContainer(void);
+UIColor *ExteriaMaterialOnSecondaryContainer(void);
 /* a color given as 0xRRGGBB, opaque */
 UIColor *ExteriaColorOfRGB(uint32_t rgb);
 UIColor *ExteriaColorAccentDark(void);

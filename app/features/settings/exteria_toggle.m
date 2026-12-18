@@ -20,6 +20,8 @@
 @interface ExteriaToggle () {
     UIView *_track;
     UIView *_thumb;
+    UIView *_hoverLayer;
+    BOOL _hovered;
     /* the classic theme shows the switch of the system and the two views above stay hidden */
     UISwitch *_system;
     BOOL _on;
@@ -48,6 +50,16 @@
     _track.userInteractionEnabled = NO;
     _track.layer.cornerRadius = TOGGLE_HEIGHT / 2;
     [self addSubview:_track];
+    Class hoverClass = NSClassFromString(@"UIHoverGestureRecognizer");
+    if (hoverClass) {
+        _hoverLayer = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 40, 40)];
+        _hoverLayer.userInteractionEnabled = NO;
+        _hoverLayer.layer.cornerRadius = 20;
+        _hoverLayer.alpha = 0;
+        [self addSubview:_hoverLayer];
+        UIGestureRecognizer *hover = [[[hoverClass alloc] initWithTarget:self action:@selector(hoverChanged:)] autorelease];
+        [self addGestureRecognizer:hover];
+    }
     _thumb = [[UIView alloc] initWithFrame:CGRectMake(0, 0, TOGGLE_THUMB, TOGGLE_THUMB)];
     _thumb.userInteractionEnabled = NO;
     _thumb.layer.cornerRadius = TOGGLE_THUMB / 2;
@@ -65,6 +77,7 @@
     [[NSNotificationCenter defaultCenter] removeObserver:self];
     [_track release];
     [_thumb release];
+    [_hoverLayer release];
     [_system release];
     [super dealloc];
 }
@@ -81,6 +94,26 @@
 /* the thumb stands at the left and is moved by its transform: small when off, full size and 20 points to the right when on */
 - (CGAffineTransform)thumbTransform {
     return _on ? CGAffineTransformMakeTranslation(TOGGLE_WIDTH - TOGGLE_HEIGHT, 0) : CGAffineTransformMakeScale(0.667, 0.667);
+}
+
+- (CGPoint)hoverCenter {
+    return CGPointMake(TOGGLE_HEIGHT / 2 + (_on ? TOGGLE_WIDTH - TOGGLE_HEIGHT : 0), TOGGLE_HEIGHT / 2);
+}
+
+- (void)refreshHoverAnimated:(BOOL)animated {
+    if (!_hoverLayer) return;
+    BOOL material = ![self classic] && !ExteriaThemeIsApple() && self.enabled;
+    _hoverLayer.backgroundColor = _on ? ExteriaColorAccent() : ExteriaColorMessage();
+    NSTimeInterval duration = animated && !ExteriaReduceMotionEnabled() ? 0.15 : 0;
+    [UIView animateWithDuration:duration delay:0 options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction
+                     animations:^{ _hoverLayer.alpha = material && _hovered ? 0.08 : 0; } completion:nil];
+}
+
+- (void)hoverChanged:(UIGestureRecognizer *)hover {
+    BOOL hovering = hover.state == UIGestureRecognizerStateBegan || hover.state == UIGestureRecognizerStateChanged;
+    if (_hovered == hovering) return;
+    _hovered = hovering;
+    [self refreshHoverAnimated:YES];
 }
 
 /* the colors of the track and the thumb for the state; read again whenever the palette changes */
@@ -155,7 +188,10 @@
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
     if (!apple && !_thumb.layer.animationKeys.count) _thumb.transform = [self thumbTransform];
+    [_hoverLayer.layer removeAnimationForKey:@"exteria.position"];
+    _hoverLayer.center = [self hoverCenter];
     [CATransaction commit];
+    [self refreshHoverAnimated:NO];
 }
 
 - (void)themeChanged {
@@ -175,6 +211,7 @@
     [super setEnabled:enabled];
     _system.enabled = enabled;
     if (ExteriaThemeIsApple()) _track.alpha = _thumb.alpha = enabled ? 1 : 0.45;
+    [self refreshHoverAnimated:NO];
 }
 
 - (BOOL)isOn {
@@ -209,6 +246,8 @@
     }
     if (animated && self.window) {
         ExteriaAnimateView(_thumb, [self thumbTransform], 1, EXTERIA_MOTION_WOBBLE, nil);
+        if (_hoverLayer) ExteriaAnimatePosition(_hoverLayer, [self hoverCenter], EXTERIA_MOTION_WOBBLE);
+        [self refreshHoverAnimated:NO];
         [UIView animateWithDuration:0.2 animations:^{ [self paintParts]; }];
     } else {
         [self applyTheme];

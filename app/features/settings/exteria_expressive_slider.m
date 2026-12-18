@@ -9,15 +9,22 @@
 
 #define APPLE_HANDLE 28.0
 
-#define TRACK_HEIGHT 20.0
-#define HANDLE_WIDTH 5.0
-#define HANDLE_PRESSED_WIDTH 3.0
+#define TRACK_HEIGHT 16.0
+#define HANDLE_WIDTH 4.0
+#define HANDLE_PRESSED_WIDTH (HANDLE_WIDTH / 2)
 #define HANDLE_GAP 6.0
-#define SIDE_INSET 2.0
+#define SIDE_INSET (HANDLE_WIDTH / 2)
+#define STOP_SIZE 4.0
+#define STATE_LAYER_SIZE 40.0
 
 @interface ExteriaExpressiveSlider () {
-    CALayer *_inactive;
-    CALayer *_active;
+    CAShapeLayer *_inactive;
+    CAShapeLayer *_active;
+    CALayer *_endStop;
+    CALayer *_stateLayer;
+    BOOL _pressed;
+    BOOL _hovered;
+    BOOL _released;
     CALayer *_handle;
     CGFloat _grabOffset;
     float _minimum;
@@ -28,7 +35,7 @@
 
 @implementation ExteriaExpressiveSlider
 
-static CGFloat size_handle(CGFloat height) { return MIN(height, 34); }
+static CGFloat size_handle(CGFloat height) { return MIN(height, 44); }
 
 @synthesize minimumValue = _minimum;
 @synthesize maximumValue = _maximum;
@@ -43,21 +50,44 @@ static CGFloat size_handle(CGFloat height) { return MIN(height, 34); }
     /* UIAccessibilityTraitAdjustable is 1 << 12; the constant is not exported by every runtime this app starts on */
     self.accessibilityTraits = (UIAccessibilityTraits)(1 << 12);
     UIColor *accent = ExteriaColorAccent();
-    _inactive = [[CALayer alloc] init];
-    _inactive.backgroundColor = [accent colorWithAlphaComponent:0.22f].CGColor;
+    _inactive = [[CAShapeLayer alloc] init];
     [self.layer addSublayer:_inactive];
-    _active = [[CALayer alloc] init];
-    _active.backgroundColor = accent.CGColor;
+    _active = [[CAShapeLayer alloc] init];
     [self.layer addSublayer:_active];
+    _endStop = [[CALayer alloc] init];
+    _endStop.cornerRadius = STOP_SIZE / 2;
+    [self.layer addSublayer:_endStop];
+    _stateLayer = [[CALayer alloc] init];
+    _stateLayer.cornerRadius = STATE_LAYER_SIZE / 2;
+    _stateLayer.bounds = CGRectMake(0, 0, STATE_LAYER_SIZE, STATE_LAYER_SIZE);
+    _stateLayer.opacity = 0;
+    [self.layer addSublayer:_stateLayer];
     _handle = [[CALayer alloc] init];
     _handle.backgroundColor = accent.CGColor;
     [self.layer addSublayer:_handle];
+
+    Class hoverClass = NSClassFromString(@"UIHoverGestureRecognizer");
+    if (hoverClass) {
+        UIGestureRecognizer *hover = [[[hoverClass alloc] initWithTarget:self action:@selector(hoverChanged:)] autorelease];
+        [self addGestureRecognizer:hover];
+    }
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(themeChanged:)
+                                                 name:ExteriaThemeDidChangeNotification object:nil];
     return self;
 }
 
+- (void)themeChanged:(NSNotification *)notification {
+    (void)notification;
+    [self setNeedsLayout];
+}
+
 - (void)dealloc {
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+    [NSObject cancelPreviousPerformRequestsWithTarget:self];
     [_inactive release];
     [_active release];
+    [_endStop release];
+    [_stateLayer release];
     [_handle release];
     [super dealloc];
 }
@@ -74,30 +104,64 @@ static CGFloat size_handle(CGFloat height) { return MIN(height, 34); }
     return _maximum > _minimum ? (_value - _minimum) / (_maximum - _minimum) : 0;
 }
 
-/* the active part ends a gap before the handle and the rest starts a gap after it; the ends facing the handle are small corners, the outer ends are
-   full circles */
+static CGPathRef track_path(CGRect rect, CGFloat outerRadius, BOOL isActive) {
+    if (CGRectIsEmpty(rect)) return NULL;
+    CGFloat innerRadius = MIN(2, MIN(rect.size.width / 2, rect.size.height / 2));
+    outerRadius = MIN(outerRadius, rect.size.width / 2);
+    CGFloat left = isActive ? outerRadius : innerRadius;
+    CGFloat right = isActive ? innerRadius : outerRadius;
+    CGFloat x = CGRectGetMinX(rect), end = CGRectGetMaxX(rect);
+    CGFloat y = CGRectGetMinY(rect), bottom = CGRectGetMaxY(rect);
+    UIBezierPath *path = [UIBezierPath bezierPath];
+    [path moveToPoint:CGPointMake(x + left, y)];
+    [path addLineToPoint:CGPointMake(end - right, y)];
+    [path addArcWithCenter:CGPointMake(end - right, y + right) radius:right startAngle:-M_PI_2 endAngle:0 clockwise:YES];
+    [path addLineToPoint:CGPointMake(end, bottom - right)];
+    [path addArcWithCenter:CGPointMake(end - right, bottom - right) radius:right startAngle:0 endAngle:M_PI_2 clockwise:YES];
+    [path addLineToPoint:CGPointMake(x + left, bottom)];
+    [path addArcWithCenter:CGPointMake(x + left, bottom - left) radius:left startAngle:M_PI_2 endAngle:M_PI clockwise:YES];
+    [path addLineToPoint:CGPointMake(x, y + left)];
+    [path addArcWithCenter:CGPointMake(x + left, y + left) radius:left startAngle:M_PI endAngle:3 * M_PI_2 clockwise:YES];
+    [path closePath];
+    return path.CGPath;
+}
+
 - (void)place {
     CGSize size = self.bounds.size;
     BOOL apple = ExteriaThemeIsApple();
     CGFloat track = MIN(apple ? 4 : TRACK_HEIGHT, size.height);
+    CGFloat cap = track / 2;
     CGFloat top = floor((size.height - track) / 2);
+    CGFloat mid = top + cap;
     CGFloat x = [self inset] + MAX(0, MIN(1, [self fraction])) * [self travel];
-    CGFloat activeWidth = MAX(0, x - HANDLE_GAP - SIDE_INSET);
-    CGFloat restStart = x + HANDLE_GAP;
-    CGFloat restWidth = MAX(0, size.width - SIDE_INSET - restStart);
+    CGFloat handleGap = HANDLE_GAP + (_pressed ? HANDLE_PRESSED_WIDTH : HANDLE_WIDTH) / 2;
+    CGFloat right = size.width - SIDE_INSET;
+    CGFloat restStart = x + handleGap;
+    CGFloat activeWidth = x - handleGap - SIDE_INSET;
+    CGFloat restWidth = right - restStart;
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
     if (apple) {
-        activeWidth = x;
-        restStart = 0;
-        restWidth = size.width;
+        _active.path = [UIBezierPath bezierPathWithRoundedRect:CGRectMake(0, top, x, track) cornerRadius:cap].CGPath;
+        _inactive.path = [UIBezierPath bezierPathWithRoundedRect:CGRectMake(0, top, size.width, track) cornerRadius:cap].CGPath;
+    } else {
+        _active.path = activeWidth > cap ? track_path(CGRectMake(SIDE_INSET, top, activeWidth, track), cap, YES) : NULL;
+        _inactive.path = restWidth > cap ? track_path(CGRectMake(restStart, top, restWidth, track), cap, NO) : NULL;
     }
-    _active.frame = CGRectMake(apple ? 0 : SIDE_INSET, top, activeWidth, track);
-    _active.cornerRadius = MIN(track / 2, activeWidth / 2);
-    _inactive.frame = CGRectMake(restStart, top, restWidth, track);
-    _inactive.cornerRadius = MIN(track / 2, restWidth / 2);
-    _handle.position = CGPointMake(x, size.height / 2);
+    _endStop.hidden = apple || restWidth < cap + STOP_SIZE / 2;
+    _endStop.frame = CGRectMake(right - cap - STOP_SIZE / 2, mid - STOP_SIZE / 2, STOP_SIZE, STOP_SIZE);
+    _handle.position = _stateLayer.position = CGPointMake(x, size.height / 2);
+    BOOL engaged = !apple && self.enabled && (_pressed || _hovered || _released);
+    _stateLayer.opacity = engaged ? (_pressed ? 0.18f : 0.12f) : 0;
     [CATransaction commit];
+}
+
+- (void)hoverChanged:(UIGestureRecognizer *)hover {
+    BOOL inside = hover.state == UIGestureRecognizerStateBegan || hover.state == UIGestureRecognizerStateChanged;
+    BOOL hovered = inside && CGRectContainsPoint(self.bounds, [hover locationInView:self]);
+    if (_hovered == hovered) return;
+    _hovered = hovered;
+    [self place];
 }
 
 - (void)layoutSubviews {
@@ -106,16 +170,28 @@ static CGFloat size_handle(CGFloat height) { return MIN(height, 34); }
     [CATransaction setDisableActions:YES];
     BOOL apple = ExteriaThemeIsApple();
     CGFloat side = [self inset] * 2;
-    _inactive.backgroundColor = (apple ? [UIColor colorWithWhite:ExteriaThemeIsDark() ? 0.3 : 0.84 alpha:1] : [ExteriaColorAccent() colorWithAlphaComponent:0.22]).CGColor;
-    _active.backgroundColor = ExteriaColorAccent().CGColor;
-    _handle.backgroundColor = (apple ? [UIColor whiteColor] : ExteriaColorAccent()).CGColor;
-    _handle.bounds = apple ? CGRectMake(0, 0, side, side) : CGRectMake(0, 0, HANDLE_WIDTH, size_handle(self.bounds.size.height));
+    _inactive.fillColor = (apple ? [UIColor colorWithWhite:ExteriaThemeIsDark() ? 0.3 : 0.84 alpha:1] : ExteriaMaterialSecondaryContainer()).CGColor;
+    UIColor *primary = ExteriaColorAccent();
+    UIColor *onSurface = ExteriaColorTitle();
+    _handle.backgroundColor = (apple ? [UIColor whiteColor] : self.enabled ? primary :
+        ExteriaMixedColor(ExteriaColorCard(), onSurface, 0.38)).CGColor;
+    _active.fillColor = (self.enabled || apple ? primary : [onSurface colorWithAlphaComponent:0.38]).CGColor;
+    if (!self.enabled && !apple) _inactive.fillColor = [onSurface colorWithAlphaComponent:0.12].CGColor;
+    _endStop.backgroundColor = _active.fillColor;
+    _stateLayer.backgroundColor = ExteriaColorAccent().CGColor;
+    _handle.borderWidth = 0;
+    _handle.bounds = apple ? CGRectMake(0, 0, side, side) : CGRectMake(0, 0, _pressed ? HANDLE_PRESSED_WIDTH : HANDLE_WIDTH, size_handle(self.bounds.size.height));
     _handle.cornerRadius = apple ? side / 2 : HANDLE_WIDTH / 2;
     _handle.shadowOffset = CGSizeMake(0, 2);
     _handle.shadowOpacity = apple ? 0.24 : 0;
     _handle.shadowRadius = 2;
     [CATransaction commit];
     [self place];
+}
+
+- (void)setEnabled:(BOOL)enabled {
+    [super setEnabled:enabled];
+    [self setNeedsLayout];
 }
 
 - (void)setValue:(float)value {
@@ -138,6 +214,7 @@ static CGFloat size_handle(CGFloat height) { return MIN(height, 34); }
 #pragma mark touch
 
 - (void)squeeze:(BOOL)squeezed {
+    _pressed = squeezed;
     CGFloat width = squeezed ? HANDLE_PRESSED_WIDTH : HANDLE_WIDTH;
     [CATransaction begin];
     if (ExteriaReduceMotionEnabled()) {
@@ -153,6 +230,7 @@ static CGFloat size_handle(CGFloat height) { return MIN(height, 34); }
         _handle.bounds = CGRectMake(0, 0, width, size_handle(self.bounds.size.height));
     }
     [CATransaction commit];
+    [self place];
 }
 
 - (void)setValueForTouch:(UITouch *)touch {
@@ -179,14 +257,23 @@ static CGFloat size_handle(CGFloat height) { return MIN(height, 34); }
     return YES;
 }
 
+- (void)finishReleaseFeedback {
+    _released = NO;
+    [self place];
+}
+
 - (void)endTrackingWithTouch:(UITouch *)touch withEvent:(UIEvent *)event {
     (void)touch;
     (void)event;
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(finishReleaseFeedback) object:nil];
+    _released = YES;
     [self squeeze:NO];
+    [self performSelector:@selector(finishReleaseFeedback) withObject:nil afterDelay:0.15];
 }
 
 - (void)cancelTrackingWithEvent:(UIEvent *)event {
     (void)event;
+    _released = NO;
     [self squeeze:NO];
 }
 

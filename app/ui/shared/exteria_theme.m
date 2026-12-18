@@ -330,6 +330,18 @@ UIColor *ExteriaColorCard(void) { if (ExteriaThemeIsOLED()) return ExteriaSurfac
 UIColor *ExteriaColorBar(void) { if (ExteriaThemeIsOLED()) return ExteriaSurfaceRGB(0, 0, 0); if (!ExteriaClassic) { UIColor *color = ExteriaImportedThemeColor("root.navBar.background"); if (color) return color; } if (ExteriaClassic) return ExteriaDark ? ExteriaSurfaceRGB(38, 32, 52) : ExteriaSurfaceRGB(253, 252, 254); return ExteriaDark ? ExteriaSurfaceRGB(27, 23, 40) : ExteriaSurfaceRGB(255, 255, 255); }
 UIColor *ExteriaColorHairline(void) { if (ExteriaThemeIsOLED()) return [UIColor colorWithWhite:1 alpha:0.12]; UIColor *color = !ExteriaClassic ? ExteriaImportedThemeColor("list.plainSeparator") : nil; if (color) return color; return ExteriaDark ? [UIColor colorWithWhite:1 alpha:0.09] : [UIColor colorWithWhite:0 alpha:0.1]; }
 UIColor *ExteriaColorAccent(void) { if (ExteriaThemeIsOLED()) return ExteriaAccentRGB(180, 118, 226); UIColor *color = !ExteriaClassic ? ExteriaImportedThemeColor("list.accent") : nil; if (color) return color; return ExteriaDark ? ExteriaAccentRGB(172, 98, 222) : ExteriaAccentRGB(164, 75, 190); }
+UIColor *ExteriaMaterialOnPrimary(void) {
+    return ExteriaThemeIsDark() ? ExteriaMixedColor(ExteriaColorAccent(), [UIColor blackColor], 0.82) : [UIColor whiteColor];
+}
+UIColor *ExteriaMaterialPrimaryContainer(void) {
+    return ExteriaMixedColor(ExteriaColorCard(), ExteriaColorAccent(), ExteriaThemeIsDark() ? 0.50 : 0.22);
+}
+UIColor *ExteriaMaterialSecondaryContainer(void) {
+    return ExteriaMixedColor(ExteriaColorField(), ExteriaColorAccent(), ExteriaThemeIsDark() ? 0.25 : 0.13);
+}
+UIColor *ExteriaMaterialOnSecondaryContainer(void) {
+    return ExteriaMixedColor(ExteriaColorTitle(), ExteriaColorAccent(), 0.15);
+}
 UIColor *ExteriaColorAccentDark(void) { UIColor *color = !ExteriaClassic ? ExteriaImportedThemeColor("root.navBar.button") : nil; return color ? color : ExteriaAccentRGB(132, 44, 160); }
 UIColor *ExteriaColorTitle(void) { if (ExteriaThemeIsOLED()) return ExteriaRGB(236, 236, 240); UIColor *color = !ExteriaClassic ? ExteriaImportedThemeColor("list.primaryText") : nil; if (color) return color; return ExteriaDark ? ExteriaRGB(240, 238, 248) : ExteriaRGB(34, 34, 38); }
 UIColor *ExteriaColorMessage(void) { if (ExteriaThemeIsOLED()) return ExteriaRGB(146, 146, 154); UIColor *color = !ExteriaClassic ? ExteriaImportedThemeColor("chatList.messageText") : nil; if (color) return color; return ExteriaDark ? ExteriaRGB(176, 170, 196) : ExteriaRGB(86, 86, 92); }

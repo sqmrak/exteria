@@ -973,6 +973,7 @@ static UIImage *ExteriaBatteryImage(float fill, UIColor *color) {
     _check.image = row.checked ? ExteriaSymbolImage(ExteriaSymbolCheckMark(), 22, ExteriaColorAccent()) : nil;
     _slider.hidden = !row.hasSlider;
     _slider.accessibilityLabel = row.title;
+    [_slider setNeedsLayout];
     BOOL level = row.hasLevel;
     _levelBadge.hidden = _leftLabel.hidden = _rightLabel.hidden = _middle.hidden = _battery.hidden = !level;
     if (level) {

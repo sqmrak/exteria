@@ -6,7 +6,7 @@
 #import "exteria_platform.h"
 #import "exteria_shiro_network.h"
 #import "exteria_updater.h"
-#import "exteria_wave_progress.h"
+#import "exteria_wavy_indicator.h"
 #include "exteria_https.h"
 #include "exteria_release.h"
 #include <math.h>
@@ -23,7 +23,7 @@ typedef enum { NoticeOffer, NoticeWorking, NoticeDone, NoticeHandedOff, NoticeFa
     UILabel *_title;
     UILabel *_message;
     UILabel *_status;
-    ExteriaWaveProgress *_wave;
+    ExteriaWavyIndicator *_wave;
     UIButton *_primary;
     UIButton *_secondary;
     NSString *_version;
@@ -32,9 +32,11 @@ typedef enum { NoticeOffer, NoticeWorking, NoticeDone, NoticeHandedOff, NoticeFa
     uint64_t _size;
     ExteriaUpdater *_updater;
     NoticeMode _mode;
+    BOOL _preview;
     BOOL _leaving;
 }
 - (id)initWithTag:(NSString *)tag ipaURL:(NSString *)ipaURL digestURL:(NSString *)digestURL size:(uint64_t)size;
+- (void)presentPreviewInView:(UIView *)host;
 @end
 
 @implementation ExteriaReleaseNotice
@@ -90,8 +92,9 @@ typedef enum { NoticeOffer, NoticeWorking, NoticeDone, NoticeHandedOff, NoticeFa
     _status.textAlignment = ExteriaTextAlignmentCenter;
     _status.numberOfLines = 3;
     [_card addSubview:_status];
-    _wave = [[ExteriaWaveProgress alloc] init];
-    _wave.userInteractionEnabled = NO;
+    _wave = [[ExteriaWavyIndicator alloc] init];
+    _wave.flat = ExteriaThemeIsClassic();
+    _wave.accessibilityLabel = NSLocalizedString(@"release.updating", nil);
     [_card addSubview:_wave];
     _primary = [self buttonWithAction:@selector(primaryTapped) bold:YES];
     if (ExteriaThemeIsClassic()) {
@@ -149,7 +152,7 @@ typedef enum { NoticeOffer, NoticeWorking, NoticeDone, NoticeHandedOff, NoticeFa
 - (void)showMode:(NoticeMode)mode failure:(exteria_status)failure {
     _mode = mode;
     BOOL offer = mode == NoticeOffer, working = mode == NoticeWorking;
-    BOOL can = offer && [self canUpdate];
+    BOOL can = offer && (_preview || [self canUpdate]);
     _message.hidden = offer || working;
     _status.hidden = !working && !(offer && !can);
     _wave.hidden = !working;
@@ -177,6 +180,7 @@ typedef enum { NoticeOffer, NoticeWorking, NoticeDone, NoticeHandedOff, NoticeFa
         [_primary setTitle:NSLocalizedString(@"release.retry", nil) forState:UIControlStateNormal];
         [_secondary setTitle:NSLocalizedString(@"release.open", nil) forState:UIControlStateNormal];
     }
+    if (_preview && mode == NoticeDone) _message.text = NSLocalizedString(@"devmenu.update.done", nil);
     [self setNeedsLayout];
 }
 - (void)layoutSubviews {
@@ -199,7 +203,7 @@ typedef enum { NoticeOffer, NoticeWorking, NoticeDone, NoticeHandedOff, NoticeFa
     CGFloat bottom = height - 108;
     _message.frame = CGRectMake(16, y, inner, MAX(0, bottom - y - (_status.hidden || _mode == NoticeWorking ? 0 : 52)));
     _status.frame = CGRectMake(16, _mode == NoticeWorking ? y + 12 : bottom - 52, inner, _mode == NoticeWorking ? 40 : 50);
-    _wave.frame = CGRectMake(16 - ExteriaWaveProgressInset, _mode == NoticeWorking ? y + 56 : 0, inner + 2 * ExteriaWaveProgressInset, ExteriaWaveProgressHeight);
+    _wave.frame = CGRectMake(16, _mode == NoticeWorking ? y + 65 : 0, inner, ExteriaWavyIndicatorHeight);
     _primary.frame = CGRectMake(16, height - 104, inner, 44);
     _secondary.frame = CGRectMake(16, height - 56, inner, 40);
 }
@@ -218,7 +222,18 @@ typedef enum { NoticeOffer, NoticeWorking, NoticeDone, NoticeHandedOff, NoticeFa
         if (done && !_leaving) ExteriaUncacheAfterMotion(_card);
     });
 }
+- (void)presentPreviewInView:(UIView *)host {
+    _preview = YES;
+    [self showMode:NoticeOffer failure:EXTERIA_OK];
+    [self presentInView:host];
+}
+
+- (void)finishPreview {
+    [self showMode:NoticeDone failure:EXTERIA_OK];
+}
+
 - (void)close {
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(finishPreview) object:nil];
     if (_leaving) return;
     _leaving = YES;
     self.userInteractionEnabled = NO;
@@ -240,6 +255,18 @@ typedef enum { NoticeOffer, NoticeWorking, NoticeDone, NoticeHandedOff, NoticeFa
     [self close];
 }
 - (void)primaryTapped {
+    if (_preview) {
+        if (_mode == NoticeDone) {
+            [self close];
+        } else if (_mode == NoticeOffer) {
+            _wave.progress = 0;
+            _status.text = [NSString stringWithFormat:NSLocalizedString(@"release.progress", nil), @"12", @"24"];
+            [self showMode:NoticeWorking failure:EXTERIA_OK];
+            _wave.progress = 0.5f;
+            [self performSelector:@selector(finishPreview) withObject:nil afterDelay:1.5];
+        }
+        return;
+    }
     if (_mode == NoticeDone) {
         /* the files on disk are the new version and this process is the old one; the system starts the new program on the next launch */
         exit(0);
@@ -251,6 +278,15 @@ typedef enum { NoticeOffer, NoticeWorking, NoticeDone, NoticeHandedOff, NoticeFa
     [self startUpdate];
 }
 - (void)secondaryTapped {
+    if (_preview) {
+        if (_mode == NoticeWorking) {
+            [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(finishPreview) object:nil];
+            [self showMode:NoticeOffer failure:EXTERIA_OK];
+        } else {
+            [self close];
+        }
+        return;
+    }
     if (_mode == NoticeWorking) {
         [_updater cancel];
         _secondary.enabled = NO;
@@ -273,9 +309,7 @@ typedef enum { NoticeOffer, NoticeWorking, NoticeDone, NoticeHandedOff, NoticeFa
     ExteriaReleaseNotice *notice = self;
     _updater.onChange = ^{ [notice updaterChanged]; };
     _secondary.enabled = YES;
-    _wave.value = 0;
-    /* the classic look has no waves: there the bar lies flat */
-    _wave.waving = !ExteriaThemeIsClassic();
+    _wave.progress = 0;
     _status.text = NSLocalizedString(@"release.preparing", nil);
     [self showMode:NoticeWorking failure:EXTERIA_OK];
     [_updater start];
@@ -285,15 +319,13 @@ typedef enum { NoticeOffer, NoticeWorking, NoticeDone, NoticeHandedOff, NoticeFa
     case ExteriaUpdaterWorking:
         if (_updater.installing) _status.text = NSLocalizedString(@"release.installing", nil);
         else if (_updater.downloaded > 0) _status.text = [NSString stringWithFormat:NSLocalizedString(@"release.progress", nil), [self megabytes:_updater.downloaded], [self megabytes:_updater.expected]];
-        [_wave setValue:_updater.fraction gliding:YES];
+        _wave.progress = _updater.fraction;
         break;
     case ExteriaUpdaterDone:
-        _wave.value = 1;
-        _wave.waving = NO;
+        _wave.progress = 1;
         [self showMode:NoticeDone failure:EXTERIA_OK];
         break;
     case ExteriaUpdaterHandedOff:
-        _wave.waving = NO;
         [self showMode:NoticeHandedOff failure:EXTERIA_OK];
         break;
     case ExteriaUpdaterCancelled:
@@ -440,7 +472,7 @@ void ExteriaFetchLatestRelease(void (^completion)(NSDictionary *, NSString *)) {
 void ExteriaShowReleasePreview(UIView *host) {
     if (!host) return;
     ExteriaReleaseNotice *notice = [[[ExteriaReleaseNotice alloc] initWithTag:@"v9.9.9-preview" ipaURL:nil digestURL:nil size:0] autorelease];
-    [notice presentInView:host];
+    [notice presentPreviewInView:host];
 }
 
 void ExteriaReleaseCheckStart(UIWindow *window) {

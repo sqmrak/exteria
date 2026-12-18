@@ -121,21 +121,35 @@ cflags = ["-D_LIBCPP_DISABLE_AVAILABILITY"]
 files = ["third_party/libtgvoip/*.cpp", "third_party/libtgvoip/audio/*.cpp",
          "third_party/libtgvoip/os/posix/*.cpp", "third_party/libtgvoip/os/darwin/*.cpp"]
 
-# the portable c core. the python host links libpython and is built with the app
-[target.core]
+# core sources shared by the full and minimal builds
+[target.core-objects]
 slices = ["armv7", "arm64"]
-link = "archive"
-output = "build/${slice}/libexteria-core.a"
+link = "none"
 cflags = ["-std=c99", "-O2", "-g", "-Wall", "-Wextra", "-Werror", "-Wshadow", "-Wstrict-prototypes",
-          "-Wmissing-prototypes", "-Wconversion", "-Wno-sign-conversion", "-isystem", "${VIDEO}/include",
+          "-Wmissing-prototypes", "-Wconversion", "-Wno-sign-conversion",
           "-Icore/auth", "-Icore/base", "-Icore/calls", "-Icore/chats", "-Icore/client", "-Icore/crypto",
           "-Icore/dexnative", "-Icore/emoji", "-Icore/layout", "-Icore/media", "-Icore/mtproto", "-Icore/notify",
           "-Icore/phone", "-Icore/pyhost", "-Icore/secret_chats", "-Icore/session", "-Icore/shiro",
           "-Icore/storage", "-Icore/tgcalls", "-Icore/tl", "-Icore/updates", "-Icore/video",
           "-Icore/tl/generated", "-Ithird_party/opus/include", "-Ithird_party/ogg/include"]
-[[target.core.src]]
+[[target.core-objects.src]]
 files = ["core/*/*.c", "core/tl/generated/*.c"]
-exclude = ["core/pyhost/*"]
+exclude = ["core/pyhost/*", "core/optional/*", "core/video/exteria_flac.c",
+           "core/video/exteria_video_sticker.c", "core/video/exteria_vp8.c"]
+
+[target.video-codecs]
+slices = ["armv7", "arm64"]
+link = "none"
+cflags = ["-std=c99", "-O2", "-g", "-Wall", "-Wextra", "-Werror", "-Wshadow", "-Wstrict-prototypes",
+          "-Wmissing-prototypes", "-Wconversion", "-Wno-sign-conversion", "-isystem", "${VIDEO}/include", "-Icore/base"]
+[[target.video-codecs.src]]
+files = ["core/video/exteria_flac.c", "core/video/exteria_video_sticker.c", "core/video/exteria_vp8.c"]
+
+[target.core]
+slices = ["armv7", "arm64"]
+objects_from = ["core-objects", "video-codecs"]
+link = "archive"
+output = "build/${slice}/libexteria-core.a"
 
 # the core and its codecs linked into one program per slice, the way the app links them
 [target.test-mt-client]
@@ -159,12 +173,11 @@ files = ["tests/core/test_mt_client.c"]
 from = "core"
 output = "build/ios/libexteria-core.a"
 
-[target.app]
+[target.app-objects]
 slices = ["armv7", "arm64"]
-objects_from = ["core", "webp", "opus", "zbar", "rlottie", "tgvoip"]
+link = "none"
 needs = ["credentials"]
-output = "build/${slice}/Exteria"
-cflags = ["-O2", "-g", "-Wall", "-Wextra", "-isystem", "${VIDEO}/include", "-isystem", "${PY}/include/python3.11",
+cflags = ["-O2", "-g", "-Wall", "-Wextra",
           "-Iapp/features/auth", "-Iapp/features/bots", "-Iapp/features/calls", "-Iapp/features/chats",
           "-Iapp/features/classic", "-Iapp/features/gifts", "-Iapp/features/profile", "-Iapp/features/settings",
           "-Iapp/features/shiro", "-Iapp/features/stories", "-Iapp/lifecycle", "-Iapp/media", "-Iapp/net",
@@ -176,6 +189,16 @@ cflags = ["-O2", "-g", "-Wall", "-Wextra", "-isystem", "${VIDEO}/include", "-isy
           "-Icore/tl/generated", "-Ibuild/generated", "-Ithird_party/rlottie/inc", "-Ithird_party/libwebp",
           "-Ithird_party/opus/include", "-Ithird_party/ogg/include", "-Ithird_party/libtgvoip",
           "-Ithird_party/zbar/include"]
+[[target.app-objects.src]]
+files = ["app/*/*.m", "app/*/*/*.m"]
+cflags = ["-std=gnu99", "-fno-objc-arc", "-fblocks", "-Wno-unused-parameter"]
+
+[target.app]
+slices = ["armv7", "arm64"]
+objects_from = ["app-objects", "core-objects", "video-codecs", "webp", "opus", "zbar", "rlottie", "tgvoip"]
+output = "build/${slice}/Exteria"
+cflags = ["-O2", "-g", "-Wall", "-Wextra", "-isystem", "${PY}/include/python3.11",
+          "-Icore/base", "-Icore/dexnative"]
 # bzip2, xz and sqlite behind _bz2, _lzma and _sqlite3 sit in libexteria_pyext.a, linked after libpython
 ldflags = ["${PY}/lib/libpython3.11.a", "${PY}/lib/libexteria_pyext.a",
            "${OSSL}/lib/libssl.a", "${OSSL}/lib/libcrypto.a",
@@ -194,12 +217,35 @@ ldflags = ["${PY}/lib/libpython3.11.a", "${PY}/lib/libexteria_pyext.a",
 [target.app.per_slice.armv7]
 ldflags = ["-nostartfiles", "${CRT_V7}"]
 [[target.app.src]]
-files = ["app/*/*.m", "app/*/*/*.m"]
-cflags = ["-std=gnu99", "-fno-objc-arc", "-fblocks", "-Wno-unused-parameter"]
-[[target.app.src]]
-files = ["core/pyhost/*.c"]
+files = ["core/pyhost/*.c", "core/optional/exteria_build_variant.c"]
 cflags = ["-std=c99", "-Werror", "-Wshadow", "-Wstrict-prototypes", "-Wmissing-prototypes", "-Wconversion",
           "-Wno-sign-conversion"]
+
+[target.app-minimal]
+slices = ["armv7", "arm64"]
+objects_from = ["app-objects", "core-objects", "webp", "opus", "zbar", "rlottie", "tgvoip"]
+output = "build/${slice}/Exteria-minimal"
+cflags = ["-std=c99", "-O2", "-g", "-Wall", "-Wextra", "-Werror", "-Wshadow", "-Wstrict-prototypes",
+          "-Wmissing-prototypes", "-Wconversion", "-Wno-sign-conversion",
+          "-Icore/base", "-Icore/pyhost", "-Icore/video"]
+ldflags = ["${OSSL}/lib/libssl.a", "${OSSL}/lib/libcrypto.a",
+           "-framework", "UIKit", "-framework", "Foundation", "-framework", "Security",
+           "-framework", "CoreGraphics", "-framework", "QuartzCore", "-weak_framework", "OpenGLES",
+           "-framework", "ImageIO", "-framework", "CoreText", "-framework", "AVFoundation",
+           "-framework", "CoreMedia", "-framework", "CoreVideo", "-framework", "CoreAudio",
+           "-framework", "AudioToolbox", "-framework", "CoreLocation", "-framework", "Accelerate",
+           "-weak_framework", "CoreMotion", "-framework", "MobileCoreServices", "-framework", "CFNetwork",
+           "-weak_framework", "AssetsLibrary", "-weak_framework", "AddressBook",
+           "-weak_framework", "AddressBookUI", "-weak_framework", "MediaPlayer",
+           "-weak_framework", "QuickLook",
+           "-lz", "-lc++", "-lsqlite3", "-liconv", "-Wl,-dead_strip"]
+[target.app-minimal.per_slice.armv7]
+ldflags = ["-nostartfiles", "${CRT_V7}"]
+[[target.app-minimal.src]]
+files = ["core/optional/exteria_minimal.c", "core/pyhost/exteria_surface.c"]
+[[target.app-minimal.src]]
+files = ["core/optional/exteria_build_variant.c"]
+cflags = ["-DEXTERIA_MINIMAL_BUILD"]
 
 # the share sheet extension is its own small executable. It starts at _NSExtensionMain, which dyld calls as main
 # only from ios 6 on (the older load command starts a program the way crt1 expects), so both slices carry a
@@ -230,6 +276,12 @@ output = "build/fat/Exteria"
 post = [["sh", "scripts/keep_symbols.sh", "${TC}", "${out}"], ["${MEOW_STRIP}", "-x", "-S", "${out}"]]
 # both carry the app group, which is how the extension hands what was shared to the app; only the app may write
 # the bundle folders of user apps, for the in-app update
+entitlements = "packaging/entitlements.plist"
+
+[fat.app-ipa-minimal]
+from = "app-minimal"
+output = "build/fat/Exteria-minimal"
+post = [["${MEOW_STRIP}", "-x", "-S", "${out}"]]
 entitlements = "packaging/entitlements.plist"
 
 # a bundle at /var/jb runs inside the jailbreak's own container sandbox, which blocks network like an ordinary
@@ -312,6 +364,15 @@ allow_dylibs = ["/usr/lib/", "/System/Library/Frameworks/"]
 require_symbols = ["_main"]
 needs = ["app-ipa"]
 
+[verify.check-app-minimal]
+file = "build/fat/Exteria-minimal"
+slices = ["armv7", "arm64"]
+min_ios = "5.0"
+signed = true
+allow_dylibs = ["/usr/lib/", "/System/Library/Frameworks/"]
+require_symbols = ["_main"]
+needs = ["app-ipa-minimal"]
+
 [verify.check-app-deb]
 file = "build/fat/Exteria-deb"
 slices = ["armv7", "arm64"]
@@ -390,6 +451,33 @@ to = ""
 from = "${PY_BUNDLE}/python"
 to = "python"
 mode = "644"
+
+[ipa.ipa-minimal]
+output = "build/ios/Exteria-v${field:packaging/deb/control:Version}-minimal.ipa"
+prefix = "Payload/Exteria.app"
+needs = ["version", "stage", "check-app-minimal", "check-share"]
+
+[[ipa.ipa-minimal.file]]
+from = "build/fat/Exteria-minimal"
+to = "Exteria"
+mode = "755"
+
+[[ipa.ipa-minimal.file]]
+from = "packaging/Info.plist"
+to = "Info.plist"
+
+[[ipa.ipa-minimal.file]]
+from = "build/fat/ExteriaShare"
+to = "PlugIns/ExteriaShare.appex/ExteriaShare"
+mode = "755"
+
+[[ipa.ipa-minimal.file]]
+from = "extension/share/Info.plist"
+to = "PlugIns/ExteriaShare.appex/Info.plist"
+
+[[ipa.ipa-minimal.tree]]
+from = "build/stage/Exteria.app"
+to = ""
 
 # livecontainer imports the arm64 binaries and handles signing with its own certificate
 [ipa.livecontainer]

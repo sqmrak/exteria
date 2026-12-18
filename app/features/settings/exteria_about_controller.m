@@ -11,6 +11,10 @@
 #import "exteria_developers.h"
 #import "exteria_developer_settings.h"
 #import "exteria_alert.h"
+#import "exteria_alert_view.h"
+#import "exteria_back_swipe.h"
+#include "exteria_build_variant.h"
+#import "exteria_release_check.h"
 #import "exteria_classic_chrome.h"
 #import "exteria_gift_screen.h"
 #import "exteria_custom_emoji.h"
@@ -23,6 +27,12 @@
 #import "exteria_string_drawing.h"
 #import "exteria_team_picture.h"
 #import "exteria_theme.h"
+#import "exteria_media_action_view.h"
+#import "exteria_progress_bar.h"
+#import "exteria_wavy_indicator.h"
+#import "exteria_circular_indicator.h"
+#import "exteria_loading_indicator.h"
+#import "exteria_md3_gallery.h"
 #import "exteria_weak_reference.h"
 
 #define ICON_SIDE 88.0
@@ -342,6 +352,271 @@ static NSString *const ExteriaMorphTurnKey = @"about.turn";
 }
 @end
 
+typedef enum {
+    GalleryIndex, GalleryControls, GalleryProgress, GalleryOrdinaryIndicators, GalleryWavyIndicators,
+    GalleryLinearWave, GalleryCircularWave, GalleryLoading, GalleryMaterialButtons, GalleryFabs, GallerySegments
+} ExteriaGallerySection;
+
+@interface ExteriaGalleryController : ExteriaSettingsPageController <ExteriaBackSwipeBlocking> {
+    ExteriaGallerySection _section;
+    BOOL _enabled;
+    BOOL _secondChoice;
+    BOOL _customWave;
+    float _level;
+    float _wavelength, _amplitude, _gap, _stopSize;
+}
+- (id)initWithSection:(ExteriaGallerySection)section;
+@end
+
+@implementation ExteriaGalleryController
+
+- (id)initWithSection:(ExteriaGallerySection)section {
+    self = [super init];
+    if (!self) return nil;
+    _section = section;
+    _level = 50;
+    _wavelength = section == GalleryCircularWave ? 15 : 40;
+    _amplitude = 1;
+    _gap = _stopSize = 4;
+    self.pageTitle = [self titleForSection:section];
+    return self;
+}
+
+- (NSString *)titleForSection:(ExteriaGallerySection)section {
+    switch (section) {
+        case GalleryControls: return NSLocalizedString(@"devmenu.controls", nil);
+        case GalleryProgress: return NSLocalizedString(@"devmenu.indicators", nil);
+        case GalleryOrdinaryIndicators: return NSLocalizedString(@"devmenu.indicators.ordinary", nil);
+        case GalleryWavyIndicators: return NSLocalizedString(@"devmenu.indicators.wavy", nil);
+        case GalleryLinearWave: return NSLocalizedString(@"devmenu.wave.linear.title", nil);
+        case GalleryCircularWave: return NSLocalizedString(@"devmenu.wave.circular.title", nil);
+        case GalleryLoading: return NSLocalizedString(@"devmenu.loading.title", nil);
+        case GalleryMaterialButtons: return NSLocalizedString(@"devmenu.buttons", nil);
+        case GalleryFabs: return NSLocalizedString(@"devmenu.fabs", nil);
+        case GallerySegments: return NSLocalizedString(@"devmenu.segments", nil);
+        case GalleryIndex: return NSLocalizedString(@"devmenu.material", nil);
+    }
+    return nil;
+}
+
+- (BOOL)blocksBackSwipe { return YES; }
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    [self rebuild];
+}
+
+- (ExteriaSettingsRow *)indicatorRow:(UIView *)indicator title:(NSString *)title {
+    CGFloat height = MAX(48, CGRectGetMaxY(indicator.frame) + 4);
+    UIView *row = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, 280, height)] autorelease];
+    UILabel *label = [[[UILabel alloc] initWithFrame:CGRectMake(12, 0, 118, height)] autorelease];
+    label.backgroundColor = [UIColor clearColor];
+    label.font = ExteriaFontRegular(14);
+    label.textColor = ExteriaColorTitle();
+    label.text = title;
+    label.adjustsFontSizeToFitWidth = YES;
+    [row addSubview:label];
+    [row addSubview:indicator];
+    return [ExteriaSettingsRow viewRowWithView:row height:^CGFloat(CGFloat width) {
+        (void)width;
+        return height;
+    }];
+}
+
+- (ExteriaSettingsSection *)sectionWithRows:(NSArray *)rows {
+    return [ExteriaSettingsSection sectionWithHeader:nil footer:nil rows:rows];
+}
+
+- (void)showControls {
+    __block ExteriaGalleryController *page = self;
+    ExteriaSettingsRow *toggle = [ExteriaSettingsRow switchRowWithSymbol:ExteriaSymbolSettingsSounds
+                                                                  tone:ExteriaSettingsToneBlue
+                                                                 title:NSLocalizedString(@"devmenu.switch", nil)
+                                                              subtitle:nil on:_enabled toggle:^(BOOL on) {
+        page->_enabled = on;
+    }];
+    ExteriaSettingsRow *first = [ExteriaSettingsRow checkRowWithTitle:NSLocalizedString(@"devmenu.option1", nil)
+                                                           subtitle:nil checked:!_secondChoice tap:^{
+        page->_secondChoice = NO;
+        [page rebuild];
+    }];
+    ExteriaSettingsRow *second = [ExteriaSettingsRow checkRowWithTitle:NSLocalizedString(@"devmenu.option2", nil)
+                                                            subtitle:nil checked:_secondChoice tap:^{
+        page->_secondChoice = YES;
+        [page rebuild];
+    }];
+    ExteriaSettingsRow *dialog = [ExteriaSettingsRow actionRowWithSymbol:ExteriaSymbolSettingsAsk
+                                                                 title:NSLocalizedString(@"devmenu.dialog", nil)
+                                                           destructive:NO tap:^{
+        ExteriaShowNotice(nil, NSLocalizedString(@"devmenu.dialog", nil));
+    }];
+    ExteriaSettingsRow *slider = [ExteriaSettingsRow sliderRowWithTitle:NSLocalizedString(@"devmenu.slider", nil)
+                                                               format:@"%.0f%%" value:_level minimum:0 maximum:100
+                                                               change:^(float value) { page->_level = value; }];
+    self.sections = @[[self sectionWithRows:@[toggle, slider, first, second, dialog]]];
+}
+
+- (void)showProgress {
+    ExteriaMediaActionView *circular = [[[ExteriaMediaActionView alloc] initWithFrame:CGRectMake(132, 4, 40, 40)] autorelease];
+    circular.inkColor = ExteriaColorAccent();
+    [circular setIcon:ExteriaMediaIconCancel animated:NO];
+    [circular setProgress:_level / 100];
+    ExteriaProgressBar *linear = [[[ExteriaProgressBar alloc] initWithFrame:CGRectMake(132, 21, 132, 6)] autorelease];
+    linear.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    linear.backgroundColor = ExteriaColorHairline();
+    linear.fillColor = ExteriaColorAccent();
+    linear.progress = _level / 100;
+    ExteriaWavyIndicator *mdLinear = [[[ExteriaWavyIndicator alloc] initWithFrame:CGRectMake(132, 22, 132, 4)] autorelease];
+    mdLinear.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    mdLinear.flat = YES;
+    mdLinear.accessibilityLabel = NSLocalizedString(@"devmenu.md3.linear", nil);
+    CGRect circleFrame = CGRectMake(132, 4, ExteriaCircularIndicatorDiameter, ExteriaCircularIndicatorDiameter);
+    ExteriaCircularIndicator *mdCircle = [[[ExteriaCircularIndicator alloc] initWithFrame:circleFrame] autorelease];
+    mdCircle.accessibilityLabel = NSLocalizedString(@"devmenu.md3.circular", nil);
+    ExteriaCircularIndicator *spinner = [[[ExteriaCircularIndicator alloc] initWithFrame:circleFrame] autorelease];
+    spinner.indeterminate = YES;
+    spinner.accessibilityLabel = NSLocalizedString(@"devmenu.md3.circular.indeterminate", nil);
+    mdLinear.progress = mdCircle.progress = _level / 100;
+    __block ExteriaGalleryController *page = self;
+    ExteriaSettingsRow *slider = [ExteriaSettingsRow sliderRowWithTitle:NSLocalizedString(@"devmenu.progress", nil)
+                                                               format:@"%.0f%%" value:_level minimum:0 maximum:100
+                                                               change:^(float value) {
+        page->_level = value;
+        [circular setProgress:value / 100];
+        linear.progress = mdLinear.progress = value / 100;
+        [mdCircle setProgress:value / 100 animated:YES];
+    }];
+    self.sections = @[[self sectionWithRows:@[
+        slider,
+        [self indicatorRow:circular title:NSLocalizedString(@"devmenu.circular", nil)],
+        [self indicatorRow:linear title:NSLocalizedString(@"devmenu.linear", nil)],
+        [self indicatorRow:mdLinear title:NSLocalizedString(@"devmenu.md3.linear", nil)],
+        [self indicatorRow:mdCircle title:mdCircle.accessibilityLabel],
+        [self indicatorRow:spinner title:spinner.accessibilityLabel]
+    ]]];
+}
+
+- (void)showWaveCircular:(BOOL)circular {
+    __block ExteriaGalleryController *page = self;
+    CGFloat diameter = ExteriaCircularIndicatorDiameter;
+    CGRect frame = circular ? CGRectMake(132, 4, diameter, diameter) : CGRectMake(132, 18, 132, 12);
+    ExteriaWavyIndicator *wavy = [[[ExteriaWavyIndicator alloc] initWithFrame:frame] autorelease];
+    wavy.circular = circular;
+    if (!circular) wavy.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    wavy.accessibilityLabel = NSLocalizedString(circular ? @"devmenu.wavy.circular" : @"devmenu.wavy", nil);
+    wavy.progress = _level / 100;
+    void (^applyWave)(void) = ^{
+        wavy.wavelength = page->_customWave ? page->_wavelength : (circular ? 15 : 40);
+        wavy.amplitude = page->_customWave ? page->_amplitude : (circular ? 1 : -1);
+        wavy.gap = page->_customWave ? page->_gap : 4;
+        if (!circular) wavy.stopSize = page->_customWave ? page->_stopSize : 4;
+    };
+    applyWave();
+    ExteriaSettingsRow *slider = [ExteriaSettingsRow sliderRowWithTitle:NSLocalizedString(@"devmenu.progress", nil)
+                                                               format:@"%.0f%%" value:_level minimum:0 maximum:100
+                                                               change:^(float value) {
+        page->_level = roundf(value);
+        wavy.progress = page->_level / 100;
+    }];
+    ExteriaSettingsRow *customWave = [ExteriaSettingsRow switchRowWithTitle:NSLocalizedString(@"devmenu.wave.custom", nil) subtitle:nil
+                                                                       on:_customWave toggle:^(BOOL on) {
+        page->_customWave = on;
+        [page rebuild];
+    }];
+    NSMutableArray *waveRows = [NSMutableArray arrayWithObject:customWave];
+    if (_customWave) {
+        [waveRows addObjectsFromArray:@[
+            [ExteriaSettingsRow sliderRowWithTitle:NSLocalizedString(@"devmenu.wave.length", nil) format:@"%.0f" value:_wavelength minimum:(circular ? 10 : 20) maximum:80
+                                           change:^(float value) { page->_wavelength = roundf(value); applyWave(); }],
+            [ExteriaSettingsRow sliderRowWithTitle:NSLocalizedString(@"devmenu.wave.amplitude", nil) format:@"%.2f" value:_amplitude minimum:0 maximum:1
+                                           change:^(float value) { page->_amplitude = value; applyWave(); }],
+            [ExteriaSettingsRow sliderRowWithTitle:NSLocalizedString(@"devmenu.wave.gap", nil) format:@"%.0f" value:_gap minimum:0 maximum:16
+                                           change:^(float value) { page->_gap = roundf(value); applyWave(); }]
+        ]];
+        if (!circular) {
+            [waveRows addObject:[ExteriaSettingsRow sliderRowWithTitle:NSLocalizedString(@"devmenu.wave.stop", nil)
+                                                               format:@"%.0f" value:_stopSize minimum:0 maximum:12
+                                                               change:^(float value) { page->_stopSize = roundf(value); applyWave(); }]];
+        }
+    }
+    self.sections = @[
+        [self sectionWithRows:@[slider,
+            [self indicatorRow:wavy title:wavy.accessibilityLabel]
+        ]],
+        [self sectionWithRows:waveRows]
+    ];
+}
+
+- (void)showLoading {
+    ExteriaLoadingIndicator *loading = [[[ExteriaLoadingIndicator alloc] initWithFrame:CGRectMake(132, 4, 44, 44)] autorelease];
+    ExteriaLoadingIndicator *contained = [[[ExteriaLoadingIndicator alloc] initWithFrame:CGRectMake(132, 4, 48, 48)] autorelease];
+    loading.accessibilityLabel = NSLocalizedString(@"devmenu.loading", nil);
+    contained.accessibilityLabel = NSLocalizedString(@"devmenu.loading.contained", nil);
+    contained.contained = YES;
+    self.sections = @[[self sectionWithRows:@[
+        [self indicatorRow:loading title:loading.accessibilityLabel],
+        [self indicatorRow:contained title:contained.accessibilityLabel]
+    ]]];
+}
+
+- (void)showGalleryView:(ExteriaMD3Gallery *)examples {
+    CGFloat height = examples.galleryHeight;
+    ExteriaSettingsRow *row = [ExteriaSettingsRow viewRowWithView:examples height:^CGFloat(CGFloat width) {
+        (void)width;
+        return height;
+    }];
+    self.sections = @[[self sectionWithRows:@[row]]];
+}
+
+- (void)showSections:(NSArray *)sections {
+    __block ExteriaGalleryController *page = self;
+    NSMutableArray *rows = [NSMutableArray array];
+    for (NSNumber *entry in sections) {
+        ExteriaGallerySection section = (ExteriaGallerySection)entry.intValue;
+        [rows addObject:[ExteriaSettingsRow rowWithTitle:[self titleForSection:section] value:nil tap:^{
+            UIViewController *example = [[[ExteriaGalleryController alloc] initWithSection:section] autorelease];
+            [page.navigationController pushViewController:example animated:YES];
+        }]];
+    }
+    self.sections = @[[self sectionWithRows:rows]];
+}
+
+- (void)themeDidChange {
+    [self rebuild];
+}
+
+- (void)rebuild {
+    switch (_section) {
+        case GalleryIndex:
+            [self showSections:@[@(GalleryControls), @(GalleryProgress), @(GalleryLoading),
+                                 @(GalleryMaterialButtons), @(GalleryFabs), @(GallerySegments)]];
+            break;
+        case GalleryControls: [self showControls]; break;
+        case GalleryProgress:
+            [self showSections:@[@(GalleryWavyIndicators), @(GalleryOrdinaryIndicators)]];
+            break;
+        case GalleryWavyIndicators:
+            [self showSections:@[@(GalleryLinearWave), @(GalleryCircularWave)]];
+            break;
+        case GalleryOrdinaryIndicators: [self showProgress]; break;
+        case GalleryLinearWave: [self showWaveCircular:NO]; break;
+        case GalleryCircularWave: [self showWaveCircular:YES]; break;
+        case GalleryLoading: [self showLoading]; break;
+        case GalleryMaterialButtons:
+            [self showGalleryView:[[[ExteriaMD3Gallery alloc] initWithButtons] autorelease]];
+            break;
+        case GalleryFabs:
+            [self showGalleryView:[[[ExteriaMD3Gallery alloc] initWithFloatingButtons] autorelease]];
+            break;
+        case GallerySegments:
+            [self showGalleryView:[[[ExteriaMD3Gallery alloc] initWithSegmentedLists] autorelease]];
+            break;
+    }
+    [self reloadSettings];
+}
+
+@end
+
 @interface ExteriaAboutController () {
     ExteriaSession *_session;
     ExteriaAvatarCache *_avatars;
@@ -353,6 +628,9 @@ static NSString *const ExteriaMorphTurnKey = @"about.turn";
     NSUInteger _teamTab;
     /* presses of the lead's picture in a row; the fifth opens the developer settings */
     NSUInteger _leadTaps;
+    ExteriaAlertView *_developerMenu;
+    NSUInteger _versionTaps;
+    NSTimeInterval _versionTapTime;
     BOOL _rebuildScheduled;
     NSTimeInterval _leadTapTime;
 }
@@ -377,6 +655,8 @@ static NSString *const ExteriaMorphTurnKey = @"about.turn";
 - (void)dealloc {
     [[NSNotificationCenter defaultCenter] removeObserver:self];
     [NSObject cancelPreviousPerformRequestsWithTarget:self];
+    _developerMenu.delegate = nil;
+    [_developerMenu release];
     [_weak clear];
     [_weak release];
     [_fresh release];
@@ -474,7 +754,13 @@ static NSString *const ExteriaMorphTurnKey = @"about.turn";
     name.text = NSLocalizedString(@"about.name", nil);
     [header addSubview:name];
 
-    NSString *version = [@"v" stringByAppendingString:[[[NSBundle mainBundle] infoDictionary] objectForKey:@"CFBundleShortVersionString"] ?: @""];
+    NSString *bundleVersion = [[[NSBundle mainBundle] infoDictionary] objectForKey:@"CFBundleShortVersionString"] ?: @"";
+    if (exteria_build_is_minimal() && bundleVersion.length) {
+        NSRange suffix = [bundleVersion rangeOfString:@"-"];
+        if (suffix.location != NSNotFound) bundleVersion = [bundleVersion substringToIndex:suffix.location];
+        bundleVersion = [bundleVersion stringByAppendingString:@"-minimal"];
+    }
+    NSString *version = [@"v" stringByAppendingString:bundleVersion];
     UILabel *versionLabel = [[[UILabel alloc] init] autorelease];
     versionLabel.backgroundColor = [UIColor clearColor];
     versionLabel.font = ExteriaFontRegular(15);
@@ -495,8 +781,6 @@ static NSString *const ExteriaMorphTurnKey = @"about.turn";
     CGFloat pillWidth = MAX(ceil(pill.frame.size.width), ceil(ExteriaStringSize(pill.text, pill.font).width)) + 18;
     CGFloat gap = 10;
     CGFloat y = CGRectGetMaxY(name.frame) + 4;
-    /* the two stand in one view, which is the one that keeps to the middle: with a flexible margin on each, the header changing its width (a tablet turned upright) moved the version and
-       the pill by different amounts, and the pill came to stand on the last letters of the version */
     CGFloat lineWidth = versionWidth + gap + pillWidth;
     UIView *line = [[[UIView alloc] initWithFrame:CGRectMake(floor((width - lineWidth) / 2), y, lineWidth, PILL_HEIGHT)] autorelease];
     line.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin;
@@ -505,7 +789,37 @@ static NSString *const ExteriaMorphTurnKey = @"about.turn";
     [line addSubview:versionLabel];
     [line addSubview:pill];
     [header addSubview:line];
+    UITapGestureRecognizer *versionTap = [[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(versionTapped)] autorelease];
+    [line addGestureRecognizer:versionTap];
     return header;
+}
+
+- (void)versionTapped {
+    if (_developerMenu) return;
+    NSTimeInterval now = [NSDate timeIntervalSinceReferenceDate];
+    if (now - _versionTapTime > 1.5) _versionTaps = 0;
+    _versionTapTime = now;
+    if (++_versionTaps != 5) return;
+    _versionTaps = 0;
+    _developerMenu = [[ExteriaAlertView alloc] initWithTitle:NSLocalizedString(@"devmenu.title", nil)
+                                                    message:nil delegate:self
+                                          cancelButtonTitle:NSLocalizedString(@"release.cancel", nil)
+                                          otherButtonTitles:NSLocalizedString(@"devmenu.material", nil),
+                                                            NSLocalizedString(@"devmenu.update", nil), nil];
+    [_developerMenu show];
+}
+
+- (void)alertView:(ExteriaAlertView *)alertView didDismissWithButtonIndex:(NSInteger)index {
+    if (alertView != _developerMenu) return;
+    [_developerMenu release];
+    _developerMenu = nil;
+    if (!self.view.window) return;
+    if (index == 1) {
+        UIViewController *page = [[[ExteriaGalleryController alloc] initWithSection:GalleryIndex] autorelease];
+        [self.navigationController pushViewController:page animated:YES];
+    } else if (index == 2) {
+        ExteriaShowReleasePreview(self.view.window);
+    }
 }
 
 #pragma mark rows
