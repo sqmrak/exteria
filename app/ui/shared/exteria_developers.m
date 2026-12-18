@@ -125,8 +125,12 @@ static void ExteriaHidePlate(UIView *plate) {
     [NSObject cancelPreviousPerformRequestsWithTarget:[ExteriaDeveloperPlateTarget class]];
     ExteriaCacheForMotion(plate);
     [UIView animateWithDuration:0.18 animations:^{
-        plate.alpha = 0;
-        plate.transform = CGAffineTransformMakeScale(0.94, 0.94);
+        if (ExteriaThemeIsApple()) {
+            plate.transform = CGAffineTransformMakeTranslation(0, -CGRectGetMaxY(plate.frame));
+        } else {
+            plate.alpha = 0;
+            plate.transform = CGAffineTransformMakeScale(0.94, 0.94);
+        }
     } completion:^(BOOL finished) {
         (void)finished;
         [plate removeFromSuperview];
@@ -167,7 +171,6 @@ void ExteriaShowMarkNoticeForUser(NSString *name, NSUInteger mark, long long use
     CGFloat textX = 16 + PLATE_SIDE + 12;
     CGFloat textWidth = MAX(1, width - textX - 16);
     UIView *plate = [[UIView alloc] initWithFrame:CGRectMake(0, 0, width, 84)];
-    ExteriaPopupSurface(plate, 20, ExteriaColorCard());
     plate.layer.shadowColor = [UIColor blackColor].CGColor;
     plate.layer.shadowOpacity = 0.28f;
     plate.layer.shadowRadius = 14;
@@ -199,6 +202,7 @@ void ExteriaShowMarkNoticeForUser(NSString *name, NSUInteger mark, long long use
     what.frame = CGRectMake(textX, 41, textWidth, textHeight);
     [plate addSubview:what];
     plate.bounds = CGRectMake(0, 0, width, height);
+    ExteriaPopupSurface(plate, 20, ExteriaColorCard());
     ExteriaSetShadowPath(plate, 20);
     hammer.frame = CGRectMake(16, (height - PLATE_SIDE) / 2, PLATE_SIDE, PLATE_SIDE);
     CGFloat top = ExteriaStatusBarHeight() + 10;
@@ -207,8 +211,11 @@ void ExteriaShowMarkNoticeForUser(NSString *name, NSUInteger mark, long long use
     [plate addGestureRecognizer:[[[UITapGestureRecognizer alloc] initWithTarget:[ExteriaDeveloperPlateTarget class] action:@selector(tapped:)] autorelease]];
     [window addSubview:plate];
     ExteriaPlate = plate;
-    plate.alpha = 0;
-    plate.transform = CGAffineTransformMakeTranslation(0, -24);
+    [plate layoutIfNeeded];
+    /* fading a visual effect view's parent interrupts the live blur on ios 8 */
+    BOOL apple = ExteriaThemeIsApple();
+    if (!apple) plate.alpha = 0;
+    plate.transform = CGAffineTransformMakeTranslation(0, apple ? -top - height : -24);
     ExteriaCacheForMotion(plate);
     [UIView animateWithDuration:0.24 delay:0 options:UIViewAnimationOptionCurveEaseOut animations:^{
         plate.alpha = 1;
