@@ -8,6 +8,7 @@
 #import "exteria_string_drawing.h"
 #import "exteria_theme.h"
 
+#define PAGE_KEY @"ExteriaInputPanelPage"
 #define PILL_HEIGHT 38.0
 #define PILL_MARGIN 8.0
 #define SEGMENT_MIN 72.0
@@ -15,7 +16,12 @@
 /* the room the lists leave at the foot, under the pill, so the last row can be scrolled out from under it */
 #define FOOT (PILL_HEIGHT + 2 * PILL_MARGIN)
 
-typedef enum { ExteriaPageEmoji, ExteriaPageGifs, ExteriaPageStickers, ExteriaPageCustom } ExteriaPage;
+typedef enum {
+    ExteriaPageEmoji = 0,
+    ExteriaPageGifs = 1,
+    ExteriaPageStickers = 2,
+    ExteriaPageCustom = 3
+} ExteriaPage;
 
 @interface ExteriaInputPanel () <UIGestureRecognizerDelegate> {
     ExteriaEmojiPicker *_emoji;
@@ -172,7 +178,7 @@ typedef enum { ExteriaPageEmoji, ExteriaPageGifs, ExteriaPageStickers, ExteriaPa
 }
 
 /* a page comes in from the side its tab lies on */
-- (void)showPage:(ExteriaPage)page {
+- (void)showPage:(ExteriaPage)page animated:(BOOL)animated {
     if (page == _page && ![self viewOfPage:page].hidden) return;
     NSArray *pages = [self pages];
     NSInteger from = (NSInteger)[pages indexOfObject:[NSNumber numberWithInt:_page]], to = (NSInteger)[pages indexOfObject:[NSNumber numberWithInt:page]];
@@ -184,9 +190,23 @@ typedef enum { ExteriaPageEmoji, ExteriaPageGifs, ExteriaPageStickers, ExteriaPa
     else if (page == ExteriaPageGifs) [_gifs prepare];
     else if (page == ExteriaPageCustom) [_custom prepare];
     [self refreshTabs];
+    if (!animated) return;
     view.transform = CGAffineTransformMakeTranslation(to >= from ? 16 : -16, 0);
     view.alpha = 0;
     ExteriaAnimateView(view, CGAffineTransformIdentity, 1, EXTERIA_MOTION_ENTER, nil);
+}
+
+- (void)restoreLastPage {
+    NSNumber *saved = [[NSUserDefaults standardUserDefaults] objectForKey:PAGE_KEY];
+    ExteriaPage page = ExteriaPageEmoji;
+    if ([saved isKindOfClass:[NSNumber class]] && [[self pages] containsObject:saved]) page = (ExteriaPage)saved.intValue;
+    [self showPage:page animated:NO];
+}
+
+- (void)showPage:(ExteriaPage)page {
+    if (_page == page) return;
+    [self showPage:page animated:YES];
+    [[NSUserDefaults standardUserDefaults] setInteger:page forKey:PAGE_KEY];
 }
 
 - (void)showEmoji { [self showPage:ExteriaPageEmoji]; }

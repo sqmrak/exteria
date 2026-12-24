@@ -28,6 +28,7 @@
 @property (nonatomic, assign) id<ExteriaInputPanelDelegate> delegate;
 
 - (id)initWithMedia:(ExteriaMediaCache *)media library:(ExteriaStickerLibrary *)library;
+- (void)restoreLastPage;
 /* the account the search of the emoji grid asks its keywords from */
 - (void)enableEmojiSearchWithSession:(ExteriaSession *)session;
 /* adds the tab of custom emoji, for an account with Telegram Premium; asking twice is the same as once */
