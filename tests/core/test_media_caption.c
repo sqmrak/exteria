@@ -25,6 +25,8 @@ static void check_caption(exteria_arena *arena, const exteria_peer_ref *peer, ex
     int32_t id = 0;
     CHECK_EQ_INT(exteria_tl_get_i32(reply, "reply_to_msg_id", &id), EXTERIA_OK);
     CHECK_EQ_INT(id, peer->topic_id);
+    CHECK_EQ_INT(exteria_tl_get_i32(reply, "top_msg_id", &id), EXTERIA_OK);
+    CHECK_EQ_INT(id, peer->topic_id);
     memset(spec->caption, 'a', sizeof(spec->caption));
     CHECK_EQ_INT(exteria_send_upload_request(arena, peer, file, spec, 52, &request), EXTERIA_E_ARG);
     CHECK(request == NULL);
@@ -128,6 +130,8 @@ int main(void) {
     spec.kind = EXTERIA_UPLOAD_FILE; spec.spoiler = 1;
     snprintf(spec.name, sizeof(spec.name), "a.jpg"); snprintf(spec.mime, sizeof(spec.mime), "image/jpeg");
     check_spoiler(&arena, &peer, &spec, 0);
+    spec.spoiler = 0;
+    check_caption(&arena, &peer, &spec, "");
     check_music(&arena, &peer);
     exteria_arena_free(&arena);
     return test_finish("test_media_caption");
