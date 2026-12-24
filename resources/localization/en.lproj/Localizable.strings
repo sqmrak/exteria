@@ -133,6 +133,8 @@
 "preview.service" = "Service message";
 "preview.message" = "Message";
 "chats.archive" = "Archive";
+"chats.archive.twice" = "Pull down twice to show the archive";
+"chats.archive.reveal" = "Release to show the archive";
 "chats.archive.pull" = "Pull down for the archive";
 "chats.archive.release" = "Release to open the archive";
 "chats.archive.action" = "Archive";
@@ -919,6 +921,7 @@
 "plural.months.other" = "%d months";
 "plural.years.one" = "%d year";
 "plural.years.other" = "%d years";
+"settings.myprofile" = "My Profile";
 "settings.exteria" = "Exteria settings";
 "settings.exteria.info" = "Make the client your own";
 "settings.exteria.chats" = "Chats";
@@ -2160,6 +2163,11 @@
 "proxy.remove" = "Remove";
 "proxy.limit" = "You can save up to 64 proxies.";
 "proxy.ws.route.wss" = "Preferred for Telegram";
+"proxy.ws.route.cf80" = "Cloudflare · WS · port 80";
+"proxy.ws.route.cf443" = "Cloudflare · WSS · port 443";
+"proxy.ws.tls" = "TLS on port 443";
+"proxy.ws.info.cf80" = "ByeByeDPI mode uses third-party Cloudflare relays on port 80 without TLS. MTProto protects Telegram data. Relays see your IP and traffic volume. TCP fallback allows direct connections to Telegram.";
+"proxy.ws.info.cf443" = "Third-party Cloudflare relays on port 443 with verified TLS. Relays see your IP and traffic volume. TCP fallback allows direct connections to Telegram.";
 "proxy.ws.route.off" = "Off";
 "proxy.ws.route.link" = "Proxy list takes priority";
 "proxy.ws.route.shiro" = "Shiro takes priority";
@@ -2167,7 +2175,7 @@
 "proxy.ws.fallback" = "Fall back to TCP";
 "proxy.ws.test" = "Test WebSocket";
 "proxy.ws.test.running" = "Checking Telegram DC 2…";
-"proxy.ws.test.ok" = "DC 2 accepted WebSocket";
+"proxy.ws.test.ok" = "DC 2 replied over MTProto";
 "proxy.ws.test.security" = "Could not verify the TLS connection";
 "proxy.ws.test.failed" = "Could not open WebSocket to DC 2";
 "proxy.ws.info" = "Uses a secured WebSocket to Telegram for messages and files. TCP fallback applies if WebSocket is unreachable or Telegram declines the upgrade.";

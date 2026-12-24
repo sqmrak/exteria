@@ -134,6 +134,8 @@
 "preview.service" = "служебное сообщение";
 "preview.message" = "сообщение";
 "chats.archive" = "архив";
+"chats.archive.twice" = "потяните вниз дважды для архива";
+"chats.archive.reveal" = "отпустите, чтобы показать архив";
 "chats.archive.pull" = "потяните вниз для архива";
 "chats.archive.release" = "отпустите, чтобы открыть архив";
 "chats.archive.action" = "архив";
@@ -925,6 +927,7 @@
 "plural.years.one" = "%d год";
 "plural.years.few" = "%d года";
 "plural.years.other" = "%d лет";
+"settings.myprofile" = "мой профиль";
 "settings.exteria" = "настройки exteria";
 "settings.exteria.info" = "настройте клиент под себя";
 "settings.exteria.chats" = "чаты";
@@ -2166,6 +2169,11 @@
 "proxy.remove" = "удалить";
 "proxy.limit" = "можно сохранить не больше 64 прокси.";
 "proxy.ws.route.wss" = "приоритет для telegram";
+"proxy.ws.route.cf80" = "cloudflare · ws · порт 80";
+"proxy.ws.route.cf443" = "cloudflare · wss · порт 443";
+"proxy.ws.tls" = "tls через порт 443";
+"proxy.ws.info.cf80" = "режим byebyedpi: сторонние прокси cloudflare, порт 80 без tls. данные telegram защищены mtproto. прокси видит ваш ip и объём трафика. при включённом резервном tcp возможен прямой доступ к telegram.";
+"proxy.ws.info.cf443" = "сторонние прокси cloudflare, порт 443 с проверкой tls. прокси видит ваш ip и объём трафика. при включённом резервном tcp возможен прямой доступ к telegram.";
 "proxy.ws.route.off" = "выключен";
 "proxy.ws.route.link" = "приоритет у прокси по ссылке";
 "proxy.ws.route.shiro" = "приоритет у shiro";
@@ -2173,7 +2181,7 @@
 "proxy.ws.fallback" = "резервное подключение по tcp";
 "proxy.ws.test" = "проверить websocket";
 "proxy.ws.test.running" = "проверка dc 2 telegram…";
-"proxy.ws.test.ok" = "websocket до dc 2 работает";
+"proxy.ws.test.ok" = "dc 2 ответил по mtproto";
 "proxy.ws.test.security" = "не удалось проверить tls-соединение";
 "proxy.ws.test.failed" = "не удалось открыть websocket до dc 2 :#";
 "proxy.ws.info" = "сообщения и файлы идут через защищённый websocket telegram. резервный tcp используется, если websocket недоступен или telegram отклоняет подключение.";

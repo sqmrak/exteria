@@ -133,6 +133,8 @@
 "preview.service" = "Служебное сообщение";
 "preview.message" = "Сообщение";
 "chats.archive" = "Архив";
+"chats.archive.twice" = "Потяните вниз дважды для архива";
+"chats.archive.reveal" = "Отпустите, чтобы показать архив";
 "chats.archive.pull" = "Потяните вниз для архива";
 "chats.archive.release" = "Отпустите, чтобы открыть архив";
 "chats.archive.action" = "Архив";
@@ -924,6 +926,7 @@
 "plural.years.one" = "%d год";
 "plural.years.few" = "%d года";
 "plural.years.other" = "%d лет";
+"settings.myprofile" = "Мой профиль";
 "settings.exteria" = "Настройки Exteria";
 "settings.exteria.info" = "Настройте клиент под себя";
 "settings.exteria.chats" = "Чаты";
@@ -2165,6 +2168,11 @@
 "proxy.remove" = "Удалить";
 "proxy.limit" = "Можно сохранить не больше 64 прокси.";
 "proxy.ws.route.wss" = "Приоритет для Telegram";
+"proxy.ws.route.cf80" = "Cloudflare · WS · порт 80";
+"proxy.ws.route.cf443" = "Cloudflare · WSS · порт 443";
+"proxy.ws.tls" = "TLS через порт 443";
+"proxy.ws.info.cf80" = "Режим ByeByeDPI: сторонние прокси Cloudflare, порт 80 без TLS. Данные Telegram защищены MTProto. Прокси видит ваш IP и объём трафика. При включённом резервном TCP возможен прямой доступ к Telegram.";
+"proxy.ws.info.cf443" = "Сторонние прокси Cloudflare, порт 443 с проверкой TLS. Прокси видит ваш IP и объём трафика. При включённом резервном TCP возможен прямой доступ к Telegram.";
 "proxy.ws.route.off" = "Выключен";
 "proxy.ws.route.link" = "Приоритет у прокси по ссылке";
 "proxy.ws.route.shiro" = "Приоритет у Shiro";
@@ -2172,7 +2180,7 @@
 "proxy.ws.fallback" = "Резервное подключение по TCP";
 "proxy.ws.test" = "Проверить WebSocket";
 "proxy.ws.test.running" = "Проверка DC 2 Telegram…";
-"proxy.ws.test.ok" = "WebSocket до DC 2 работает";
+"proxy.ws.test.ok" = "DC 2 ответил по MTProto";
 "proxy.ws.test.security" = "Не удалось проверить TLS-соединение";
 "proxy.ws.test.failed" = "Не удалось открыть WebSocket до DC 2";
 "proxy.ws.info" = "Сообщения и файлы идут через защищённый WebSocket Telegram. Резервный TCP используется, если WebSocket недоступен или Telegram отклоняет подключение.";
