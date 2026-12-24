@@ -271,6 +271,7 @@
         _folders = [[ExteriaFolderTabs alloc] initWithSession:_session media:_media changed:^{
             ExteriaClassicChatsController *me = weak.target;
             if (!me || !me->_folders) return;
+            [me->_archivePull reset];
             [me layoutHeader];
             [me applyFilters];
             [me reloadList:NO];
@@ -785,7 +786,11 @@
     if (scrollView != self.tableView || !_archivePull) return;
     exteria_chat_pull action = [_archivePull finishInTable:self.tableView allowArchive:!_folders.selectedFolder.folderId];
     if (_selection || self.navigationController.topViewController != self) return;
-    if (action == EXTERIA_PULL_ARCHIVE) [self openArchive:nil];
+    if (action == EXTERIA_PULL_UPDATE_ARCHIVE) {
+        [self applyFilters];
+        [self reloadList:NO];
+        [self refreshStatus];
+    } else if (action == EXTERIA_PULL_ARCHIVE) [self openArchive:nil];
     else if (action == EXTERIA_PULL_SEARCH && ExteriaRevealChatSearch()) [self syncChromeWithSettings];
 }
 
@@ -806,15 +811,17 @@
     BOOL hidden = ExteriaArchiveHidden();
     if (hidden == _archiveHidden) return;
     _archiveHidden = hidden;
+    [_archivePull reset];
     [self applyFilters];
-    [self.tableView reloadData];
+    [self reloadList:NO];
+    [self refreshStatus];
 }
 
 - (void)applyFilters {
     NSMutableArray *shown = [NSMutableArray array];
     for (ExteriaDialog *dialog in _dialogs) {
         if (!dialog.folder && dialog.peerKind == 3 && dialog.left) continue;
-        if (dialog.folder && ExteriaArchiveHidden()) continue;
+        if (dialog.folder && _archiveHidden && !_archivePull.revealed) continue;
         if (!_folders.selectedFolder.folderId || [_folders.selectedFolder containsDialog:dialog]) [shown addObject:dialog];
     }
     /* a community shown as one chat holds the chats added to it, which the archive does not fold */
@@ -1190,11 +1197,11 @@ static NSString *ExteriaClassicKey(ExteriaDialog *dialog) {
     }
 }
 
-/* the archive row has no card to peek into; a press on it offers to read everything in it */
 - (void)askToReadFolder:(ExteriaDialog *)folder {
     _readingFolderId = folder.folderId;
     UIActionSheet *sheet = [[UIActionSheet alloc] initWithTitle:nil delegate:self cancelButtonTitle:NSLocalizedString(@"notice.cancel", nil)
-                                          destructiveButtonTitle:nil otherButtonTitles:NSLocalizedString(@"chats.archive.readall", nil), nil];
+                                          destructiveButtonTitle:nil otherButtonTitles:NSLocalizedString(@"chats.archive.readall", nil),
+                                          NSLocalizedString(_archiveHidden ? @"chats.pin.action" : @"chats.hide.action", nil), nil];
     sheet.tag = CLASSIC_READ_FOLDER_SHEET;
     [sheet showFromTabBar:self.tabBarController.tabBar];
     [sheet release];
@@ -1310,6 +1317,10 @@ static NSString *ExteriaClassicKey(ExteriaDialog *dialog) {
 
 - (void)actionSheet:(UIActionSheet *)sheet clickedButtonAtIndex:(NSInteger)index {
     if (sheet.tag == CLASSIC_READ_FOLDER_SHEET) {
+        if (index == sheet.firstOtherButtonIndex + 1) {
+            ExteriaArchiveSetHidden(!_archiveHidden);
+            return;
+        }
         if (index != sheet.firstOtherButtonIndex) return;
         ExteriaWeakReference *weak = _badgeWeak;
         [_session markAllReadInFolder:_readingFolderId completion:^(NSString *errorName) {

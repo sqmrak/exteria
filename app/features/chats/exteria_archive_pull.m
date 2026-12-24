@@ -1,6 +1,7 @@
 #import "exteria_archive_pull.h"
 
 #import "exteria_platform.h"
+#import "exteria_chat_settings.h"
 #import "exteria_symbol.h"
 #import "exteria_theme.h"
 
@@ -11,6 +12,7 @@
     BOOL _tracking;
     BOOL _allowArchive;
     BOOL _ready;
+    exteria_archive_state _state;
 }
 @end
 
@@ -35,6 +37,16 @@
     [_label release];
     [_icon release];
     [super dealloc];
+}
+
+- (BOOL)revealed {
+    return _state == EXTERIA_ARCHIVE_REVEALED;
+}
+
+- (void)reset {
+    _state = EXTERIA_ARCHIVE_HIDDEN;
+    _tracking = NO;
+    self.hidden = YES;
 }
 
 - (void)beginInTable:(UITableView *)table allowArchive:(BOOL)allow {
@@ -62,7 +74,12 @@
         UIColor *ink = ready ? ExteriaColorAccent() : ExteriaColorSecondary();
         _icon.image = ExteriaSymbolImage(ExteriaSymbolArchive, 20, ink);
         _label.textColor = ink;
-        _label.text = NSLocalizedString(ready ? @"chats.archive.release" : @"chats.archive.pull", nil);
+        NSString *key = ready ? @"chats.archive.release" : @"chats.archive.pull";
+        if (ExteriaArchiveHidden() && !self.revealed) {
+            if (_state == EXTERIA_ARCHIVE_HIDDEN) key = @"chats.archive.twice";
+            else if (ready) key = @"chats.archive.reveal";
+        }
+        _label.text = NSLocalizedString(key, nil);
         [_label sizeToFit];
     }
     CGFloat text = MIN(_label.bounds.size.width, MAX(0, width - 48));
@@ -86,7 +103,14 @@
     self.hidden = YES;
     UIGestureRecognizerState state = table.panGestureRecognizer.state;
     BOOL cancelled = state == UIGestureRecognizerStateCancelled || state == UIGestureRecognizerStateFailed;
-    return exteria_chat_pull_action(_start, table.contentOffset.y + table.contentInset.top, cancelled, allow && _allowArchive);
+    exteria_chat_pull action = exteria_chat_pull_action(_start, table.contentOffset.y + table.contentInset.top, cancelled, allow && _allowArchive);
+    if (cancelled || !allow || !_allowArchive || !ExteriaArchiveHidden()) return action;
+    BOOL shown = self.revealed;
+    CGFloat finger = [table.panGestureRecognizer translationInView:table].y;
+    _state = exteria_archive_after_drag(_state, action, finger);
+    if (shown != self.revealed) return EXTERIA_PULL_UPDATE_ARCHIVE;
+    if (!shown && action == EXTERIA_PULL_ARCHIVE) return EXTERIA_PULL_SEARCH;
+    return action;
 }
 
 @end

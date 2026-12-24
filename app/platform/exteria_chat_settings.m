@@ -417,15 +417,15 @@ static const struct { NSString *key; BOOL fallback; } ExteriaChatFlagTable[Exter
     [ExteriaChatFlagBlurWallpaper] = {@"exteria.chat.blurwallpaper", YES},
 };
 
-/* the first pull reveals search across tabs and themes until the process exits */
+/* apple keeps search above the folders, other themes reveal it on the first pull */
 static BOOL ExteriaSearchRevealed;
 
 BOOL ExteriaChatSearchVisible(void) {
-    return ExteriaSearchRevealed && !ExteriaChatFlagGet(ExteriaChatFlagHideSearchBar);
+    return (ExteriaThemeIsApple() || ExteriaSearchRevealed) && !ExteriaChatFlagGet(ExteriaChatFlagHideSearchBar);
 }
 
 BOOL ExteriaRevealChatSearch(void) {
-    if (ExteriaSearchRevealed || ExteriaChatFlagGet(ExteriaChatFlagHideSearchBar)) return NO;
+    if (ExteriaChatSearchVisible() || ExteriaChatFlagGet(ExteriaChatFlagHideSearchBar)) return NO;
     ExteriaSearchRevealed = YES;
     return YES;
 }

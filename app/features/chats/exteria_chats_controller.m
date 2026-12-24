@@ -279,6 +279,7 @@
     BOOL archiveChanged = _archiveHidden != ExteriaArchiveHidden();
     _archiveHidden = ExteriaArchiveHidden();
     if (archiveChanged) {
+        [_archivePull reset];
         [self applyFilters];
         [self reloadTable];
     }
@@ -586,6 +587,7 @@ static void ExteriaChatsBarSurface(UIButton *button) {
         _folders = [[ExteriaFolderTabs alloc] initWithSession:self.session media:_media changed:^{
             ExteriaChatsController *me = weak.target;
             if (!me || !me->_folders) return;
+            [me->_archivePull reset];
             [me closeOpenCell];
             UIView *leaving = [me snapshotOfRowsForSlide];
             [me.view setNeedsLayout];
@@ -621,17 +623,23 @@ static void ExteriaChatsBarSurface(UIButton *button) {
     [self loadOwnTitle];
 }
 
-/* the archive row has no card to peek into; a press on it offers to read everything in it */
 - (void)askToReadFolder:(ExteriaDialog *)folder {
     UIView *host = self.view.window ? ExteriaOverlayHost() : nil;
     if (!host) return;
     [self closeOpenCell];
     ExteriaWeakReference *weak = _badgeWeak;
     int32_t folderId = folder.folderId;
-    [ExteriaSheet presentInView:host title:nil message:nil options:[NSArray arrayWithObject:NSLocalizedString(@"chats.archive.readall", nil)] destructive:nil
+    NSArray *options = [NSArray arrayWithObjects:NSLocalizedString(@"chats.archive.readall", nil),
+                        NSLocalizedString(_archiveHidden ? @"chats.pin.action" : @"chats.hide.action", nil), nil];
+    [ExteriaSheet presentInView:host title:nil message:nil options:options destructive:nil
                     cancelTitle:NSLocalizedString(@"notice.cancel", nil) handler:^(NSUInteger index) {
         ExteriaChatsController *controller = weak.target;
-        if (!controller || index != 0) return;
+        if (!controller) return;
+        if (index == 1) {
+            ExteriaArchiveSetHidden(!controller->_archiveHidden);
+            return;
+        }
+        if (index != 0) return;
         [controller.session markAllReadInFolder:folderId completion:^(NSString *errorName) {
             ExteriaChatsController *again = weak.target;
             if (!again) return;
@@ -958,7 +966,7 @@ NSInteger ExteriaUnreadTotal(void) { return sUnreadTotal; }
 /* the archive entry is a shortcut that the person may hide on this device; the archive itself is the account's */
 - (void)applyFilters {
     NSMutableArray *shown = [NSMutableArray array];
-    BOOL archiveShown = !ExteriaArchiveHidden();
+    BOOL archiveShown = !_archiveHidden || _archivePull.revealed;
     for (ExteriaDialog *dialog in _dialogs) {
         if (!dialog.folder && dialog.peerKind == 3 && dialog.left) continue;
         if (_folders.selectedFolder.folderId && ![_folders.selectedFolder containsDialog:dialog]) continue;
@@ -1099,7 +1107,7 @@ static NSString *ExteriaDialogRowKey(ExteriaDialog *dialog) {
 /* the archive entry has its own swipe, and the archive itself always offers to take a chat out of it; in the main list the swipe is the one the chat
    settings chose, which is the archive until the person chooses another */
 - (ExteriaDialogAction)swipeActionForDialog:(ExteriaDialog *)dialog {
-    if (dialog.folder) return ExteriaDialogActionHide;
+    if (dialog.folder) return _archiveHidden ? ExteriaDialogActionPin : ExteriaDialogActionHide;
     return ExteriaDialogSwipeAction(dialog, _folderId);
 }
 
@@ -1252,13 +1260,9 @@ static NSString *ExteriaDialogRowKey(ExteriaDialog *dialog) {
     ExteriaDialog *dialog = [[[_shown objectAtIndex:(NSUInteger)indexPath.row] retain] autorelease];
     switch (action) {
     case ExteriaDialogActionHide:
-        ExteriaArchiveSetHidden(YES);
-        [self removeShownRowAtIndexPath:indexPath animation:UITableViewRowAnimationTop];
-        break;
     case ExteriaDialogActionPin:
-        ExteriaArchiveSetHidden(NO);
-        [cell setSwipeAction:ExteriaDialogActionHide];
         [cell closeSwipeAnimated:YES];
+        ExteriaArchiveSetHidden(action == ExteriaDialogActionHide);
         break;
     case ExteriaDialogActionArchive:
     case ExteriaDialogActionUnarchive:
@@ -1367,8 +1371,13 @@ static NSString *ExteriaDialogRowKey(ExteriaDialog *dialog) {
     [super scrollViewDidEndDragging:scrollView willDecelerate:decelerate];
     if (scrollView != self.table || !_archivePull) return;
     exteria_chat_pull action = [_archivePull finishInTable:self.table allowArchive:!_folders.selectedFolder.folderId];
-    if (self.navigationController.topViewController != self) return;
-    if (action == EXTERIA_PULL_ARCHIVE) [self openArchive:nil];
+    /* the main tab owns the navigation stack entry in the modern and apple themes */
+    UIViewController *top = self.navigationController.topViewController;
+    if (!top || (top != self && top != self.parentViewController)) return;
+    if (action == EXTERIA_PULL_UPDATE_ARCHIVE) {
+        [self applyFilters];
+        [self reloadTable];
+    } else if (action == EXTERIA_PULL_ARCHIVE) [self openArchive:nil];
     else if (action == EXTERIA_PULL_SEARCH && ExteriaRevealChatSearch()) [self.view setNeedsLayout];
 }
 
