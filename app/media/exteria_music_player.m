@@ -415,7 +415,7 @@ static BOOL ExteriaSetPlayerVolume(AVPlayer *player, AVPlayerItem *item, float v
 }
 
 - (BOOL)isCurrentTrack:(ExteriaMedia *)track {
-    return _track && track && [_track.file.key isEqualToString:track.file.key];
+    return track && (_track == track || [_track.file.key isEqualToString:track.file.key]);
 }
 
 #pragma mark audio session
@@ -633,9 +633,9 @@ static int ExteriaWavWrite(void *ctx, const int16_t *samples, size_t count) {
 }
 
 /* writes the WAV and returns its path, nil on failure with the reason in error */
-static NSString *ExteriaDecodeVoice(NSString *path, NSString **error) {
+static NSString *ExteriaDecodeVoice(NSString *path, NSData *ogg, NSString **error) {
     NSError *readError = nil;
-    NSData *ogg = [NSData dataWithContentsOfFile:path options:NSDataReadingMappedIfSafe error:&readError];
+    if (!ogg) ogg = [NSData dataWithContentsOfFile:path options:NSDataReadingMappedIfSafe error:&readError];
     if (!ogg) {
         *error = [readError description];
         return nil;
@@ -758,13 +758,23 @@ static BOOL ExteriaIsFlac(NSString *path) {
         return;
     }
     if (ExteriaIsOgg(path)) {
+        /* the cache can unlink a sent recording before the decoder starts */
+        NSData *recording = nil;
+        if (_track.localVoicePath) {
+            NSError *error = nil;
+            recording = [NSData dataWithContentsOfFile:path options:NSDataReadingMappedAlways error:&error];
+            if (!recording) {
+                [self fail:error.localizedDescription failure:ExteriaMusicFailureDamaged];
+                return;
+            }
+        }
         static dispatch_queue_t queue;
         if (!queue) queue = dispatch_queue_create("exteria.voice.decode", DISPATCH_QUEUE_SERIAL);
         NSUInteger token = _token;
         dispatch_async(queue, ^{
             NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
             NSString *reason = nil;
-            NSString *wav = ExteriaDecodeVoice(path, &reason);
+            NSString *wav = ExteriaDecodeVoice(path, recording, &reason);
             reason = [[reason copy] autorelease];
             dispatch_async(dispatch_get_main_queue(), ^{
                 if (token != _token) return;
@@ -855,7 +865,7 @@ static NSString *ExteriaFullErrorText(NSError *error) {
     [_cover release];
     _cover = nil;
     ExteriaRemoteFile *file = track.file;
-    if (!file) {
+    if (!file && !track.localVoicePath) {
         [self fail:@"nothing to fetch" failure:ExteriaMusicFailureDownload];
         return;
     }
@@ -864,6 +874,10 @@ static NSString *ExteriaFullErrorText(NSError *error) {
     _failureDetail = nil;
     [self setState:ExteriaMusicStateLoading];
     NSUInteger token = _token;
+    if (track.localVoicePath) {
+        [self beginPlaybackAtPath:track.localVoicePath];
+        return;
+    }
     [_media loadCoverForTrack:track maxSide:COVER_SIDE completion:^(UIImage *image) {
         if (token != _token || !image) return;
         _cover = [image retain];

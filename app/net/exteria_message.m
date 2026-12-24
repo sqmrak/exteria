@@ -12,8 +12,13 @@ static NSString *ExteriaUtf8(const char *bytes) {
     return text ? text : @"";
 }
 
+@interface ExteriaMedia ()
+@property (nonatomic, readwrite, copy) NSString *localVoicePath;
+@end
+
 @implementation ExteriaMedia
 
+@synthesize localVoicePath = _localVoicePath;
 @synthesize name = _name;
 @synthesize alt = _alt;
 @synthesize title = _title;
@@ -42,6 +47,7 @@ static NSString *ExteriaUtf8(const char *bytes) {
     [_title release];
     [_performer release];
     [_waveformBars release];
+    [_localVoicePath release];
     [super dealloc];
 }
 
@@ -527,6 +533,8 @@ NSArray *ExteriaTextEntities(NSString *text, const exteria_entity *entities, siz
     }
     [message->_media release];
     message->_media = [[ExteriaMedia mediaWithInfo:&info] retain];
+    /* the send can finish before the server supplies the document id */
+    if (outgoing->kind == ExteriaOutgoingVoice && !outgoing->viewOnce) message->_media.localVoicePath = outgoing->path;
     message->_pendingSend = [outgoing retain];
     return message;
 }

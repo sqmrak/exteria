@@ -20,6 +20,7 @@
     NSString *_title;
     NSString *_performer;
     NSData *_waveformBars;
+    NSString *_localVoicePath;
 }
 
 + (ExteriaMedia *)mediaWithInfo:(const exteria_media_info *)info;
@@ -56,6 +57,7 @@
 @property (nonatomic, readonly, copy) NSString *performer;
 /* the bars of a voice note's waveform, one byte each from 0 to 31; nil when the note carries none */
 @property (nonatomic, readonly, retain) NSData *waveformBars;
+@property (nonatomic, readonly, copy) NSString *localVoicePath;
 /* the file the bubble shows, and a smaller picture of it for while that loads; nil when there is nothing to fetch */
 @property (nonatomic, readonly) ExteriaRemoteFile *file;
 @property (nonatomic, readonly) ExteriaRemoteFile *previewFile;

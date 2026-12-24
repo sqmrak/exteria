@@ -740,7 +740,11 @@ static exteria_status ExteriaCoverOfHead(NSData *head, NSData **picture, size_t 
             } else NSLog(@"exteria: cannot copy uploaded file to cache: %@", error);
         }
         if (temporary && ![files removeItemAtPath:path error:NULL]) NSLog(@"exteria: cannot remove uploaded temporary file %@", path);
-        if (completion) dispatch_async(dispatch_get_main_queue(), ^{ completion(stored); });
+        dispatch_async(dispatch_get_main_queue(), ^{
+            /* a cell may have asked for the file while the serial queue was copying it */
+            if (stored && [_pathWaiters objectForKey:file.key]) [self finishPath:file.key path:destination];
+            if (completion) completion(stored);
+        });
         [pool drain];
     });
 }

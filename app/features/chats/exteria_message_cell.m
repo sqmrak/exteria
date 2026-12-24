@@ -2223,7 +2223,7 @@ static CGRect ExteriaAlbumRingFrame(CGRect tile) {
         [self showFileProgress:_loadProgress];
         return;
     }
-    NSString *path = _loadedPath ? _loadedPath : [_media cachedPathForFile:content.file size:content.size];
+    NSString *path = _loadedPath ?: content.localVoicePath ?: [_media cachedPathForFile:content.file size:content.size];
     if (path) {
         if (!_loadedPath) _loadedPath = [path copy];
         [[self loadAction] setIcon:ExteriaMediaIconPlay animated:NO];
