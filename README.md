@@ -110,7 +110,7 @@ meow install --host <device-ip> --legacy build/ios/Exteria-v<version>.deb
 
 the postinst of the deb copies the bundle to `/Applications` on a rootful system, makes `mobile:wheel` the owner (or the app cannot change its own icon on ios 6) and runs `uicache`.
 
-on ios 5 and 6 an app in `/Applications` gets no banners, no notification center entry and no settings row, because springboard gives notification settings to user apps only. the postinst runs `/Applications/Exteria.app/Exteria --system-notifications on` for that, and the postrm takes it back with `off`. it adds the `SBInternalAppTag` to the bundle's `Info.plist` and sets `SBShowInternalApps` in the springboard preferences (without it the icon of an internal app is hidden). the in-app update runs it again after it replaces the files. an ipa installed as a user app (ipainstaller, appsync) and the rootless `/var/jb` install need nothing, and ios 7 and later are left alone by the command.
+on ios 5 and 6, install the ipa as a user app for banners and notification center settings. the deb in `/Applications` leaves internal apps hidden. on upgrade it removes `SBShowInternalApps` only if an older exteria package set it.
 
 ## updates
 
