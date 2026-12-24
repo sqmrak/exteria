@@ -73,6 +73,7 @@
     NSString *_preview;
     NSArray *_previewEntities;
     ExteriaRemoteFile *_previewFile;
+    BOOL _roundPreview;
     NSString *_initials;
     ExteriaPhoto *_photo;
     ExteriaDialog *_savedSource;
@@ -179,6 +180,7 @@
 @property (nonatomic, readonly, copy) NSArray *previewEntities;
 /* the small picture of a photo or video last message, shown before the preview text; nil for any other last message */
 @property (nonatomic, readonly, retain) ExteriaRemoteFile *previewFile;
+@property (nonatomic, readonly) BOOL roundPreview;
 @property (nonatomic, readonly, copy) NSString *initials;
 /* nil when the chat has no photo to fetch */
 @property (nonatomic, readonly, retain) ExteriaPhoto *photo;

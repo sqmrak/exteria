@@ -465,7 +465,7 @@ static UILabel *ExteriaCellLabel(UIFont *font, UIColor *color, NSInteger alignme
     }
     [_typing setStatus:@"" kind:ExteriaStatusPlain];
     _typing.hidden = YES;
-    [_thumb showFile:dialog.previewFile cache:_media];
+    [_thumb showDialog:dialog cache:_media];
     _forwardIcon.hidden = !dialog.forwarded;
     if (dialog.forwarded) {
         _forwardIcon.image = ExteriaThemeIsApple() ? ExteriaTintedAssetImage(@"apple-list-forward", FORWARD_SIDE, ExteriaColorSecondary())
@@ -514,7 +514,7 @@ static UILabel *ExteriaCellLabel(UIFont *font, UIColor *color, NSInteger alignme
     _checks.hidden = YES;
     _mini.hidden = YES;
     _forwardIcon.hidden = YES;
-    [_thumb showFile:nil cache:_media];
+    [_thumb showDialog:nil cache:_media];
     self.accessibilityLabel = [NSString stringWithFormat:@"%@, %@", _title.text, _preview.text];
     [self setNeedsLayout];
 }
@@ -527,7 +527,7 @@ static UILabel *ExteriaCellLabel(UIFont *font, UIColor *color, NSInteger alignme
     _preview.hidden = YES;
     _mini.hidden = YES;
     _forwardIcon.hidden = YES;
-    [_thumb showFile:nil cache:_media];
+    [_thumb showDialog:nil cache:_media];
     [self setNeedsLayout];
 }
 

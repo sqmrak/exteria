@@ -91,6 +91,7 @@
 @synthesize preview = _preview;
 @synthesize previewEntities = _previewEntities;
 @synthesize previewFile = _previewFile;
+@synthesize roundPreview = _roundPreview;
 @synthesize initials = _initials;
 @synthesize photo = _photo;
 
@@ -238,6 +239,7 @@ static NSString *ExteriaPreviewLabel(exteria_preview_kind kind, NSString *text) 
         }
         if (entities.count) _previewEntities = [entities copy];
     }
+    _roundPreview = row->preview == EXTERIA_PREVIEW_VIDEO_MESSAGE;
     _previewFile = [[ExteriaRemoteFile fileForMedia:&row->thumb] retain];
     return self;
 }
@@ -381,6 +383,7 @@ static NSString *ExteriaPreviewLabel(exteria_preview_kind kind, NSString *text) 
     _previewEntities = [newest.previewEntities copy];
     [_previewFile release];
     _previewFile = [newest.previewFile retain];
+    _roundPreview = newest.roundPreview;
 }
 
 - (BOOL)takeNewMessageFrom:(ExteriaDialog *)patch {

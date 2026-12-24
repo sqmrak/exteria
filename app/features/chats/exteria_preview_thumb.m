@@ -2,6 +2,8 @@
 
 #import <QuartzCore/QuartzCore.h>
 
+#import "exteria_dialog.h"
+#import "exteria_remote_file.h"
 #import "exteria_platform.h"
 #import "exteria_theme.h"
 #import "exteria_weak_reference.h"
@@ -30,7 +32,6 @@
     if (!self) return nil;
     self.contentMode = UIViewContentModeScaleAspectFill;
     self.clipsToBounds = YES;
-    self.layer.cornerRadius = 3;
     self.hidden = YES;
     _weak = [[ExteriaWeakReference referenceTo:self] retain];
     return self;
@@ -43,7 +44,9 @@
     [super dealloc];
 }
 
-- (void)showFile:(ExteriaRemoteFile *)file cache:(ExteriaMediaCache *)cache {
+- (void)showDialog:(ExteriaDialog *)dialog cache:(ExteriaMediaCache *)cache {
+    ExteriaRemoteFile *file = dialog.previewFile;
+    self.layer.cornerRadius = dialog.roundPreview ? SIDE / 2 : 3;
     if (!file || !cache) {
         [_key release];
         _key = nil;

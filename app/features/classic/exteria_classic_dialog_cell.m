@@ -317,7 +317,7 @@ static UIImageView *ExteriaClassicTopicImageView(void) {
     BOOL forumLine = ExteriaClassicShowsTopics(dialog);
     [self setForumLine:forumLine dialog:dialog];
     _preview.numberOfLines = forumLine || ExteriaChatListStyleStored() == ExteriaChatListTwoLines ? 1 : 2;
-    [_thumb showFile:dialog.previewFile cache:_media];
+    [_thumb showDialog:dialog cache:_media];
     _forwardIcon.hidden = !dialog.forwarded;
     if (dialog.forwarded) _forwardIcon.image = ExteriaSymbolImage(ExteriaSymbolForward, FORWARD_SIDE, [UIColor grayColor]);
     [_previewColor release];
@@ -371,7 +371,7 @@ static UIImageView *ExteriaClassicTopicImageView(void) {
     _time.text = ExteriaListTimeText(draft.date);
     _check.hidden = YES;
     _forwardIcon.hidden = YES;
-    [_thumb showFile:nil cache:_media];
+    [_thumb showDialog:nil cache:_media];
     self.accessibilityLabel = [NSString stringWithFormat:@"%@, %@", _title.text, _preview.text];
     [self updateTextColors];
     [self setNeedsLayout];
@@ -386,7 +386,7 @@ static UIImageView *ExteriaClassicTopicImageView(void) {
     _forwardIcon.hidden = YES;
     [_previewColor release];
     _previewColor = [ExteriaColorAccent() retain];
-    [_thumb showFile:nil cache:_media];
+    [_thumb showDialog:nil cache:_media];
     [self updateTextColors];
     [self setNeedsLayout];
 }
@@ -416,7 +416,7 @@ static UIImageView *ExteriaClassicTopicImageView(void) {
     _typing.hidden = YES;
     _preview.numberOfLines = 1;
     _forwardIcon.hidden = YES;
-    [_thumb showFile:nil cache:nil];
+    [_thumb showDialog:nil cache:nil];
     _time.text = @"";
     _muted.image = nil;
     _check.hidden = YES;
@@ -454,7 +454,7 @@ static UIImageView *ExteriaClassicTopicImageView(void) {
     _typing.hidden = YES;
     _preview.numberOfLines = 1;
     _forwardIcon.hidden = YES;
-    [_thumb showFile:nil cache:nil];
+    [_thumb showDialog:nil cache:nil];
     _time.text = ExteriaListTimeText(call.date);
     _muted.image = nil;
     _check.hidden = YES;
