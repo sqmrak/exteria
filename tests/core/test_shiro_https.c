@@ -14,6 +14,9 @@
 #include <openssl/x509v3.h>
 
 #include "exteria_https.h"
+#include "exteria_mt_msg.h"
+#include "exteria_mt_transport.h"
+#include "exteria_tg_ws.h"
 #include "test_util.h"
 
 /* a TLS server on the loopback with certificates made here, so that every way a certificate can be wrong is a real handshake against the real client */
@@ -22,6 +25,9 @@ typedef enum behavior {
     BEHAVE_ANSWER,        /* reads the request and sends reply */
     BEHAVE_WEBSOCKET,
     BEHAVE_BAD_WEBSOCKET,
+    BEHAVE_PROBE,
+    BEHAVE_WRONG_NONCE,
+    BEHAVE_EMPTY,
     BEHAVE_CLOSE,         /* closes the socket straight after accept */
     BEHAVE_GARBAGE,       /* completes the handshake and sends something that is not HTTP */
     BEHAVE_SILENT         /* completes the handshake and says nothing */
@@ -43,6 +49,8 @@ typedef struct server {
     size_t first_peek;
     int handshake_ok;
     int masked_payload_ok;
+    int relay;
+    int plain;
 } server;
 
 static EVP_PKEY *make_key(void) {
@@ -107,15 +115,72 @@ static int websocket_alpn(SSL *ssl, const unsigned char **out, unsigned char *ou
     return SSL_TLSEXT_ERR_OK;
 }
 
-static void serve_websocket(server *s, SSL *ssl) {
+static int server_read(SSL *ssl, int fd, void *buf, size_t len) {
+    return ssl ? SSL_read(ssl, buf, (int)len) : (int)recv(fd, buf, len, 0);
+}
+
+static int server_write(SSL *ssl, int fd, const void *buf, size_t len) {
+    return ssl ? SSL_write(ssl, buf, (int)len) : (int)send(fd, buf, len, 0);
+}
+
+static int read_exact(SSL *ssl, int fd, uint8_t *buf, size_t len) {
+    while (len) {
+        int n = server_read(ssl, fd, buf, len);
+        if (n <= 0) return 0;
+        buf += n;
+        len -= (size_t)n;
+    }
+    return 1;
+}
+
+/* expect a separate masked obfuscation header and req_pq_multi, then echo the nonce in resPQ */
+static void serve_probe(server *s, int fd) {
+    exteria_mt_transport t;
+    exteria_mt_frame frame;
+    exteria_writer packet, wire;
+    exteria_mt_transport_init(&t);
+    exteria_writer_init(&packet, 128);
+    exteria_writer_init(&wire, 128);
+    if (exteria_mt_transport_start_server(&t, NULL) != EXTERIA_OK) goto done;
+    for (int i = 0; i < 2; ++i) {
+        size_t len = i ? 44 : 64;
+        uint8_t head[6], buf[64];
+        if (!read_exact(NULL, fd, head, 6) || head[0] != 0x82 || head[1] != (0x80 | len) ||
+            !read_exact(NULL, fd, buf, len)) goto done;
+        for (size_t j = 0; j < len; ++j) buf[j] ^= head[2 + j % 4];
+        if (exteria_mt_transport_feed(&t, buf, len) != EXTERIA_OK) goto done;
+    }
+    if (t.obf.dc_id != -2 || t.kind != EXTERIA_MT_INTERMEDIATE ||
+        exteria_mt_transport_next(&t, &frame) != EXTERIA_OK || frame.len != 40 ||
+        exteria_get_u32le(frame.data + 20) != 0xbe7e8ef1u) goto done;
+    s->masked_payload_ok = 1;
+    uint8_t body[56] = {0};
+    exteria_put_u32le(body, 0x05162463u);
+    memcpy(body + 4, frame.data + 24, 16);
+    if (s->behave == BEHAVE_WRONG_NONCE) body[4] ^= 1;
+    if (exteria_mt_plain_wrap(1, body, sizeof(body), &packet) != EXTERIA_OK ||
+        exteria_mt_transport_wrap(&t, packet.data, packet.len, 0, &wire) != EXTERIA_OK) goto done;
+    uint8_t first[] = {0x82, 1, wire.data[0], 0x82, (uint8_t)(wire.len - 1)};
+    if (server_write(NULL, fd, first, sizeof(first)) == (int)sizeof(first))
+        server_write(NULL, fd, wire.data + 1, wire.len - 1);
+done:
+    exteria_writer_free(&packet);
+    exteria_writer_free(&wire);
+    exteria_mt_transport_free(&t);
+}
+
+static void serve_websocket(server *s, SSL *ssl, int fd) {
     const char *key = strstr(s->request, "\r\nSec-WebSocket-Key: ");
-    const char *name = SSL_get_servername(ssl, TLSEXT_NAMETYPE_host_name);
-    const unsigned char *alpn;
-    unsigned int alpn_len;
-    SSL_get0_alpn_selected(ssl, &alpn, &alpn_len);
-    if (!key || !name || strcmp(name, "localhost") || alpn_len != 8 || memcmp(alpn, "http/1.1", 8) ||
-        strncmp(s->request, "GET /apiws HTTP/1.1\r\n", sizeof("GET /apiws HTTP/1.1\r\n") - 1) ||
-        !strstr(s->request, "\r\nHost: localhost\r\n") || strstr(s->request, "\r\nOrigin:")) return;
+    if (ssl) {
+        const char *name = SSL_get_servername(ssl, TLSEXT_NAMETYPE_host_name);
+        const unsigned char *alpn;
+        unsigned int alpn_len;
+        SSL_get0_alpn_selected(ssl, &alpn, &alpn_len);
+        if (!name || strcmp(name, "localhost") || alpn_len != 8 || memcmp(alpn, "http/1.1", 8)) return;
+    }
+    if (!key || strncmp(s->request, "GET /apiws HTTP/1.1\r\n", sizeof("GET /apiws HTTP/1.1\r\n") - 1) ||
+        !strstr(s->request, s->relay ? "\r\nHost: kws2.localhost\r\n" : "\r\nHost: localhost\r\n") ||
+        !strstr(s->request, "\r\nSec-WebSocket-Protocol: binary\r\n") || strstr(s->request, "\r\nOrigin:")) return;
     char input[64], accept[29], response[256];
     uint8_t digest[20];
     unsigned digest_len = 0;
@@ -126,28 +191,25 @@ static void serve_websocket(server *s, SSL *ssl) {
     int len = snprintf(response, sizeof(response),
                        "HTTP/1.1 101 Switching Protocols\r\nConnection: keep-alive, Upgrade\r\n"
                        "Upgrade: websocket\r\nSec-WebSocket-Accept: %s\r\nSec-WebSocket-Protocol: binary\r\n\r\n", accept);
-    if (SSL_write(ssl, response, len) != len || s->behave == BEHAVE_BAD_WEBSOCKET) return;
-    uint8_t frame[9];
-    for (size_t n = 0; n < sizeof(frame);) {
-        int got = SSL_read(ssl, frame + n, (int)(sizeof(frame) - n));
-        if (got <= 0) return;
-        n += (size_t)got;
+    if (server_write(ssl, fd, response, (size_t)len) != len || s->behave == BEHAVE_BAD_WEBSOCKET) return;
+    if (s->behave == BEHAVE_PROBE || s->behave == BEHAVE_WRONG_NONCE) {
+        serve_probe(s, fd);
+        return;
     }
+    uint8_t frame[9];
+    if (!read_exact(ssl, fd, frame, sizeof(frame))) return;
     s->masked_payload_ok = frame[0] == 0x82 && frame[1] == 0x83 &&
         (frame[6] ^ frame[2]) == 'a' && (frame[7] ^ frame[3]) == 'b' && (frame[8] ^ frame[4]) == 'c';
+    if (s->behave == BEHAVE_EMPTY) return;
     const uint8_t frames[] = {0x02, 2, 'a', 'b', 0x89, 1, '!'};
-    if (SSL_write(ssl, frames, 1) != 1) return;
-    if (SSL_write(ssl, frames + 1, sizeof(frames) - 1) != (int)sizeof(frames) - 1) return;
+    if (server_write(ssl, fd, frames, 1) != 1) return;
+    if (server_write(ssl, fd, frames + 1, sizeof(frames) - 1) != (int)sizeof(frames) - 1) return;
     uint8_t pong[7];
-    for (size_t n = 0; n < sizeof(pong);) {
-        int got = SSL_read(ssl, pong + n, (int)(sizeof(pong) - n));
-        if (got <= 0) return;
-        n += (size_t)got;
-    }
+    if (!read_exact(ssl, fd, pong, sizeof(pong))) return;
     if (pong[0] != 0x8a || pong[1] != 0x81 || (pong[6] ^ pong[2]) != '!') return;
     const uint8_t tail[] = {0x80, 1, 'c', 0x82, 0x80};
-    if (SSL_write(ssl, tail, sizeof(tail)) != (int)sizeof(tail)) return;
-    SSL_shutdown(ssl);
+    if (server_write(ssl, fd, tail, sizeof(tail)) != (int)sizeof(tail)) return;
+    if (ssl) SSL_shutdown(ssl);
 }
 
 static void *serve(void *arg) {
@@ -156,7 +218,7 @@ static void *serve(void *arg) {
     socklen_t plen = sizeof(peer);
     int fd = accept(s->listen_fd, (struct sockaddr *)&peer, &plen);
     SSL_CTX *ctx;
-    SSL *ssl;
+    SSL *ssl = NULL;
     if (fd < 0) return NULL;
     if (s->behave == BEHAVE_CLOSE) {
         close(fd);
@@ -181,14 +243,16 @@ static void *serve(void *arg) {
     SSL_CTX_use_PrivateKey(ctx, s->key);
     if (s->behave == BEHAVE_WEBSOCKET || s->behave == BEHAVE_BAD_WEBSOCKET)
         SSL_CTX_set_alpn_select_cb(ctx, websocket_alpn, NULL);
-    ssl = SSL_new(ctx);
-    SSL_set_fd(ssl, fd);
-    if (SSL_accept(ssl) == 1) {
+    if (!s->plain) {
+        ssl = SSL_new(ctx);
+        SSL_set_fd(ssl, fd);
+    }
+    if (s->plain || SSL_accept(ssl) == 1) {
         /* whatever the server does next, the request is read first: a socket closed on unread data answers with a reset that eats the reply */
         size_t n = 0, header_end = 0, want = 0;
         s->handshake_ok = 1;
         for (;;) {
-            int got = SSL_read(ssl, s->request + n, (int)(sizeof(s->request) - 1 - n));
+            int got = server_read(ssl, fd, s->request + n, sizeof(s->request) - 1 - n);
             char *e, *cl;
             if (got <= 0) break;
             n += (size_t)got;
@@ -206,13 +270,13 @@ static void *serve(void *arg) {
             size_t sent = 0;
             while (sent < s->reply_len) {
                 size_t part = s->reply_len - sent < 16000 ? s->reply_len - sent : 16000;
-                int w = SSL_write(ssl, s->reply + sent, (int)part);
+                int w = server_write(ssl, fd, s->reply + sent, part);
                 if (w <= 0) break;
                 sent += (size_t)w;
             }
-            SSL_shutdown(ssl);
-        } else if (s->behave == BEHAVE_WEBSOCKET || s->behave == BEHAVE_BAD_WEBSOCKET) {
-            serve_websocket(s, ssl);
+            if (ssl) SSL_shutdown(ssl);
+        } else if (s->behave == BEHAVE_WEBSOCKET || s->behave == BEHAVE_BAD_WEBSOCKET || s->plain) {
+            serve_websocket(s, ssl, fd);
         } else if (s->behave == BEHAVE_GARBAGE) {
             SSL_write(ssl, "SSH-2.0-not-http\r\n", 18);
             SSL_shutdown(ssl);
@@ -713,7 +777,8 @@ static void broken_servers(pki *p) {
         q.path = "/x";
         q.roots_pem = p->roots;
         q.roots_len = p->roots_len;
-        q.timeout_ms = 2000;
+        /* windows retries a refused loopback connect for a little over two seconds */
+        q.timeout_ms = 5000;
         CHECK_EQ_INT(exteria_https_post(&q, &r), EXTERIA_E_IO);
     }
 }
@@ -792,20 +857,34 @@ static void bad_requests(pki *p) {
     exteria_https_response_free(NULL);
 }
 
+static unsigned empty_tag;
+static void empty_connection(unsigned tag) {
+    empty_tag = tag;
+}
+
 static void websocket_exchange(pki *p) {
     EVP_PKEY *key = p->leaf_key;
     X509 *leaf = make_cert(key, "localhost", "DNS:localhost", p->ca, p->ca_key, 0, -3600, 3600, 21);
-    for (int bad = 0; bad <= 1; ++bad) {
+    for (int mode = 0; mode < 3; ++mode) for (int bad = 0; bad <= 1; ++bad) {
         server s;
         exteria_mt_socket socket;
         exteria_mt_socket_init(&socket);
         server_start(&s, leaf, key, bad ? BEHAVE_BAD_WEBSOCKET : BEHAVE_WEBSOCKET, NULL, 0);
+        s.relay = mode != 0;
+        s.plain = mode == 2;
         server_run(&s);
-        exteria_status status = exteria_mt_socket_connect_ws(&socket, "localhost", "127.0.0.1", s.port, p->roots, p->roots_len, 3000);
+        exteria_ws_endpoint e = {
+            .host = "kws2.localhost", .address = "127.0.0.1", .port = s.port,
+            .tls_name = s.plain ? NULL : "localhost", .roots = s.plain ? NULL : p->roots,
+            .roots_len = s.plain ? 0 : p->roots_len, .on_empty = empty_connection, .tag = 3
+        };
+        exteria_status status = s.relay ? exteria_mt_socket_upgrade(&socket, &e, 3000, NULL) :
+            exteria_mt_socket_connect_ws(&socket, "localhost", "127.0.0.1", s.port, p->roots, p->roots_len, 3000);
         CHECK_EQ_INT(status, bad ? EXTERIA_E_MALFORMED : EXTERIA_OK);
         if (status == EXTERIA_OK) {
             uint8_t out[1];
             size_t got;
+            if (s.plain) CHECK_EQ_INT(exteria_mt_socket_pending(&socket), 0);
             CHECK_EQ_INT(exteria_mt_socket_write_all(&socket, (const uint8_t *)"abc", 3, 3000), EXTERIA_OK);
             for (size_t i = 0; i < 3; ++i) {
                 CHECK_EQ_INT(exteria_mt_socket_read(&socket, out, sizeof(out), &got, 3000), EXTERIA_OK);
@@ -818,8 +897,67 @@ static void websocket_exchange(pki *p) {
         CHECK_EQ_INT(socket.fd, -1);
         server_stop(&s);
         if (!bad) CHECK(s.masked_payload_ok);
+        CHECK_EQ_INT(empty_tag, 0);
     }
     X509_free(leaf);
+}
+
+static void relay_checks(pki *p) {
+    server s;
+    exteria_mt_socket socket;
+    exteria_mt_socket_init(&socket);
+    exteria_ws_endpoint e = {
+        .host = "kws2.localhost", .address = "127.0.0.1", .port = 80, .on_empty = empty_connection, .tag = 7
+    };
+    e.roots = p->roots;
+    e.roots_len = p->roots_len;
+    CHECK_EQ_INT(exteria_mt_socket_upgrade(&socket, &e, 1000, NULL), EXTERIA_E_ARG);
+    e.tls_name = "localhost";
+    server_start(&s, p->leaf, p->leaf_key, BEHAVE_WEBSOCKET, NULL, 0);
+    server_run(&s);
+    e.port = s.port;
+    CHECK_EQ_INT(exteria_mt_socket_upgrade(&socket, &e, 3000, NULL), EXTERIA_E_SECURITY);
+    server_stop(&s);
+    CHECK_EQ_INT(socket.fd, -1);
+    e.tls_name = e.roots = NULL;
+    e.roots_len = 0;
+    const char *replies[] = {
+        "HTTP/1.1 429 Slow down\r\nretry-after: 67\r\n\r\n",
+        "HTTP/1.1 429 Slow down\r\nFoo: x\r\nRetry-After: 9999999999999\r\n\r\n",
+        "HTTP/1.1 429 Slow down\r\nRetry-After: -3\r\n\r\n"
+    };
+    const unsigned expected[] = {67, 300, 0};
+    for (size_t i = 0; i < 3; ++i) {
+        unsigned delay = 99;
+        server_start(&s, p->leaf, p->leaf_key, BEHAVE_ANSWER, (const uint8_t *)replies[i], strlen(replies[i]));
+        s.plain = 1;
+        server_run(&s);
+        e.port = s.port;
+        CHECK_EQ_INT(exteria_mt_socket_upgrade(&socket, &e, 3000, &delay), EXTERIA_E_RETRY);
+        CHECK_EQ_INT(delay, expected[i]);
+        CHECK_EQ_INT(socket.fd, -1);
+        server_stop(&s);
+    }
+    const behavior cases[] = {BEHAVE_PROBE, BEHAVE_WRONG_NONCE, BEHAVE_EMPTY};
+    for (size_t i = 0; i < 3; ++i) {
+        server_start(&s, p->leaf, p->leaf_key, cases[i], NULL, 0);
+        s.plain = s.relay = 1;
+        server_run(&s);
+        e.port = s.port;
+        CHECK_EQ_INT(exteria_mt_socket_upgrade(&socket, &e, 3000, NULL), EXTERIA_OK);
+        if (cases[i] == BEHAVE_EMPTY) {
+            uint8_t b;
+            size_t got;
+            CHECK_EQ_INT(exteria_mt_socket_write_all(&socket, (const uint8_t *)"abc", 3, 3000), EXTERIA_OK);
+            CHECK_EQ_INT(exteria_mt_socket_read(&socket, &b, 1, &got, 3000), EXTERIA_E_EOF);
+        } else {
+            CHECK_EQ_INT(exteria_tg_ws_probe(&socket, -2, 3000), i ? EXTERIA_E_MALFORMED : EXTERIA_OK);
+        }
+        exteria_mt_socket_close(&socket);
+        server_stop(&s);
+        CHECK(s.masked_payload_ok);
+        CHECK_EQ_INT(empty_tag, cases[i] == BEHAVE_EMPTY ? 7 : 0);
+    }
 }
 
 int main(void) {
@@ -828,6 +966,7 @@ int main(void) {
     a_good_exchange(&p);
     parallel_registration(&p);
     websocket_exchange(&p);
+    relay_checks(&p);
     statuses_and_framing(&p);
     large_reply(&p);
     streamed_file(&p);

@@ -33,6 +33,19 @@ exteria_status exteria_mt_socket_write_all(exteria_mt_socket *s, const uint8_t *
 exteria_status exteria_mt_socket_read(exteria_mt_socket *s, uint8_t *buf, size_t cap, size_t *got, int timeout_ms);
 void exteria_mt_socket_close(exteria_mt_socket *s);
 
+typedef struct exteria_ws_endpoint {
+    const char *host;       /* websocket host, independent of the address and the tls name */
+    const char *address;
+    uint16_t port;
+    const char *tls_name;   /* null only for an explicitly selected plain websocket */
+    const char *roots;
+    size_t roots_len;
+    void (*on_empty)(unsigned tag);
+    unsigned tag;
+} exteria_ws_endpoint;
+
+exteria_status exteria_mt_socket_upgrade(exteria_mt_socket *socket, const exteria_ws_endpoint *endpoint,
+                                         int timeout_ms, unsigned *retry_after);
 exteria_status exteria_mt_socket_connect_ws(exteria_mt_socket *socket, const char *host, const char *address, uint16_t port,
                                           const char *roots, size_t roots_len, int timeout_ms);
 int exteria_mt_socket_pending(const exteria_mt_socket *socket);

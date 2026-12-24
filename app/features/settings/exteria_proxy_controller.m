@@ -87,7 +87,9 @@
 - (ExteriaSettingsSection *)webSocketSectionWithProxy:(BOOL)proxyEnabled readable:(BOOL)readable {
     BOOL enabled = ExteriaTelegramWSEnabled();
     BOOL shiro = ExteriaShiroActive().enabled;
-    NSString *state = @"proxy.ws.route.wss";
+    BOOL relay = ExteriaTelegramWSCloudflare();
+    BOOL tls = ExteriaTelegramWSRelayTLS();
+    NSString *state = relay ? (tls ? @"proxy.ws.route.cf443" : @"proxy.ws.route.cf80") : @"proxy.ws.route.wss";
     if (!enabled) state = @"proxy.ws.route.off";
     else if (!readable) state = @"proxy.ws.route.unknown";
     else if (proxyEnabled) state = @"proxy.ws.route.link";
@@ -99,6 +101,16 @@
             ExteriaTelegramWSSetEnabled(on);
         }]];
     if (enabled) {
+        [rows addObject:[ExteriaSettingsRow switchRowWithTitle:@"Cloudflare (ByeByeDPI)"
+            subtitle:nil on:relay toggle:^(BOOL on) {
+                ExteriaTelegramWSSetCloudflare(on);
+            }]];
+        if (relay) {
+            [rows addObject:[ExteriaSettingsRow switchRowWithTitle:NSLocalizedString(@"proxy.ws.tls", nil)
+                subtitle:nil on:tls toggle:^(BOOL on) {
+                    ExteriaTelegramWSSetRelayTLS(on);
+                }]];
+        }
         [rows addObject:[ExteriaSettingsRow switchRowWithTitle:NSLocalizedString(@"proxy.ws.fallback", nil)
             subtitle:nil on:ExteriaTelegramWSTCPFallback() toggle:^(BOOL on) {
                 ExteriaTelegramWSSetTCPFallback(on);
@@ -112,7 +124,8 @@
         [rows addObject:[ExteriaSettingsRow rowWithSymbol:ExteriaSymbolLink tone:ExteriaSettingsToneBlue
             title:NSLocalizedString(@"proxy.ws.test", nil) subtitle:result ? NSLocalizedString(result, nil) : nil value:nil tap:tap]];
     }
-    return [ExteriaSettingsSection sectionWithHeader:nil footer:NSLocalizedString(@"proxy.ws.info", nil) rows:rows];
+    NSString *footer = relay ? (tls ? @"proxy.ws.info.cf443" : @"proxy.ws.info.cf80") : @"proxy.ws.info";
+    return [ExteriaSettingsSection sectionWithHeader:nil footer:NSLocalizedString(footer, nil) rows:rows];
 }
 
 - (void)rebuild {

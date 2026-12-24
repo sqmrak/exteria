@@ -4,12 +4,16 @@
 #import "exteria_platform.h"
 
 #import <Security/Security.h>
+#include <arpa/inet.h>
 #include <errno.h>
+#include <netdb.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 #include "exteria_clock.h"
+#include "exteria_https.h"
+#include "exteria_tg_ws.h"
 #include "exteria_session_file.h"
 #include "exteria_bytes.h"
 
@@ -284,6 +288,8 @@ NSString *ExteriaProxyDisplay(void) {
 
 static NSString *const TelegramWSEnabledKey = @"exteria.proxy.websocket.enabled";
 static NSString *const TelegramWSFallbackKey = @"exteria.proxy.websocket.tcp";
+static NSString *const TelegramWSCloudflareKey = @"exteria.proxy.websocket.cloudflare";
+static NSString *const TelegramWSRelayTLSKey = @"exteria.proxy.websocket.cloudflare.tls";
 
 static BOOL ProxyDefaultOn(NSString *key) {
     id stored = [[NSUserDefaults standardUserDefaults] objectForKey:key];
@@ -298,6 +304,10 @@ static void ProxyStoreFlag(NSString *key, BOOL enabled) {
 
 BOOL ExteriaTelegramWSEnabled(void) { return ProxyDefaultOn(TelegramWSEnabledKey); }
 void ExteriaTelegramWSSetEnabled(BOOL enabled) { ProxyStoreFlag(TelegramWSEnabledKey, enabled); }
+BOOL ExteriaTelegramWSCloudflare(void) { return [[NSUserDefaults standardUserDefaults] boolForKey:TelegramWSCloudflareKey]; }
+void ExteriaTelegramWSSetCloudflare(BOOL enabled) { ProxyStoreFlag(TelegramWSCloudflareKey, enabled); }
+BOOL ExteriaTelegramWSRelayTLS(void) { return ProxyDefaultOn(TelegramWSRelayTLSKey); }
+void ExteriaTelegramWSSetRelayTLS(BOOL enabled) { ProxyStoreFlag(TelegramWSRelayTLSKey, enabled); }
 BOOL ExteriaTelegramWSTCPFallback(void) { return ProxyDefaultOn(TelegramWSFallbackKey); }
 void ExteriaTelegramWSSetTCPFallback(BOOL enabled) { ProxyStoreFlag(TelegramWSFallbackKey, enabled); }
 
@@ -305,14 +315,143 @@ static BOOL ShiroUsesOwnRoute(ExteriaShiro *shiro) {
     return shiro && shiro.route != ExteriaShiroRouteDirect;
 }
 
+static BOOL TelegramWSActive(ExteriaShiro *shiro) {
+    return !ShiroUsesOwnRoute(shiro) && ExteriaTelegramWSEnabled() &&
+           ![[NSUserDefaults standardUserDefaults] boolForKey:ExteriaProxyEnabledKey];
+}
+
 static BOOL TelegramGatewayUnavailable(exteria_status status) {
     return status == EXTERIA_E_TIMEOUT || status == EXTERIA_E_IO || status == EXTERIA_E_EOF ||
            status == EXTERIA_E_UNSUPPORTED || status == EXTERIA_E_NOTFOUND;
 }
 
+typedef struct {
+    ExteriaShiro *shiro;
+    exteria_mt_socket *socket;
+    NSData *roots;
+    int16_t dc;
+    BOOL probe;
+    BOOL tls;
+} TelegramRelay;
+
+static int TelegramTimeLeft(uint64_t deadline) {
+    uint64_t now = exteria_system_clock.monotonic_ms(NULL);
+    return now < deadline ? (int)(deadline - now) : 0;
+}
+
+/* a slow system resolver must not consume the whole connection budget */
+typedef struct { char text[INET6_ADDRSTRLEN]; } TelegramAddress;
+
+static TelegramAddress TelegramResolve(const char *host, int timeout) {
+    TelegramAddress empty = {{0}};
+    NSString *name = [NSString stringWithUTF8String:host];
+    dispatch_group_t group = dispatch_group_create();
+    if (!group) return empty;
+    __block TelegramAddress result = {{0}};
+    dispatch_group_async(group, dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+        NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
+        struct addrinfo hints = {0}, *list = NULL;
+        hints.ai_socktype = SOCK_STREAM;
+        if (!getaddrinfo(name.UTF8String, NULL, &hints, &list)) {
+            for (struct addrinfo *a = list; a; a = a->ai_next) {
+                if (a->ai_family == AF_INET) {
+                    if (inet_ntop(AF_INET, &((struct sockaddr_in *)a->ai_addr)->sin_addr, result.text, sizeof(result.text))) break;
+                } else if (a->ai_family == AF_INET6 && !result.text[0]) {
+                    inet_ntop(AF_INET6, &((struct sockaddr_in6 *)a->ai_addr)->sin6_addr, result.text, sizeof(result.text));
+                }
+            }
+            freeaddrinfo(list);
+        }
+        [pool drain];
+    });
+    long timedOut = dispatch_group_wait(group, dispatch_time(DISPATCH_TIME_NOW, (int64_t)timeout * NSEC_PER_MSEC));
+    dispatch_release(group);
+    return timedOut ? empty : result;
+}
+
+static TelegramAddress TelegramResolveHTTPS(const char *host, NSData *roots, int timeout) {
+    TelegramAddress result = {{0}};
+    if (!roots.length || timeout <= 0) return result;
+    static const char *const headers[] = {"Accept: application/dns-json", NULL};
+    char path[192];
+    int n = snprintf(path, sizeof(path), "/dns-query?name=%s&type=A", host);
+    if (n < 0 || (size_t)n >= sizeof(path)) return result;
+    exteria_https_request request = {
+        .host = "cloudflare-dns.com", .connect_ip = "1.1.1.1", .port = 443, .path = path, .headers = headers,
+        .roots_pem = roots.bytes, .roots_len = roots.length, .timeout_ms = MIN(timeout, 1500), .max_response = 16384
+    };
+    exteria_https_response response = {0};
+    if (exteria_https_get(&request, &response) == EXTERIA_OK && response.status == 200) {
+        NSData *data = [NSData dataWithBytes:response.body length:response.body_len];
+        id json = [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL];
+        id answers = [json isKindOfClass:[NSDictionary class]] ? [json objectForKey:@"Answer"] : nil;
+        if ([answers isKindOfClass:[NSArray class]]) for (id answer in answers) {
+            if (![answer isKindOfClass:[NSDictionary class]]) continue;
+            id value = [answer objectForKey:@"data"];
+            struct in_addr address;
+            if ([[answer objectForKey:@"type"] isEqual:[NSNumber numberWithInt:1]] &&
+                [value isKindOfClass:[NSString class]] && inet_pton(AF_INET, [value UTF8String], &address) == 1 &&
+                inet_ntop(AF_INET, &address, result.text, sizeof(result.text))) break;
+        }
+    }
+    exteria_https_response_free(&response);
+    return result;
+}
+
+static BOOL TelegramRelayActive(TelegramRelay *relay) {
+    return TelegramWSActive(relay->shiro) && ExteriaTelegramWSCloudflare() &&
+           relay->tls == ExteriaTelegramWSRelayTLS();
+}
+
+static exteria_status TelegramDialRelay(void *ctx, const exteria_ws_endpoint *candidate, int timeout, unsigned *retryAfter) {
+    TelegramRelay *relay = ctx;
+    if (!TelegramRelayActive(relay)) return EXTERIA_E_STATE;
+    uint64_t deadline = exteria_system_clock.monotonic_ms(NULL) + (uint64_t)timeout;
+    exteria_ws_endpoint endpoint = *candidate;
+    if (endpoint.tls_name) {
+        endpoint.roots = relay->roots.bytes;
+        endpoint.roots_len = relay->roots.length;
+    }
+    /* the system resolver may return a block page, keep the original Host and SNI on the DoH retry */
+    exteria_status status = EXTERIA_E_IO;
+    for (int attempt = 0; attempt < 2; ++attempt) {
+        int left = TelegramTimeLeft(deadline);
+        if (!left) return EXTERIA_E_TIMEOUT;
+        if (!TelegramRelayActive(relay)) return EXTERIA_E_STATE;
+        TelegramAddress address = attempt ? TelegramResolveHTTPS(candidate->host, relay->roots, left)
+                                          : TelegramResolve(candidate->host, MIN(left, 1000));
+        if (!TelegramRelayActive(relay)) return EXTERIA_E_STATE;
+        left = TelegramTimeLeft(deadline);
+        if (!left) return EXTERIA_E_TIMEOUT;
+        if (!address.text[0]) continue;
+        endpoint.address = address.text;
+        status = exteria_mt_socket_upgrade(relay->socket, &endpoint, MIN(left, 4000), retryAfter);
+        if (!TelegramGatewayUnavailable(status)) break;
+    }
+    if (status == EXTERIA_OK && relay->probe && TelegramRelayActive(relay)) {
+        int left = TelegramTimeLeft(deadline);
+        status = left ? exteria_tg_ws_probe(relay->socket, relay->dc, left) : EXTERIA_E_TIMEOUT;
+    }
+    if (!TelegramRelayActive(relay)) status = EXTERIA_E_STATE;
+    if (status != EXTERIA_OK) exteria_mt_socket_close(relay->socket);
+    return status;
+}
+
 static exteria_status OpenTelegramWebSocket(ExteriaShiro *shiro, exteria_mt_socket *socket, int32_t dc,
-                                           BOOL media, int timeout) {
-    if (ShiroUsesOwnRoute(shiro)) return EXTERIA_E_STATE;
+                                           BOOL media, int timeout, BOOL probe) {
+    if (!TelegramWSActive(shiro)) return EXTERIA_E_STATE;
+    exteria_traffic_set_cellular(ExteriaNetworkOnCellular());
+    if (ExteriaTelegramWSCloudflare()) {
+        static NSData *relayRoots;
+        static dispatch_once_t once;
+        dispatch_once(&once, ^{
+            NSString *ca = [[NSBundle mainBundle] pathForResource:@"cacert" ofType:@"pem" inDirectory:@"python"];
+            if (ca) relayRoots = [[NSData alloc] initWithContentsOfFile:ca];
+        });
+        TelegramRelay relay = {shiro, socket, relayRoots, (int16_t)(media ? -dc : dc), probe, ExteriaTelegramWSRelayTLS()};
+        if (relay.tls && !relayRoots.length) return EXTERIA_E_SECURITY;
+        return exteria_tg_ws_connect(dc, relay.tls, timeout, TelegramDialRelay, &relay);
+    }
     NSString *path = [[NSBundle mainBundle] pathForResource:@"telegram-roots" ofType:@"pem"];
     NSData *roots = path ? [NSData dataWithContentsOfFile:path] : nil;
     if (!roots.length) {
@@ -325,18 +464,22 @@ static exteria_status OpenTelegramWebSocket(ExteriaShiro *shiro, exteria_mt_sock
     char host[32];
     snprintf(host, sizeof(host), "kws%d%s.web.telegram.org", (int)dc, media ? "-1" : "");
     uint64_t deadline = exteria_system_clock.monotonic_ms(NULL) + (uint64_t)timeout;
-    exteria_traffic_set_cellular(ExteriaNetworkOnCellular());
     exteria_status status = EXTERIA_E_IO;
     for (unsigned attempt = 0; attempt < 2; ++attempt) {
-        if (ShiroUsesOwnRoute(shiro)) return EXTERIA_E_STATE;
+        if (!TelegramWSActive(shiro) || ExteriaTelegramWSCloudflare()) return EXTERIA_E_STATE;
         uint64_t now = exteria_system_clock.monotonic_ms(NULL);
         if (now >= deadline) return EXTERIA_E_TIMEOUT;
         int slice = (int)(deadline - now) / (int)(2 - attempt);
         status = exteria_mt_socket_connect_ws(socket, host, attempt ? address : NULL,
                                              443, roots.bytes, roots.length, slice > 0 ? slice : 1);
-        if (status == EXTERIA_OK && ShiroUsesOwnRoute(shiro)) {
+        if (status == EXTERIA_OK && (!TelegramWSActive(shiro) || ExteriaTelegramWSCloudflare())) {
             exteria_mt_socket_close(socket);
             return EXTERIA_E_STATE;
+        }
+        if (status == EXTERIA_OK && probe) {
+            int left = TelegramTimeLeft(deadline);
+            status = left ? exteria_tg_ws_probe(socket, (int16_t)dc, left) : EXTERIA_E_TIMEOUT;
+            if (status != EXTERIA_OK) exteria_mt_socket_close(socket);
         }
         if (!TelegramGatewayUnavailable(status)) break;
     }
@@ -353,7 +496,7 @@ exteria_status ExteriaTelegramWSProbe(ExteriaShiro *shiro) {
 
     exteria_mt_socket socket;
     exteria_mt_socket_init(&socket);
-    status = OpenTelegramWebSocket(shiro, &socket, 2, NO, 5000);
+    status = OpenTelegramWebSocket(shiro, &socket, 2, NO, 8000, YES);
     exteria_mt_socket_close(&socket);
     return status;
 }
@@ -366,7 +509,7 @@ static exteria_status ConnectTelegram(ExteriaShiro *shiro, exteria_mt_socket *so
 
     BOOL fallback = ExteriaTelegramWSTCPFallback() && timeout > 1;
     uint64_t deadline = exteria_system_clock.monotonic_ms(NULL) + (uint64_t)timeout;
-    exteria_status status = OpenTelegramWebSocket(shiro, socket, dc, media, fallback ? timeout / 2 : timeout);
+    exteria_status status = OpenTelegramWebSocket(shiro, socket, dc, media, fallback ? timeout / 2 : timeout, NO);
     if (status == EXTERIA_OK) {
         if (tunneled) *tunneled = NO;
         config->obfuscation.enabled = 1;
@@ -375,6 +518,7 @@ static exteria_status ConnectTelegram(ExteriaShiro *shiro, exteria_mt_socket *so
     }
     NSLog(@"exteria: Telegram WebSocket DC %d failed (%d)", (int)dc, status);
     if (!fallback || !TelegramGatewayUnavailable(status)) return status;
+    if (!ExteriaTelegramWSTCPFallback() || !TelegramWSActive(shiro)) return EXTERIA_E_STATE;
     uint64_t now = exteria_system_clock.monotonic_ms(NULL);
     if (now >= deadline) return EXTERIA_E_TIMEOUT;
     return ExteriaShiroConnectSocket(shiro, socket, host, port, (int)(deadline - now), tunneled);
