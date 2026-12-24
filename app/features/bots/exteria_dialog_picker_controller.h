@@ -13,6 +13,7 @@
 - (id)initWithSession:(ExteriaSession *)session avatars:(ExteriaAvatarCache *)avatars media:(ExteriaMediaCache *)media;
 @property (nonatomic, copy) NSString *screenTitle;
 @property (nonatomic, assign) BOOL forwarding;
+@property (nonatomic, assign) BOOL picksForumTopic;
 /* decides which chats are listed; nil lists every chat the person can open */
 @property (nonatomic, copy) BOOL (^filter)(ExteriaDialog *dialog);
 /* how many chats may be picked, at least 1 */

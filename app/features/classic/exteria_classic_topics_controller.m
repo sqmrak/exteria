@@ -22,12 +22,14 @@
     BOOL _loading;
     BOOL _loaded;
     void (^_closeHandler)(void);
+    void (^_pickHandler)(ExteriaDialog *topic);
 }
 @end
 
 @implementation ExteriaClassicTopicsController
 
 @synthesize closeHandler = _closeHandler;
+@synthesize pickHandler = _pickHandler;
 
 - (id)initWithSession:(ExteriaSession *)session forum:(ExteriaDialog *)forum avatars:(ExteriaAvatarCache *)avatars
                 media:(ExteriaMediaCache *)media stickers:(ExteriaStickerLibrary *)stickers {
@@ -84,6 +86,7 @@
     [_topicsSeen release];
     [_topics release];
     [_status release];
+    [_pickHandler release];
     [_closeHandler release];
     [super dealloc];
 }
@@ -178,6 +181,10 @@
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
     ExteriaDialog *row = [_topics objectAtIndex:(NSUInteger)indexPath.row];
+    if (_pickHandler) {
+        if (self.navigationController.topViewController == self && row.topicId > 0) _pickHandler(row);
+        return;
+    }
     ExteriaChatController *chat = [[[ExteriaChatController alloc] initWithSession:_session dialog:_forum.saved ? [_forum savedDialogFromSource:row] : row
                                                                           avatars:_avatars media:_media stickers:_stickers] autorelease];
     chat.hidesBottomBarWhenPushed = YES;

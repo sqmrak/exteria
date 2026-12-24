@@ -15,12 +15,14 @@
     ExteriaStickerLibrary *_stickers;
     ExteriaWeakReference *_weak;
     void (^_closeHandler)(void);
+    void (^_pickHandler)(ExteriaDialog *topic);
 }
 @end
 
 @implementation ExteriaTopicsController
 
 @synthesize closeHandler = _closeHandler;
+@synthesize pickHandler = _pickHandler;
 
 - (id)initWithSession:(ExteriaSession *)session forum:(ExteriaDialog *)forum avatars:(ExteriaAvatarCache *)avatars
                 media:(ExteriaMediaCache *)media stickers:(ExteriaStickerLibrary *)stickers {
@@ -68,6 +70,7 @@
     [_topics release];
     [_media release];
     [_stickers release];
+    [_pickHandler release];
     [_closeHandler release];
     [super dealloc];
 }
@@ -129,6 +132,10 @@
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
     ExteriaDialog *topic = [_topics objectAtIndex:(NSUInteger)indexPath.row];
     if (_forum.saved) topic = [_forum savedDialogFromSource:topic];
+    if (_pickHandler) {
+        if (self.navigationController.topViewController == self && topic.topicId > 0) _pickHandler(topic);
+        return;
+    }
     ExteriaChatController *chat = [[[ExteriaChatController alloc] initWithSession:self.session dialog:topic avatars:self.avatars
                                                                            media:_media stickers:_stickers] autorelease];
     /* a topic goes on to the next one with unread messages when the list is pulled past its end, as a channel goes on to the next channel; the topics gone through are forgotten

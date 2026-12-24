@@ -2439,6 +2439,24 @@ static void test_uploaded_media_reply(void) {
         } else CHECK(!exteria_tl_has(reply, "top_msg_id"));
         check_encodes(request, EXTERIA_TL_ID_messages_sendMedia);
     }
+    /* a shared file has a topic but no message to answer */
+    spec.kind = EXTERIA_UPLOAD_FILE;
+    spec.reply_to = 0;
+    strcpy(spec.name, "notes.txt");
+    strcpy(spec.mime, "text/plain");
+    peer.kind = 3;
+    CHECK_EQ_INT(exteria_send_upload_request(&arena, &peer, file, &spec, 42, &request), EXTERIA_OK);
+    const exteria_tl_value *target = exteria_tl_get(request, "reply_to");
+    int32_t root = 0;
+    CHECK_EQ_INT(exteria_tl_get_i32(target, "reply_to_msg_id", &root), EXTERIA_OK);
+    CHECK_EQ_INT(root, 18);
+    CHECK_EQ_INT(exteria_tl_get_i32(target, "top_msg_id", &root), EXTERIA_OK);
+    CHECK_EQ_INT(root, 18);
+    check_encodes(request, EXTERIA_TL_ID_messages_sendMedia);
+    peer.topic_id = 1;
+    CHECK_EQ_INT(exteria_send_upload_request(&arena, &peer, file, &spec, 42, &request), EXTERIA_OK);
+    CHECK(!exteria_tl_has(request, "reply_to"));
+    check_encodes(request, EXTERIA_TL_ID_messages_sendMedia);
     spec.reply_to = -1;
     CHECK_EQ_INT(exteria_send_upload_request(&arena, &peer, file, &spec, 42, &request), EXTERIA_E_ARG);
     CHECK(request == NULL);

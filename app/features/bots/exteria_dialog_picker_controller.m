@@ -1,5 +1,7 @@
 #import "exteria_dialog_picker_controller.h"
 #import "exteria_apple_surface.h"
+#import "exteria_classic_topics_controller.h"
+#import "exteria_topics_controller.h"
 
 #import "exteria_gift_screen.h"
 #import "exteria_avatar_view.h"
@@ -79,6 +81,8 @@
     BOOL _resolved;
     NSUInteger _limit;
     BOOL _forwarding;
+    BOOL _picksForumTopic;
+    ExteriaMediaCache *_media;
     NSString *_remoteQuery;
     NSArray *_remoteResults;
     NSString *_remoteError;
@@ -94,15 +98,16 @@
 
 @synthesize filter = _filter;
 @synthesize forwarding = _forwarding;
+@synthesize picksForumTopic = _picksForumTopic;
 @synthesize limit = _limit;
 @synthesize pickHandler = _pickHandler;
 @synthesize cancelHandler = _cancelHandler;
 
 - (id)initWithSession:(ExteriaSession *)session avatars:(ExteriaAvatarCache *)avatars media:(ExteriaMediaCache *)media {
-    (void)media;
     self = [super init];
     if (!self) return nil;
     _session = [session retain];
+    _media = [media retain];
     _avatars = [avatars retain];
     _weak = [[ExteriaWeakReference referenceTo:self] retain];
     _picked = [[NSMutableArray alloc] init];
@@ -118,6 +123,7 @@
     [_weak release];
     [_faces invalidate];
     [_faces release];
+    [_media release];
     [_session release];
     [_avatars release];
     [_all release];
@@ -154,8 +160,12 @@
 /* a screen that has no navigation stack to push on, such as the story viewer, presents the picker as the first page of a navigation of its own, and the picker
    then leaves by dismissing it */
 - (void)leave {
-    if (self.navigationController.viewControllers.count > 1) [self.navigationController popViewControllerAnimated:YES];
-    else [self.navigationController dismissViewControllerAnimated:YES completion:nil];
+    UINavigationController *navigation = self.navigationController;
+    NSArray *stack = navigation.viewControllers;
+    NSUInteger index = [stack indexOfObjectIdenticalTo:self];
+    if (index == NSNotFound) return;
+    if (index) [navigation popToViewController:[stack objectAtIndex:index - 1] animated:YES];
+    else [navigation dismissViewControllerAnimated:YES completion:nil];
 }
 
 - (void)goBack {
@@ -354,6 +364,28 @@
     if (_tapWatcher.stale) {
         [_tapWatcher clear];
         NSLog(@"exteria: picker dropped a tap handled late, the main thread was blocked");
+        return;
+    }
+    if (self.limit <= 1 && _picksForumTopic && dialog.forum) {
+        if (self.navigationController.topViewController != self) return;
+        ExteriaWeakReference *weak = _weak;
+        void (^pick)(ExteriaDialog *) = ^(ExteriaDialog *topic) {
+            ExteriaDialogPickerController *picker = weak.target;
+            if (topic.topicId > 0 && !topic.forum && topic.peerKind == dialog.peerKind && topic.peerId == dialog.peerId)
+                [picker choose:topic];
+        };
+        UIViewController *screen;
+        if (ExteriaThemeIsClassic()) {
+            ExteriaClassicTopicsController *topics = [[[ExteriaClassicTopicsController alloc] initWithSession:_session forum:dialog avatars:_avatars media:_media stickers:nil] autorelease];
+            topics.pickHandler = pick;
+            topics.hidesBottomBarWhenPushed = YES;
+            screen = topics;
+        } else {
+            ExteriaTopicsController *topics = [[[ExteriaTopicsController alloc] initWithSession:_session forum:dialog avatars:_avatars media:_media stickers:nil] autorelease];
+            topics.pickHandler = pick;
+            screen = topics;
+        }
+        [self.navigationController pushViewController:screen animated:YES];
         return;
     }
     if (self.limit <= 1) {

@@ -102,6 +102,11 @@ static void ExteriaShareNext(NSArray *urls, NSUInteger index, ExteriaDialog *dia
 }
 
 void ExteriaShareSendFiles(NSArray *urls, NSString *text, ExteriaDialog *dialog, ExteriaSession *session, void (^done)(NSString *errorName)) {
+    /* a forum without a topic would send every file to general */
+    if (!dialog || dialog.forum) {
+        done(@"TOPIC_ID_INVALID");
+        return;
+    }
     NSArray *bounded = urls.count > SHARE_FILES_MAX ? [urls subarrayWithRange:NSMakeRange(0, SHARE_FILES_MAX)] : urls;
     void (^files)(NSString *) = [done copy];
     if (!text.length) {
