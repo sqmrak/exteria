@@ -84,6 +84,7 @@ exteria_status exteria_client_tick(exteria_client *c, uint32_t *next_ms);
 exteria_status exteria_client_request(exteria_client *c, const exteria_tl_value *request,
                                      uint32_t timeout_ms, uint64_t *id);
 exteria_status exteria_client_send(exteria_client *c, exteria_peer peer, const exteria_tl_value *request);
+int exteria_client_syncing_account(const exteria_client *c);
 /* lifts a pause of the update sync; the owner calls it after a delay, since a failed difference left alone stops every new message of the account until restart */
 void exteria_client_resume_sync(exteria_client *c);
 

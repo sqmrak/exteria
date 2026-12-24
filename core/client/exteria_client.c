@@ -400,6 +400,10 @@ exteria_status exteria_client_send(exteria_client *c, exteria_peer peer, const e
     return status;
 }
 
+int exteria_client_syncing_account(const exteria_client *c) {
+    return c && c->sync_id && !c->sync_channel;
+}
+
 void exteria_client_resume_sync(exteria_client *c) {
     if (!c) return;
     c->sync_suspended = 0;
@@ -411,6 +415,7 @@ static exteria_status sync_start(exteria_client *c, exteria_arena *arena) {
     exteria_status status;
     int64_t hash;
     int64_t id = c->updates.gap_channel;
+    c->sync_channel = id;
     if (id) {
         exteria_peer peer = {3, id};
         status = exteria_store_get(c->store, EXTERIA_RECORD_CHAT, peer, id, arena, &chat);
@@ -423,7 +428,6 @@ static exteria_status sync_start(exteria_client *c, exteria_arena *arena) {
     }
     status = exteria_updates_request(&c->updates, id, channel, arena, &request);
     if (status != EXTERIA_OK) return status;
-    c->sync_channel = id;
     c->sync_method = exteria_tl_id(request);
     c->sync_id = request_id(c);
     status = exteria_mt_client_submit(&c->mt, c->sync_id, request, 60000);
@@ -456,6 +460,9 @@ exteria_status exteria_client_tick(exteria_client *c, uint32_t *next_ms) {
     *next_ms = UINT32_MAX;
     if (!c || c->closing) return EXTERIA_E_STATE;
     *next_ms = exteria_mt_client_tick(&c->mt);
+    /* a missed pong ends the transport without a socket read */
+    if (c->mt.state == EXTERIA_MT_CLIENT_DEAD)
+        return c->mt.state_reason != EXTERIA_OK ? c->mt.state_reason : EXTERIA_E_STATE;
     status = exteria_auth_tick(&c->auth);
     if (status != EXTERIA_OK) return status;
     {
@@ -465,6 +472,9 @@ exteria_status exteria_client_tick(exteria_client *c, uint32_t *next_ms) {
     if (c->closing || c->session_error != EXTERIA_OK) return EXTERIA_E_STATE;
     if (c->mt.state == EXTERIA_MT_CLIENT_READY && c->store && c->authorized) {
         exteria_arena_init(&arena, 16u * 1024u * 1024u);
+        /* a missing channel or its retry delay must not hold up the account */
+        if (c->sync_suspended && c->sync_channel && c->updates.global_gap)
+            exteria_client_resume_sync(c);
         if (c->updates.needs_difference && !c->sync_id && !c->sync_suspended) {
             status = sync_start(c, &arena);
             if (status != EXTERIA_OK) {

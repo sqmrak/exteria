@@ -1965,13 +1965,17 @@ static void ExteriaAuthChanged(void *ctx, exteria_auth_state state, exteria_stat
                 _syncRetryAt = 0;
                 exteria_client_resume_sync(&_client);
             }
-        } else if (_clientLive && !_client.updates.needs_difference) {
+        } else {
             _syncRetryAt = 0;
-            _syncBackoffMs = 0;
+            if (!_clientLive || !_client.updates.needs_difference) _syncBackoffMs = 0;
         }
 
         uint32_t next = POLL_CAP_MS;
-        if (_clientLive && exteria_client_tick(&_client, &next) != EXTERIA_OK) next = POLL_CAP_MS;
+        if (_clientLive) {
+            exteria_status tick = exteria_client_tick(&_client, &next);
+            if (tick != EXTERIA_OK) next = POLL_CAP_MS;
+            if (_socket.fd >= 0 && _client.mt.state == EXTERIA_MT_CLIENT_DEAD) [self linkLost:tick];
+        }
         /* a request can fail in this tick, after the retry deadline was checked */
         if (_clientLive && _client.sync_suspended && _client.sync_retry && !_syncRetryAt) next = 0;
         if (_syncRetryAt) {
@@ -1986,7 +1990,8 @@ static void ExteriaAuthChanged(void *ctx, exteria_auth_state state, exteria_stat
         if (linkWorks) _failures = 0;
         /* a lost VPN can leave the socket open and heard set until the pong timeout */
         if (!linkWorks || _client.mt.last_rx_ms != _failedDialogsRx) _failedDialogsRx = 0;
-        BOOL waiting = linkWorks && (_client.sync_id || _client.sync_retry || _syncRetryAt);
+        /* retry delays and a single channel's gap can outlive a fresh chat list */
+        BOOL waiting = linkWorks && exteria_client_syncing_account(&_client);
         [self reportLink:linkWorks && !_failedDialogsRx updating:waiting];
         if (next > POLL_CAP_MS) next = POLL_CAP_MS;
         if (_wantLink && _socket.fd < 0) {
@@ -2016,7 +2021,8 @@ static void ExteriaAuthChanged(void *ctx, exteria_auth_state state, exteria_stat
                 char drain[64];
                 while (read(_wake[0], drain, sizeof(drain)) > 0) {}
             }
-            if (count == 2 && (buffered || (fds[1].revents & (POLLIN | POLLERR | POLLHUP)))) [self readLink];
+            if (count == 2 && (fds[1].revents & POLLNVAL)) [self linkLost:EXTERIA_E_IO];
+            else if (count == 2 && (buffered || (fds[1].revents & (POLLIN | POLLERR | POLLHUP)))) [self readLink];
         }
         [pool drain];
     }

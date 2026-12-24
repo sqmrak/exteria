@@ -95,6 +95,7 @@ typedef struct exteria_mt_client {
     exteria_mt_client_config config;
     exteria_mt_client_events events;
     exteria_mt_client_state state;
+    exteria_status state_reason;
     exteria_mt_transport transport;
     exteria_mt_handshake handshake;
     exteria_mt_auth_key key;

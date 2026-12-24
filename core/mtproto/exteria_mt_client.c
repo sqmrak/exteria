@@ -71,6 +71,7 @@ static int32_t next_seq(exteria_mt_client *c, int content_related) {
 
 static void set_state(exteria_mt_client *c, exteria_mt_client_state st, exteria_status reason) {
     c->state = st;
+    c->state_reason = reason;
     if (c->events.state) c->events.state(c->events.ctx, st, reason);
 }
 

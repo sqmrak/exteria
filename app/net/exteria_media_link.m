@@ -535,7 +535,11 @@ static void ExteriaMediaError(void *ctx, exteria_status status, const char *boun
         [self drainCommands];
         if (_wantLink && _socket.fd < 0 && ExteriaMediaNowMs() >= _retryAt) [self openLink];
         uint32_t next = POLL_CAP_MS;
-        if (_clientLive && exteria_client_tick(&_client, &next) != EXTERIA_OK) next = POLL_CAP_MS;
+        if (_clientLive) {
+            exteria_status tick = exteria_client_tick(&_client, &next);
+            if (tick != EXTERIA_OK) next = POLL_CAP_MS;
+            if (_socket.fd >= 0 && _client.mt.state == EXTERIA_MT_CLIENT_DEAD) [self linkLost:tick];
+        }
         /* only a frame the server sent and the client accepted counts as a link that works, as on the main link */
         if (_socket.fd >= 0 && _client.mt.state == EXTERIA_MT_CLIENT_READY && exteria_mt_client_heard(&_client.mt)) _failures = 0;
         if (next > POLL_CAP_MS) next = POLL_CAP_MS;
@@ -565,7 +569,8 @@ static void ExteriaMediaError(void *ctx, exteria_status status, const char *boun
                 char drain[64];
                 while (read(_wake[0], drain, sizeof(drain)) > 0) {}
             }
-            if (count == 2 && (buffered || (fds[1].revents & (POLLIN | POLLERR | POLLHUP)))) [self readLink];
+            if (count == 2 && (fds[1].revents & POLLNVAL)) [self linkLost:EXTERIA_E_IO];
+            else if (count == 2 && (buffered || (fds[1].revents & (POLLIN | POLLERR | POLLHUP)))) [self readLink];
         }
         [pool drain];
     }

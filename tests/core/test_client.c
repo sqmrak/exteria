@@ -240,6 +240,7 @@ int main(void) {
         f.client.mt.config.max_pending = 0;
         CHECK_EQ_INT(exteria_client_tick(&f.client, &ms), EXTERIA_E_LIMIT);
         CHECK(f.client.sync_suspended && f.client.sync_retry);
+        CHECK(!exteria_client_syncing_account(&f.client));
         f.client.mt.config.max_pending = limit;
         exteria_client_resume_sync(&f.client);
         CHECK(!f.client.sync_suspended && !f.client.sync_retry);
@@ -249,6 +250,10 @@ int main(void) {
     CHECK_EQ_INT(exteria_client_tick(&f.client, &ms), EXTERIA_OK);
     msg_id = pop(&f, &a, &request);
     CHECK(exteria_tl_is(request, EXTERIA_TL_ID_updates_getState));
+    CHECK(exteria_client_syncing_account(&f.client));
+    f.client.sync_channel = 42;
+    CHECK(!exteria_client_syncing_account(&f.client));
+    f.client.sync_channel = 0;
     v = exteria_tl_new_obj(&a, "updates.state");
     CHECK_EQ_INT(exteria_tl_set_i32(&a, v, "pts", 10), EXTERIA_OK);
     CHECK_EQ_INT(exteria_tl_set_i32(&a, v, "qts", 0), EXTERIA_OK);
@@ -256,6 +261,7 @@ int main(void) {
     CHECK_EQ_INT(exteria_tl_set_i32(&a, v, "date", 100), EXTERIA_OK);
     CHECK_EQ_INT(exteria_tl_set_i32(&a, v, "unread_count", 0), EXTERIA_OK);
     reply(&f, msg_id, v);
+    CHECK(!exteria_client_syncing_account(&f.client));
     {
         exteria_tl_value *short_update = exteria_tl_new_obj(&a, "updateShort");
         exteria_tl_value *typing = exteria_tl_new_obj(&a, "updateUserTyping");
@@ -316,7 +322,43 @@ int main(void) {
       reply(&f, out_msg, sent(&a, 43, 12)); }
     CHECK_EQ_INT(exteria_store_cursor_get(s, 0, &cursor), EXTERIA_OK);
     CHECK_EQ_INT(cursor.pts, 12);
+    /* a lost route can leave the descriptor open without another read event */
+    f.now += f.client.mt.config.ping_interval_ms;
+    CHECK_EQ_INT(exteria_client_tick(&f.client, &ms), EXTERIA_OK);
+    CHECK(f.client.mt.awaiting_pong);
+    f.now += f.client.mt.config.pong_timeout_ms - 1;
+    CHECK_EQ_INT(exteria_client_tick(&f.client, &ms), EXTERIA_OK);
+    CHECK_EQ_INT(ms, 1);
+    ++f.now;
+    CHECK_EQ_INT(exteria_client_tick(&f.client, &ms), EXTERIA_E_TIMEOUT);
+    CHECK_EQ_INT(f.client.mt.state, EXTERIA_MT_CLIENT_DEAD);
+    exteria_client_disconnected(&f.client);
+    exteria_mt_transport_free(&f.server);
+    exteria_mt_transport_init(&f.server);
+    CHECK_EQ_INT(exteria_mt_transport_start_server(&f.server, NULL), EXTERIA_OK);
+    CHECK_EQ_INT(exteria_client_connect(&f.client), EXTERIA_OK);
+    CHECK(!exteria_mt_client_heard(&f.client.mt));
+    CHECK_EQ_INT(exteria_client_tick(&f.client, &ms), EXTERIA_OK);
+    msg_id = pop(&f, &a, &request);
+    CHECK(exteria_tl_is(request, EXTERIA_TL_ID_updates_getDifference));
+    f.reply_id = (f.now / 1000u << 32) | 1u;
+    reply(&f, msg_id, v);
+    CHECK(exteria_mt_client_heard(&f.client.mt));
+    CHECK(!exteria_client_syncing_account(&f.client));
     CHECK_EQ_INT(f.errors, 0);
+    /* a channel missing from the cache must not delay an account gap */
+    CHECK_EQ_INT(exteria_updates_need(&f.client.updates, 42), EXTERIA_OK);
+    CHECK_EQ_INT(exteria_client_tick(&f.client, &ms), EXTERIA_E_NOTFOUND);
+    CHECK(f.client.sync_suspended);
+    push(&f, exteria_tl_new_obj(&a, "updatesTooLong"));
+    CHECK_EQ_INT(exteria_client_tick(&f.client, &ms), EXTERIA_OK);
+    CHECK(exteria_client_syncing_account(&f.client));
+    if (f.client.sync_id) {
+        msg_id = pop(&f, &a, &request);
+        CHECK(exteria_tl_is(request, EXTERIA_TL_ID_updates_getDifference));
+        reply(&f, msg_id, v);
+        CHECK_EQ_INT(f.client.updates.gap_channel, 42);
+    }
     stop(&f);
     CHECK_EQ_INT(exteria_store_close(s), EXTERIA_OK);
     exteria_arena_free(&a);
