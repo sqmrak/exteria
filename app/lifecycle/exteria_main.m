@@ -37,10 +37,15 @@ static void ExteriaChooseLanguage(void) {
 }
 
 int main(int argc, char *argv[]) {
-    /* the package scripts run the executable like a tool, before any screen exists */
-    if (argc >= 2 && !strcmp(argv[1], "--system-notifications")) return ExteriaSystemNotificationsRun(argc >= 3 ? argv[2] : NULL);
     NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
+    if (argc >= 2 && !strcmp(argv[1], "--system-notifications")) {
+        int status = argc == 3 && !strcmp(argv[2], "off") ? (ExteriaRestoreSpringBoard() ? 0 : 1) : 2;
+        [pool release];
+        return status;
+    }
     ExteriaRedirectLog();
+    if ([[[NSBundle mainBundle] bundlePath] isEqualToString:@"/Applications/Exteria.app"] && !ExteriaRestoreSpringBoard())
+        NSLog(@"exteria: could not restore springboard preferences");
     ExteriaChooseLanguage();
     int status = UIApplicationMain(argc, argv, nil, NSStringFromClass([ExteriaAppDelegate class]));
     [pool release];
