@@ -2,6 +2,14 @@
 
 #include <math.h>
 
+double exteria_message_rise(double scroll, double height, int bubble, int outgoing, int classic) {
+    /* a tall attachment should not fly in from a screen away */
+    double distance = isfinite(scroll) ? fmin(96, fmax(0, scroll)) : 0;
+    if (!bubble || !isfinite(height) || height <= 0) return distance;
+    double lift = classic ? (outgoing ? 12 : 6) : (outgoing ? 32 : 16);
+    return fmax(distance, fmin(height, lift));
+}
+
 double exteria_spoiler_reach(double width, double height, double x, double y) {
     if (!isfinite(width) || !isfinite(height) || !isfinite(x) || !isfinite(y) || width <= 0 || height <= 0) return 0;
     return hypot(fmax(fabs(x), fabs(width - x)), fmax(fabs(y), fabs(height - y)));

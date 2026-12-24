@@ -1000,10 +1000,13 @@ static BOOL ExteriaInlineParse(NSString *text, NSString **name, NSString **query
             bots->_sendingInline = NO;
             if (token == bots->_inlineToken) [bots->_panel setLoading:NO];
             if (errorName) [bots->_router showNote:[ExteriaLinkRouter textForError:errorName]];
-            else if ([[bots bar].textView.text isEqualToString:draft]) {
-                [[bots bar] clear];
-                [bots hidePanel];
-                [bots->_host botsInlineDidSendReply:replyId];
+            else {
+                BOOL sameDraft = [[bots bar].textView.text isEqualToString:draft];
+                if (sameDraft) {
+                    [[bots bar] clear];
+                    [bots hidePanel];
+                }
+                [bots->_host botsInlineDidSendReply:sameDraft ? replyId : 0];
             }
         }
         [draft release];

@@ -289,6 +289,14 @@ int main(void) {
     spring_settles();
     wobble_swings();
     list_move_curve();
+    CHECK(near(exteria_message_rise(0, 44, 1, 1, 0), 32));
+    CHECK(near(exteria_message_rise(0, 44, 1, 0, 0), 16));
+    CHECK(near(exteria_message_rise(0, 44, 1, 1, 1), 12));
+    CHECK(near(exteria_message_rise(0, 44, 1, 0, 1), 6));
+    CHECK(near(exteria_message_rise(44, 20, 0, 0, 0), 44));
+    CHECK(near(exteria_message_rise(44, 44, 1, 1, 0), 44));
+    CHECK(near(exteria_message_rise(500, 500, 1, 0, 0), 96));
+    CHECK(near(exteria_message_rise(NAN, 0, 1, 0, 0), 0));
     playback_uses_elapsed_time();
     outgoing_screen_memory();
     reply_swipe_direction();

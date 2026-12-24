@@ -270,6 +270,7 @@ static NSString *ExteriaMessageSummary(ExteriaMessage *message);
     NSNumber *_accountId;
     UIView *_header;
     UIView *_headerLine;
+    UIView *_statusFade;
     UIView *_titleSurface;
     UIButton *_back;
     /* the unread messages of the other chats, over the arrow that goes back to them */
@@ -674,6 +675,7 @@ static NSString *ExteriaMessageSummary(ExteriaMessage *message);
     [_table release];
     [_header release];
     [_headerLine release];
+    [_statusFade release];
     [_titleSurface release];
     [_back release];
     [_backBadge release];
@@ -1257,6 +1259,14 @@ static UILabel *ExteriaChatLabel(UIColor *color, NSInteger alignment) {
         _titleSurface = [[UIView alloc] init];
         _titleSurface.userInteractionEnabled = NO;
         [_header insertSubview:_titleSurface atIndex:0];
+        _statusFade = [[UIView alloc] init];
+        _statusFade.userInteractionEnabled = NO;
+        ExteriaAppleSurfaceTintedFill(_statusFade, 0.88, 0.48);
+        CAGradientLayer *fade = [CAGradientLayer layer];
+        id solid = (id)[UIColor blackColor].CGColor;
+        fade.colors = [NSArray arrayWithObjects:solid, solid, (id)[UIColor clearColor].CGColor, nil];
+        _statusFade.layer.mask = fade;
+        [root insertSubview:_statusFade belowSubview:_header];
         CGFloat alpha = ExteriaThemeIsDark() ? 0.64 : 0.74;
         ExteriaAppleSurfaceWithAlpha(_titleSurface, 20, alpha);
         ExteriaAppleSurfaceWithAlpha(_back, 22, alpha);
@@ -1392,7 +1402,11 @@ static UILabel *ExteriaChatLabel(UIColor *color, NSInteger alignment) {
 - (void)botsSetDraft:(NSString *)text { [self applyDraft:text]; }
 - (void)botsSendText:(NSString *)text replyTo:(int32_t)replyTo { [self sendText:text entities:nil replyTo:replyTo]; }
 - (int32_t)botsInlineReplyId { return _replyToId; }
-- (void)botsInlineDidSendReply:(int32_t)replyId { if (replyId && _replyToId == replyId) [self cancelCompose]; }
+- (void)botsInlineDidSendReply:(int32_t)replyId {
+    if (replyId && _replyToId == replyId) [self cancelCompose];
+    [self fetchNewestAfterInlineSend];
+}
+
 - (BOOL)botsCanSendInline { return !_editingId && _input.writable; }
 
 - (void)botsRelayout {
@@ -2225,7 +2239,7 @@ static UILabel *ExteriaChatLabel(UIColor *color, NSInteger alignment) {
             exteria_reply_push(&_replyPath, _replyOrigin);
             _toEnd.accessibilityLabel = NSLocalizedString(@"chat.reply.return", nil);
             _replyOrigin = 0;
-            [self showToEnd:YES];
+            [self refreshToEnd];
         }
         [self scrollQuicklyToRow:i];
         return;
@@ -2293,7 +2307,7 @@ static UILabel *ExteriaChatLabel(UIColor *color, NSInteger alignment) {
     [self rebuildItems];
     _rebuildNow = NO;
     [_table setContentOffset:CGPointMake(0, -_table.contentInset.top) animated:NO];
-    [self showToEnd:YES];
+    [self refreshToEnd];
 }
 
 - (void)loadNewerIfNeeded:(CGFloat)distance {
@@ -2320,6 +2334,8 @@ static UILabel *ExteriaChatLabel(UIColor *color, NSInteger alignment) {
         if (fresh + 2 < HISTORY_PAGE) {
             chat->_window = NO;
             chat->_canLoadNewer = NO;
+            /* an empty last page leaves the offset unchanged, so UIKit sends no scroll event */
+            [chat refreshToEnd];
         }
         [chat rebuildItems];
         if (!chat->_window) [chat markReadIfNeeded];
@@ -2756,11 +2772,21 @@ static NSString *ExteriaBareEmoji(NSString *emoji) {
     [self scrollToTargetOrLoadMore];
 }
 
-- (void)stopScrollForJump {
+- (void)cancelPendingJump {
+    _startMessageId = 0;
+    if (_loadingWindow) {
+        _loadingWindow = NO;
+        _loadingNewer = NO;
+        ++_windowToken;
+    }
     _replyOrigin = 0;
     [self stopFollowingBottom];
     _scrollTarget = 0;
     _restoringScroll = NO;
+}
+
+- (void)stopScrollForJump {
+    [self cancelPendingJump];
     if (_table.dragging || _table.decelerating || _interacting) {
         [_table setContentOffset:_table.contentOffset animated:NO];
         [self scrollSettled];
@@ -3025,6 +3051,15 @@ static NSString *ExteriaBareEmoji(NSString *emoji) {
     _title.font = ExteriaFontSemibold(17);
     _subtitle.font = ExteriaFontRegular(13);
     if (floating) {
+        _statusFade.hidden = insets.top <= 0;
+        CGRect edgeFrame = CGRectMake(0, 0, size.width, insets.top + 44);
+        if (!CGRectEqualToRect(_statusFade.frame, edgeFrame)) {
+            _statusFade.frame = edgeFrame;
+            CAGradientLayer *fade = (CAGradientLayer *)_statusFade.layer.mask;
+            fade.frame = _statusFade.bounds;
+            NSNumber *end = [NSNumber numberWithDouble:insets.top / edgeFrame.size.height];
+            fade.locations = [NSArray arrayWithObjects:[NSNumber numberWithInt:0], end, [NSNumber numberWithInt:1], nil];
+        }
         CGFloat y = insets.top + 10;
         CGFloat backWidth = badge > 0 ? 44 + badge : 44;
         _back.frame = CGRectMake(left + 8, y - 2, backWidth, 44);
@@ -3090,13 +3125,13 @@ static NSString *ExteriaBareEmoji(NSString *emoji) {
         _dock.frame = CGRectMake(left + side, top, width - 2 * side, pinnedHeight + playerHeight);
         _dock.hidden = !any;
         /* the list runs under the card, which keeps its first message clear with the inset below */
-        listTop = floating ? insets.top : headerHeight;
+        listTop = floating ? 0 : headerHeight;
         headerHeight = top + pinnedHeight + playerHeight + (any ? gap : 0);
     } else {
         _pinnedBar.frame = CGRectMake(left, headerHeight, width, pinnedHeight);
         headerHeight += pinnedHeight;
         /* the pinned message stands right under the header and the strip is a pill under it, over the voice bar, as in the android client, which also gives the chat list beside it on a tablet a strip of its own */
-        listTop = floating ? insets.top : headerHeight;
+        listTop = floating ? 0 : headerHeight;
         _miniPlayer.frame = CGRectMake(left, headerHeight, width, playerHeight);
         headerHeight += playerHeight;
     }
@@ -3197,6 +3232,7 @@ static NSString *ExteriaBareEmoji(NSString *emoji) {
         [_reader setNeedsLayout];
     }
     _layingOutChat = NO;
+    [self refreshToEnd];
 }
 
 - (void)viewDidLayoutSubviews {
@@ -3560,6 +3596,7 @@ static NSString *const ExteriaChatScrollKey = @"exteria.chat.scrollpos";
         /* saved messages and free emoji sets can accept custom emoji without Premium */
         [_panel enableCustomEmojiWithSession:_session media:_media];
     }
+    [_panel restoreLastPage];
     return _panel;
 }
 
@@ -3619,14 +3656,13 @@ static NSString *const ExteriaChatScrollKey = @"exteria.chat.scrollpos";
     }];
 }
 
-/* a message that a bot sent for us has no pending copy on this screen, and the answer of the server for it did not bring it into the list: the newest page is asked for, so the
-   message stands in the chat at once and not after the chat is opened again */
+/* inline sends have no local bubble and the server may return only the id */
 - (void)fetchNewestAfterInlineSend {
     if (_pinnedList || _window) return;
     ExteriaWeakReference *weak = _weak;
     [_session loadHistoryOfDialog:_dialog offsetId:0 addOffset:0 limit:20 completion:^(NSArray *messages, NSDictionary *people, NSString *errorName) {
         ExteriaChatController *chat = weak.target;
-        if (!chat) return;
+        if (!chat || chat->_window || chat->_pinnedList) return;
         if (!messages) {
             NSLog(@"exteria: the newest messages of chat %lld were not fetched after an inline send: %@", chat->_dialog.peerId, errorName);
             return;
@@ -5057,6 +5093,9 @@ static void ExteriaRedrawTree(UIView *view) {
     /* the rows that stay slide to their new places while the removed one turns to dust, as the item animator of exteraless moves them, and
        the sizes they start from are those of the screen before the rows change */
     BOOL slide = NO, slideDust = NO;
+    BOOL enter = follows && !_window && !replacedLocal && prefix == oldCount && inserted && inserted <= ENTER_ROWS_MAX &&
+                 [self rowChangesMayAnimate];
+    CGFloat oldOffset = _table.contentOffset.y;
     NSMutableDictionary *slideFrom = nil;
     /* ios 6 sorts the index paths of a batch of row updates and measures every row for each step, so hundreds of rows at once (a long list of pinned messages
        that gets its reply previews) held the main thread until the watchdog ended the app; one reload goes through the rows once */
@@ -5115,7 +5154,6 @@ static void ExteriaRedrawTree(UIView *view) {
                 [_table beginUpdates];
                 [_table insertRowsAtIndexPaths:paths withRowAnimation:UITableViewRowAnimationNone];
                 [_table endUpdates];
-                if (animate && !anchor && inserted <= ENTER_ROWS_MAX) [self animateEnterOfRows:paths items:items];
             }
         }
         if (refresh.count) {
@@ -5155,6 +5193,11 @@ static void ExteriaRedrawTree(UIView *view) {
     /* a list that follows its end goes there at once under the rows that slide, or the two movements would add up */
     /* a full reload has no anchor, and animating from its old offset would show a jump */
     if (follows && newCount) [self scrollToBottomAnimated:NO];
+    if (enter && !bulk) {
+        /* the last cell may only come on screen after the table reaches its new end */
+        [_table layoutIfNeeded];
+        [self animateMessagesFromRow:prefix scroll:_table.contentOffset.y - oldOffset];
+    }
     if (slide) {
         [_table layoutIfNeeded];
         for (NSIndexPath *path in [_table indexPathsForVisibleRows]) {
@@ -5179,6 +5222,7 @@ static void ExteriaRedrawTree(UIView *view) {
             [cell.layer addAnimation:move forKey:@"exteria.dust.slide"];
         }
     }
+    [self refreshToEnd];
     [self refreshAnimations];
     [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(markReadIfNeeded) object:nil];
     [self performSelector:@selector(markReadIfNeeded) withObject:nil afterDelay:0];
@@ -5189,7 +5233,6 @@ static void ExteriaRedrawTree(UIView *view) {
     return _visible && _loadedFirst && !_opening && [UIApplication sharedApplication].applicationState == UIApplicationStateActive && ExteriaLiteSmoothTransitions();
 }
 
-/* rows added away from the end fade in from their tail; following the end belongs to the scroll driver */
 /* the removed row of the item animator with the dust off: its alpha goes to zero over RecyclerView's default remove duration, 120 ms, on the
    default ease in and out of an ObjectAnimator */
 - (void)fadeAwayPicture:(UIImage *)picture frame:(CGRect)frame {
@@ -5204,29 +5247,28 @@ static void ExteriaRedrawTree(UIView *view) {
     }];
 }
 
-- (void)animateEnterOfRows:(NSArray *)paths items:(NSArray *)items {
-    BOOL zoom = ExteriaLiteEnabled(EXTERIA_LITE_CHAT_SCALE);
+- (void)animateMessagesFromRow:(NSUInteger)first scroll:(CGFloat)scroll {
     BOOL apple = ExteriaThemeIsApple();
-    if (_stickToBottom && !apple) return;
-    for (NSIndexPath *path in paths) {
+    BOOL classic = ExteriaThemeIsClassic();
+    BOOL zoom = !classic && ExteriaLiteEnabled(EXTERIA_LITE_CHAT_SCALE);
+    exteria_motion_curve curve = classic ? EXTERIA_MOTION_POPUP_CLASSIC_ENTER :
+                                 apple ? EXTERIA_MOTION_APPLE_COMPONENT : EXTERIA_MOTION_LIST_MOVE;
+    for (NSIndexPath *path in [_table indexPathsForVisibleRows]) {
+        NSUInteger row = (NSUInteger)path.row;
         UITableViewCell *cell = [_table cellForRowAtIndexPath:path];
-        if (!cell || (NSUInteger)path.row >= items.count) continue;
-        ExteriaChatItem *item = [items objectAtIndex:(NSUInteger)path.row];
-        if (apple && item.message.outgoing && item.message.messageId <= 0) {
-            ExteriaAnimateEnter(cell, CGAffineTransformMakeTranslation(0, 20), 0.4, EXTERIA_MOTION_SPRING);
-            continue;
-        }
-        if (_stickToBottom) continue;
-        if (item.kind == ExteriaChatItemPill) {
-            ExteriaAnimateEnter(cell, CGAffineTransformIdentity, 0, EXTERIA_MOTION_ENTER);
-            continue;
-        }
-        BOOL outgoing = item.message.outgoing;
-        CGFloat scale = zoom ? (outgoing ? 0.8f : 0.92f) : 1;
+        if (!cell || row >= _items.count) continue;
+        ExteriaChatItem *item = [_items objectAtIndex:row];
+        BOOL fresh = row >= first;
+        if (!fresh && scroll < 0.5) continue;
+        BOOL bubble = fresh && item.message && item.kind != ExteriaChatItemPill;
+        BOOL outgoing = bubble && item.message.outgoing;
+        CGFloat scale = 1;
+        if (bubble && zoom) scale = apple ? (outgoing ? 0.88f : 0.96f) : (outgoing ? 0.8f : 0.92f);
         CGSize size = cell.bounds.size;
-        CGPoint corner = CGPointMake(outgoing ? size.width - 14 : 14, size.height);
-        CGAffineTransform from = CGAffineTransformMake(scale, 0, 0, scale, (1 - scale) * (corner.x - size.width / 2), (1 - scale) * (corner.y - size.height / 2));
-        ExteriaAnimateEnter(cell, from, 0, zoom && outgoing ? EXTERIA_MOTION_SPRING : EXTERIA_MOTION_ENTER);
+        CGFloat rise = exteria_message_rise(scroll, size.height, bubble, outgoing, classic);
+        CGFloat tail = (outgoing ? 1 : -1) * (size.width / 2 - 14);
+        CGAffineTransform from = CGAffineTransformMake(scale, 0, 0, scale, (1 - scale) * tail, rise + (1 - scale) * size.height / 2);
+        ExteriaAnimateEnter(cell, from, fresh ? 0 : cell.alpha, curve);
     }
 }
 
@@ -5416,7 +5458,7 @@ static void ExteriaRedrawTree(UIView *view) {
             _toEnd.accessibilityLabel = NSLocalizedString(@"chat.toend", nil);
         }
     }
-    [self showToEnd:_replyPath.count || _window || distance > scrollView.bounds.size.height * 1.2f];
+    [self refreshToEnd];
     /* a move the code made, such as a row inserted above or a keyboard, says nothing about how fast a finger goes */
     if (moving)
         exteria_scroll_sample(&_scroll, scrollView.contentOffset.y, CFAbsoluteTimeGetCurrent(), scrollView.bounds.size.height);
@@ -5547,7 +5589,9 @@ static void ExteriaRedrawTree(UIView *view) {
     [self setFloatingDayVisible:YES];
 }
 
-- (void)showToEnd:(BOOL)show {
+- (void)refreshToEnd {
+    CGFloat distance = [self scrollLimitMax] - _table.contentOffset.y;
+    BOOL show = exteria_scroll_show_to_end(_replyPath.count, _window, distance, _table.bounds.size.height);
     if (show == _toEndShown) return;
     _toEndShown = show;
     if (show) _toEnd.hidden = NO;
@@ -5667,16 +5711,11 @@ static void ExteriaRedrawTree(UIView *view) {
 
 - (void)toEndTapped {
     [self stopScrollForJump];
-    [self stopJump];
-    if (_loadingWindow) {
-        _loadingWindow = NO;
-        ++_windowToken;
-    }
     int32_t origin = exteria_reply_pop(&_replyPath);
     if (origin) {
         if (!_replyPath.count) _toEnd.accessibilityLabel = NSLocalizedString(@"chat.toend", nil);
         [self jumpToMessageId:origin];
-        [self showToEnd:_replyPath.count || _window || [self scrollLimitMax] - _table.contentOffset.y > _table.bounds.size.height * 1.2];
+        [self refreshToEnd];
         return;
     }
     if (_window) {
@@ -5688,6 +5727,8 @@ static void ExteriaRedrawTree(UIView *view) {
 }
 
 - (void)scrollViewWillBeginDragging:(UIScrollView *)scrollView {
+    /* a late history page must not take the list back under the finger */
+    [self cancelPendingJump];
     [self clearTextSelection];
     [self stopFollowingBottom];
     [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(hideFloatingDay) object:nil];

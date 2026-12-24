@@ -10,6 +10,15 @@ static int near(double a, double b) {
     return fabs(a - b) < 1e-6;
 }
 
+static void end_button_after_unread_page(void) {
+    CHECK(exteria_scroll_show_to_end(0, 1, 0, VIEW));
+    CHECK(!exteria_scroll_show_to_end(0, 0, 0, VIEW));
+    CHECK(!exteria_scroll_show_to_end(0, 0, -10, VIEW));
+    CHECK(exteria_scroll_show_to_end(1, 0, 0, VIEW));
+    CHECK(!exteria_scroll_show_to_end(0, 0, VIEW * 1.2, VIEW));
+    CHECK(exteria_scroll_show_to_end(0, 0, VIEW * 1.2 + 1, VIEW));
+}
+
 static void bottom_follows_user_intent(void) {
     const struct {
         int following, user_scrolling;
@@ -279,6 +288,15 @@ static void follows_a_moving_end(void) {
 }
 
 static void archive_requires_a_completed_pull_from_top(void) {
+    exteria_archive_state state = exteria_archive_after_drag(EXTERIA_ARCHIVE_HIDDEN, exteria_chat_pull_action(0, -180, 0, 1), 300);
+    CHECK_EQ_INT(state, EXTERIA_ARCHIVE_ARMED);
+    CHECK_EQ_INT(exteria_archive_after_drag(state, EXTERIA_PULL_NONE, -16), EXTERIA_ARCHIVE_HIDDEN);
+    CHECK_EQ_INT(exteria_archive_after_drag(state, exteria_chat_pull_action(0, -60, 1, 1), 80), state);
+    CHECK_EQ_INT(exteria_archive_after_drag(state, EXTERIA_PULL_SEARCH, 30), state);
+    state = exteria_archive_after_drag(state, exteria_chat_pull_action(0, -48, 0, 1), 90);
+    CHECK_EQ_INT(state, EXTERIA_ARCHIVE_REVEALED);
+    CHECK_EQ_INT(exteria_archive_after_drag(state, EXTERIA_PULL_NONE, -5), state);
+    CHECK_EQ_INT(exteria_archive_after_drag(state, EXTERIA_PULL_NONE, -16), EXTERIA_ARCHIVE_HIDDEN);
     CHECK_EQ_INT(exteria_chat_pull_action(0, -23, 0, 1), EXTERIA_PULL_NONE);
     CHECK_EQ_INT(exteria_chat_pull_action(0, -24, 0, 1), EXTERIA_PULL_SEARCH);
     CHECK_EQ_INT(exteria_chat_pull_action(0, -47, 0, 1), EXTERIA_PULL_SEARCH);
@@ -303,6 +321,7 @@ static void returns_through_replies(void) {
 int main(void) {
     returns_through_replies();
     archive_requires_a_completed_pull_from_top();
+    end_button_after_unread_page();
     bottom_follows_user_intent();
     keyboard_preserves_reading_position();
     follows_a_moving_end();

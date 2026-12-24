@@ -28,6 +28,10 @@ typedef struct exteria_scroll_window {
     double max_y;
 } exteria_scroll_window;
 
+static inline int exteria_scroll_show_to_end(unsigned replies, int has_newer, double distance, double height) {
+    return replies || has_newer || (height > 0 && distance > height * 1.2);
+}
+
 /* the bottom inset includes the same message gap in both layouts */
 static inline double exteria_scroll_readable_height(double height, double inset, double gap) {
     double cover = inset > gap ? inset - gap : 0;
@@ -37,7 +41,8 @@ static inline double exteria_scroll_readable_height(double height, double inset,
 typedef enum {
     EXTERIA_PULL_NONE,
     EXTERIA_PULL_SEARCH,
-    EXTERIA_PULL_ARCHIVE
+    EXTERIA_PULL_ARCHIVE,
+    EXTERIA_PULL_UPDATE_ARCHIVE
 } exteria_chat_pull;
 
 /* a full pull must reach the archive even before the first search of the session */
@@ -45,6 +50,19 @@ static inline exteria_chat_pull exteria_chat_pull_action(double start, double en
     if (cancelled) return EXTERIA_PULL_NONE;
     if (allow_archive && start <= 1 && end <= -48) return EXTERIA_PULL_ARCHIVE;
     return end <= -24 ? EXTERIA_PULL_SEARCH : EXTERIA_PULL_NONE;
+}
+
+typedef enum {
+    EXTERIA_ARCHIVE_HIDDEN,
+    EXTERIA_ARCHIVE_ARMED,
+    EXTERIA_ARCHIVE_REVEALED
+} exteria_archive_state;
+
+/* only a second release reveals the row, no matter how far the first drag went */
+static inline exteria_archive_state exteria_archive_after_drag(exteria_archive_state state, exteria_chat_pull action, double finger_y) {
+    if (finger_y <= -16) return EXTERIA_ARCHIVE_HIDDEN;
+    if (action != EXTERIA_PULL_ARCHIVE) return state;
+    return state == EXTERIA_ARCHIVE_HIDDEN ? EXTERIA_ARCHIVE_ARMED : EXTERIA_ARCHIVE_REVEALED;
 }
 
 /* only user movement changes whether new messages follow the end; moving up stops following at once */

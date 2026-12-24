@@ -41,6 +41,7 @@ typedef struct exteria_banner_motion {
 
 exteria_banner_motion exteria_motion_banner(double seconds);
 double exteria_motion_apple_release(double start, double target, double velocity, double seconds);
+double exteria_message_rise(double scroll, double height, int bubble, int outgoing, int classic);
 double exteria_motion_duration(exteria_motion_curve curve);
 /* normalized time, with exact endpoints and bounded spring overshoot */
 double exteria_motion_progress(exteria_motion_curve curve, double time);
