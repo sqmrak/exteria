@@ -42,6 +42,7 @@ PYHOST_TEST := $(if $(EXTERIA_PYTHON_HOST_PREFIX),$(BUILD)/test_pyhost)
 
 test: $(addprefix $(BUILD)/,$(TESTS)) $(PYHOST_TEST)
 	@set -e; for t in $(TESTS); do $(BUILD)/$$t; done
+	python3 -I -m unittest discover -s . -p test_deb_install.py
 	@$(MAKE) test-localization
 	@$(if $(PYHOST_TEST),$(PYHOST_TEST),echo "test_pyhost skipped: set EXTERIA_PYTHON_HOST_PREFIX and EXTERIA_PYTHON_STDLIB")
 	@$(if $(EXTERIA_PYTHON_HOST),$(MAKE) test-python,echo "python tests skipped: set EXTERIA_PYTHON_HOST to a python3.11")
