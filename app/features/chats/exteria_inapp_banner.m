@@ -44,6 +44,7 @@ static ExteriaInAppBanner *ExteriaShownBanner;
     CAGradientLayer *_sweep;
     CGFloat _contentTop;
     BOOL _leaving;
+    NSTimeInterval _shownAt;
 }
 @end
 
@@ -110,6 +111,7 @@ static ExteriaInAppBanner *ExteriaShownBanner;
     } else {
         banner.frame = CGRectMake(floor((window.bounds.size.width - width) / 2), top, width, height);
     }
+    banner->_shownAt = [[NSProcessInfo processInfo] systemUptime];
     [window addSubview:banner];
     ExteriaShownBanner = [banner retain];
     if (classic && !ExteriaReduceMotionEnabled()) {
@@ -441,8 +443,17 @@ static ExteriaInAppBanner *ExteriaShownBanner;
     [self performSelector:@selector(leave) withObject:nil afterDelay:RETURN_SECONDS];
 }
 
+- (BOOL)pointInside:(CGPoint)point withEvent:(UIEvent *)event {
+    if (_leaving || ![super pointInside:point withEvent:event]) return NO;
+    if (event && event.timestamp < _shownAt) return NO;
+    /* UIKit tests the final frame while the banner is still above the finger */
+    CALayer *shown = [self.layer presentationLayer];
+    if (!shown) return ![self.layer animationForKey:@"exteria.banner"] && ![self.layer animationForKey:@"classicDrop"];
+    return CGRectContainsPoint(shown.frame, [self convertPoint:point toView:self.superview]);
+}
+
 - (void)tapped {
-    if (_leaving) return;
+    if (_leaving || self != ExteriaShownBanner || !self.window) return;
     void (^tap)(void) = [[_tap retain] autorelease];
     [self leave];
     if (tap) tap();

@@ -240,6 +240,15 @@ static void test_cap_and_order(void) {
     CHECK_EQ_INT(events[1].peer_id, 100);
     /* all five were looked at, so none comes again */
     CHECK_EQ_INT(run(&state, &s, rows, 5, events, 2, &more), 0);
+    /* pinned chats come first even when their messages are older */
+    rows[0].pinned = 1;
+    rows[0].date = NOW - 60;
+    for (i = 0; i < 5; ++i) ++rows[i].top_message;
+    CHECK_EQ_INT(run(&state, &s, rows, 5, events, 2, &more), 2);
+    CHECK_EQ_INT(events[0].peer_id, 102);
+    CHECK_EQ_INT(events[1].peer_id, 101);
+    CHECK_EQ_INT(more, 3);
+    CHECK_EQ_INT(run(&state, &s, rows, 5, events, 2, &more), 0);
     /* a cap of zero and the arguments */
     {
         size_t count;

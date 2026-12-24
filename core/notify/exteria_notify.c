@@ -114,8 +114,7 @@ static int find_seen(const exteria_notify_state *state, int32_t kind, int64_t id
     return -1;
 }
 
-static void remember(exteria_notify_state *state, int32_t kind, int64_t id, int32_t top, int32_t unread) {
-    int at = find_seen(state, kind, id);
+static void remember(exteria_notify_state *state, int at, int32_t kind, int64_t id, int32_t top, int32_t unread) {
     if (at < 0) {
         if (state->count == EXTERIA_NOTIFY_SEEN_MAX) {
             /* the oldest remembered chat makes room */
@@ -134,9 +133,8 @@ static void remember(exteria_notify_state *state, int32_t kind, int64_t id, int3
 exteria_status exteria_notify_diff(exteria_notify_state *state, const exteria_notify_settings *settings, const exteria_dialog_row *rows, size_t row_count,
                                    int32_t now, int32_t active_peer_kind, int64_t active_peer_id, exteria_notify_event *events, size_t cap,
                                    size_t *count, size_t *more_suppressed) {
-    size_t i, found = 0, kept, skip;
-    /* candidates newest first, as the server lists them; only their rows are kept, so the cap can drop the oldest */
-    const exteria_dialog_row *candidates[EXTERIA_DIALOGS_MAX];
+    size_t i, found = 0, kept = 0;
+    size_t order[EXTERIA_DIALOGS_MAX];
     exteria_notify_decision decisions[EXTERIA_DIALOGS_MAX];
     int32_t fresh_counts[EXTERIA_DIALOGS_MAX];
     int baselining;
@@ -154,23 +152,31 @@ exteria_status exteria_notify_diff(exteria_notify_state *state, const exteria_no
         fresh = at < 0 ? row->top_message > 0 : row->top_message > state->seen[at].top_message;
         if (at >= 0 && state->seen[at].unread_known && row->unread_count > state->seen[at].unread) fresh_count = row->unread_count - state->seen[at].unread;
         if (fresh_count > 99) fresh_count = 99;
-        remember(state, row->peer_kind, row->peer_id, at >= 0 && state->seen[at].top_message > row->top_message ? state->seen[at].top_message : row->top_message, row->unread_count);
+        remember(state, at, row->peer_kind, row->peer_id, at >= 0 && state->seen[at].top_message > row->top_message ? state->seen[at].top_message : row->top_message, row->unread_count);
         if (baselining || !fresh || !settings->enabled) continue;
         if (row->saved || row->outgoing || row->unread_count <= 0 || row->top_message <= row->read_inbox_max_id) continue;
-        if (!wanted(row, settings, now, &decisions[found])) continue;
+        if (!wanted(row, settings, now, &decisions[i])) continue;
         if (active_peer_id != 0 && row->peer_kind == active_peer_kind && row->peer_id == active_peer_id) continue;
         /* a chat that was not seen before and whose message is old is old news, not a new message */
-        if (now > row->date && now - row->date > EXTERIA_NOTIFY_CATCHUP_SECONDS) continue;
-        fresh_counts[found] = fresh_count;
-        candidates[found++] = row;
+        if (now > row->date && (int64_t)now - row->date > EXTERIA_NOTIFY_CATCHUP_SECONDS) continue;
+        ++found;
+        fresh_counts[i] = fresh_count;
+        /* pinned chats precede newer messages in the server list */
+        size_t pos = kept;
+        while (pos && rows[order[pos - 1]].date < row->date) --pos;
+        if (pos >= cap) continue;
+        if (kept < cap) ++kept;
+        for (size_t j = kept - 1; j > pos; --j) order[j] = order[j - 1];
+        order[pos] = i;
     }
     state->baselined = 1;
-    kept = found < cap ? found : cap;
-    skip = found - kept;
-    /* the newest kept chats go out, oldest of them first */
-    for (i = 0; i < kept; ++i) write_event(&events[i], candidates[kept - 1 - i], settings, &decisions[kept - 1 - i], fresh_counts[kept - 1 - i]);
+    /* the in-app banner uses the last event */
+    for (i = 0; i < kept; ++i) {
+        size_t index = order[kept - 1 - i];
+        write_event(&events[i], &rows[index], settings, &decisions[index], fresh_counts[index]);
+    }
     *count = kept;
-    *more_suppressed = skip;
+    *more_suppressed = found - kept;
     return EXTERIA_OK;
 }
 

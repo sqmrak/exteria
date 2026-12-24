@@ -70,6 +70,7 @@
     ExteriaSession *_session;
     ExteriaLoginFlow *_login;
     ExteriaNotifier *_notifier;
+    BOOL _enteringForeground;
     ExteriaPasscodeLock *_passcodeLock;
     ExteriaBackSwipe *_backSwipe;
     ExteriaSplashView *_splash;
@@ -422,6 +423,7 @@ static NSString *ExteriaSharedTextFromURL(NSURL *url) {
 }
 
 - (void)applicationDidBecomeActive:(UIApplication *)application {
+    _enteringForeground = NO;
     [_passcodeLock evaluateReturn];
     [self probeWirelessData];
     /* the pad and the dissolve of the cover are drawn when this pass of the run loop ends, and a plugin hook runs python on this thread (it can wait on the gil
@@ -456,8 +458,9 @@ static NSString *ExteriaSharedTextFromURL(NSURL *url) {
 
 /* a tap on a notification while the app runs */
 - (void)application:(UIApplication *)application didReceiveLocalNotification:(UILocalNotification *)notification {
-    /* one that arrives while the app is on screen is not a tap, and must not pull the person into another chat */
-    if (application.applicationState == UIApplicationStateActive) return;
+    /* ios 6 also goes inactive under notification center without leaving the app */
+    if (!_enteringForeground || application.applicationState != UIApplicationStateInactive) return;
+    _enteringForeground = NO;
     [_notifier handleLocalNotification:notification];
 }
 
@@ -502,6 +505,7 @@ static NSString *ExteriaSharedTextFromURL(NSURL *url) {
 
 - (void)applicationWillEnterForeground:(UIApplication *)application {
     (void)application;
+    _enteringForeground = YES;
     /* the link gave up while the app slept, so the first sight of it again tries once more */
     [_session reconnect];
 }

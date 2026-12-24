@@ -1,5 +1,6 @@
 #import "exteria_notifier.h"
 
+#import <dlfcn.h>
 #import <objc/message.h>
 
 #import "exteria_background_keeper.h"
@@ -78,6 +79,7 @@ BOOL ExteriaBackgroundLinkWanted(void) {
 @interface ExteriaNotifier () {
     ExteriaBackgroundKeeper *_keeper;
     id _unDelegate;
+    NSUInteger _fetchGeneration;
     void (^_fetchHandler)(NSUInteger result);
     ExteriaSession *_session;
     ExteriaAvatarCache *_bannerAvatars;
@@ -169,6 +171,9 @@ static id user_notification_center(void) {
     NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
     BOOL ask = askAgain || ![defaults boolForKey:ExteriaNotifyAskedKey];
     if (ask) [defaults setBool:YES forKey:ExteriaNotifyAskedKey];
+    /* ios 7 through 9 support background fetch without UNUserNotificationCenter */
+    SEL interval = NSSelectorFromString(@"setMinimumBackgroundFetchInterval:");
+    if ([application respondsToSelector:interval]) ((void (*)(id, SEL, NSTimeInterval))objc_msgSend)(application, interval, 0);
     if (center) {
         /* badge, sound and alert are bits 0, 1 and 2 of UNAuthorizationOptions */
         void (^answered)(BOOL, NSError *) = ^(BOOL granted, NSError *error) {
@@ -176,9 +181,6 @@ static id user_notification_center(void) {
             else if (!granted) NSLog(@"exteria: the notifications are not allowed in the settings of the system");
         };
         if (ask) ((void (*)(id, SEL, NSUInteger, void (^)(BOOL, NSError *)))objc_msgSend)(center, NSSelectorFromString(@"requestAuthorizationWithOptions:completionHandler:"), 1 | 2 | 4, answered);
-        /* a sleeping app is woken by the system now and then to look; the system picks the interval */
-        SEL interval = NSSelectorFromString(@"setMinimumBackgroundFetchInterval:");
-        if ([application respondsToSelector:interval]) ((void (*)(id, SEL, NSTimeInterval))objc_msgSend)(application, interval, 0);
         return;
     }
     if (!ask) return;
@@ -222,6 +224,7 @@ static id user_notification_center(void) {
     ExteriaQuickActionsUpdate(nil);
     if (!_started) return;
     _started = NO;
+    [self finishFetch:1];
     ++_scanGeneration;
     _scanning = NO;
     _rescan = NO;
@@ -242,6 +245,7 @@ static id user_notification_center(void) {
         [self registerForNotificationsInApplication:application askAgain:YES];
         return;
     }
+    [self finishFetch:1];
     ++_scanGeneration;
     _scanning = NO;
     _rescan = NO;
@@ -257,8 +261,11 @@ static id user_notification_center(void) {
 - (void)applicationDidEnterBackground:(UIApplication *)application {
     if (!_started || !ExteriaNotifyEnabled()) return;
     [_session setPingInterval:ExteriaLitePowerSaverApplied() ? BACKGROUND_PING_SAVER_MS : BACKGROUND_PING_MS];
-    /* what is unread now is old news: the first look after leaving the screen takes it as the baseline and sets the badge */
-    [self scanAnnouncing:NO application:application];
+    /* a silent scan would mark messages waiting on the foreground timer as seen */
+    BOOL pending = _debounce != nil;
+    [_debounce invalidate];
+    _debounce = nil;
+    [self scanAnnouncing:pending application:application];
     [self installKeepAliveForApplication:application];
     /* where no VoIP socket is kept for the app, playing silence is what keeps it, and its link, awake */
     if (ExteriaKeeperNeeded(_session) && !ExteriaNotifySaving()) [_keeper start];
@@ -271,8 +278,7 @@ static id user_notification_center(void) {
     [self clearNotificationsInApplication:application];
     application.applicationIconBadgeNumber = badge;
     [_session setPingInterval:0];
-    [_debounce invalidate];
-    _debounce = nil;
+    [self endWakeTask];
     [self clearKeepAliveForApplication:application];
     [_keeper stop];
 }
@@ -291,6 +297,12 @@ static id user_notification_center(void) {
 
 #pragma mark looking
 
+- (void)scheduleScanAfter:(NSTimeInterval)seconds {
+    /* scrolling keeps the main run loop out of its default mode */
+    _debounce = [NSTimer timerWithTimeInterval:seconds target:self selector:@selector(debounceFired:) userInfo:nil repeats:NO];
+    [[NSRunLoop mainRunLoop] addTimer:_debounce forMode:NSRunLoopCommonModes];
+}
+
 - (void)storeChanged {
     if (!_started || !ExteriaNotifyEnabled() || _debounce) return;
     UIApplication *application = [UIApplication sharedApplication];
@@ -298,7 +310,7 @@ static id user_notification_center(void) {
         /* on screen, the app tells of other chats itself: a sound, a shake, a card; with all three off there is nothing to look for */
         if (!ExteriaNotifyInAppSounds() && !ExteriaNotifyInAppVibrate() && !ExteriaNotifyInAppPreview()) return;
         NSTimeInterval wait = FOREGROUND_LOOK_SECONDS - ([NSDate timeIntervalSinceReferenceDate] - _lastForegroundLook);
-        _debounce = [NSTimer scheduledTimerWithTimeInterval:MAX(DEBOUNCE_SECONDS, wait) target:self selector:@selector(debounceFired:) userInfo:nil repeats:NO];
+        [self scheduleScanAfter:MAX(DEBOUNCE_SECONDS, wait)];
         return;
     }
     if (_wakeTask == UIBackgroundTaskInvalid) {
@@ -306,7 +318,7 @@ static id user_notification_center(void) {
         _wakeTask = [application beginBackgroundTaskWithExpirationHandler:^{ [(ExteriaNotifier *)weak.target endWakeTask]; }];
     }
     NSTimeInterval since = [NSDate timeIntervalSinceReferenceDate] - _lastBackgroundLook;
-    _debounce = [NSTimer scheduledTimerWithTimeInterval:MAX(DEBOUNCE_SECONDS, BACKGROUND_LOOK_SECONDS - since) target:self selector:@selector(debounceFired:) userInfo:nil repeats:NO];
+    [self scheduleScanAfter:MAX(DEBOUNCE_SECONDS, BACKGROUND_LOOK_SECONDS - since)];
 }
 
 - (void)endWakeTask {
@@ -345,9 +357,11 @@ static id user_notification_center(void) {
         return;
     }
     _fetchHandler = [completion copy];
+    NSUInteger generation = ++_fetchGeneration;
     ExteriaWeakReference *weak = _weak;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(25 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        [(ExteriaNotifier *)weak.target finishFetch:2];
+        ExteriaNotifier *notifier = weak.target;
+        if (notifier && notifier->_fetchGeneration == generation) [notifier finishFetch:2];
     });
     UIApplication *application = [UIApplication sharedApplication];
     [_session reconnect];
@@ -389,7 +403,8 @@ static id user_notification_center(void) {
     if (now < _blockedUntil) {
         [self applyLocalBadgeInApplication:application];
         /* one look when the wait is over, whatever came in meanwhile */
-        if (!_debounce) _debounce = [NSTimer scheduledTimerWithTimeInterval:_blockedUntil - now + 0.5 target:self selector:@selector(debounceFired:) userInfo:nil repeats:NO];
+        if (!_debounce) [self scheduleScanAfter:_blockedUntil - now + 0.5];
+        [self endWakeTask];
         [self finishFetch:1];
         return;
     }
@@ -626,6 +641,12 @@ void ExteriaNotifyPluginNoticeCancel(NSString *key) {
 
 - (void)userNotificationCenter:(id)center didReceiveNotificationResponse:(id)response withCompletionHandler:(void (^)(void))handler {
     (void)center;
+    /* a dismissal is a response too, only the default action opens a chat */
+    NSString **open = (NSString **)dlsym(RTLD_DEFAULT, "UNNotificationDefaultActionIdentifier");
+    if (!open || !*open || ![[response valueForKey:@"actionIdentifier"] isEqual:*open]) {
+        handler();
+        return;
+    }
     NSDictionary *info = [response valueForKeyPath:@"notification.request.content.userInfo"];
     void (^done)(void) = [handler copy];
     /* the chat opens once the screens exist, which for a tap that started the app is a turn of the run loop later */
