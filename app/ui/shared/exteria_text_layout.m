@@ -45,17 +45,6 @@ static CTFontRef ExteriaCreateItalic(CTFontRef base) {
     return CTFontCreateCopyWithAttributes(base, CTFontGetSize(base), &skew, NULL);
 }
 
-/* draw text at its typeset positions without painting the attachment glyph underneath */
-static void ExteriaDrawTextRuns(CTLineRef line, CGContextRef context) {
-    CFArrayRef runs = CTLineGetGlyphRuns(line);
-    for (CFIndex j = 0; j < CFArrayGetCount(runs); ++j) {
-        CTRunRef run = CFArrayGetValueAtIndex(runs, j);
-        if (CFDictionaryContainsKey(CTRunGetAttributes(run), kCTRunDelegateAttributeName)) continue;
-        CGContextSetTextPosition(context, 0, 0);
-        CTRunDraw(run, context, CFRangeMake(0, 0));
-    }
-}
-
 static CGFloat ExteriaEmojiSide(void *refcon) { return (CGFloat)(((uintptr_t)refcon >> 16) & 0xffff) / 100.0; }
 static CGFloat ExteriaEmojiAscent(void *refcon) { return ExteriaEmojiSide(refcon) * 0.82; }
 static CGFloat ExteriaEmojiDescent(void *refcon) { return ExteriaEmojiSide(refcon) * 0.23; }
@@ -257,6 +246,8 @@ static NSData *ExteriaPlaceEmoji(NSMutableAttributedString *string, NSString *te
             CTRunDelegateRef delegate = ExteriaCreateEmojiDelegate(side, side);
             [string addAttribute:(id)kCTRunDelegateAttributeName value:(id)delegate range:place];
             CFRelease(delegate);
+            /* drawing runs separately can lose the advance of a leading attachment */
+            [string addAttribute:(id)kCTForegroundColorAttributeName value:(id)[UIColor clearColor].CGColor range:place];
             if (mark->entry != ExteriaNoEntry) [string addAttribute:ExteriaEmojiAttribute value:[NSNumber numberWithUnsignedInteger:mark->entry] range:place];
             if (mark->document) [string addAttribute:ExteriaCustomEmojiAttribute value:[NSNumber numberWithLongLong:mark->document] range:place];
         }
@@ -444,6 +435,8 @@ static void ExteriaAddDetectedLinks(NSMutableAttributedString *string, NSString 
             CTLineRef rest = CTTypesetterCreateLine(typesetter, CFRangeMake(start, cutEnd - start));
             NSMutableDictionary *tokenAttributes = [NSMutableDictionary dictionaryWithDictionary:[string attributesAtIndex:(NSUInteger)start effectiveRange:NULL]];
             /* an emoji at the start must not turn the truncation ellipsis into another emoji */
+            if ([tokenAttributes objectForKey:(id)kCTRunDelegateAttributeName])
+                [tokenAttributes setObject:(id)color.CGColor forKey:(id)kCTForegroundColorAttributeName];
             [tokenAttributes removeObjectForKey:(id)kCTRunDelegateAttributeName];
             [tokenAttributes removeObjectForKey:ExteriaEmojiAttribute];
             [tokenAttributes removeObjectForKey:ExteriaCustomEmojiAttribute];
@@ -611,8 +604,7 @@ static void ExteriaAddDetectedLinks(NSMutableAttributedString *string, NSString 
         CGContextScaleCTM(context, 1, -1);
         CGContextSetTextMatrix(context, CGAffineTransformIdentity);
         CGContextSetTextPosition(context, 0, 0);
-        if (_marks.length) ExteriaDrawTextRuns(_lines[i], context);
-        else CTLineDraw(_lines[i], context);
+        CTLineDraw(_lines[i], context);
         CGContextRestoreGState(context);
         for (NSValue *box in spoilers) {
             CGRect span = CGRectOffset(box.CGRectValue, origin.x, origin.y);

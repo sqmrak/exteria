@@ -82,6 +82,8 @@ static NSDateFormatter *ExteriaFormatter(NSString *template, NSDateFormatterStyl
     [formatter setTimeZone:ExteriaDisplayTimeZone()];
     if (template) {
         [formatter setDateFormat:[NSDateFormatter dateFormatFromTemplate:template options:0 locale:ExteriaFormattingLocale()]];
+        [formatter setAMSymbol:@"AM"];
+        [formatter setPMSymbol:@"PM"];
     } else {
         [formatter setDateStyle:dateStyle];
         [formatter setTimeStyle:NSDateFormatterNoStyle];
