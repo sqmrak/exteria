@@ -4,6 +4,8 @@
 int main(void) {
     int order[] = {EXTERIA_TAB_CHATS, EXTERIA_TAB_CONTACTS, EXTERIA_TAB_SETTINGS, EXTERIA_TAB_PROFILE};
     int apple[EXTERIA_TAB_SLOTS];
+    CHECK_EQ_INT(exteria_tab_account(0), EXTERIA_TAB_PROFILE);
+    CHECK_EQ_INT(exteria_tab_account(1), EXTERIA_TAB_SETTINGS);
     exteria_tab_order_default(apple, 0, 1);
     CHECK(exteria_tab_order_valid(apple, EXTERIA_TAB_SLOTS));
     CHECK_EQ_INT(apple[0], EXTERIA_TAB_NEWS);

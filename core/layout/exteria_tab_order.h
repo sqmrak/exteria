@@ -6,6 +6,10 @@
 enum { EXTERIA_TAB_CHATS, EXTERIA_TAB_CONTACTS, EXTERIA_TAB_SETTINGS, EXTERIA_TAB_PROFILE, EXTERIA_TAB_CALLS, EXTERIA_TAB_NEWS, EXTERIA_TAB_KINDS };
 enum { EXTERIA_TAB_SLOTS = 4 };
 
+static inline int exteria_tab_account(int apple) {
+    return apple ? EXTERIA_TAB_SETTINGS : EXTERIA_TAB_PROFILE;
+}
+
 void exteria_tab_order_default(int order[EXTERIA_TAB_SLOTS], int calls, int premium);
 void exteria_tab_order_for_account(int order[EXTERIA_TAB_SLOTS], int premium);
 int exteria_tab_drag_target(int selected, double distance, double velocity, double width);

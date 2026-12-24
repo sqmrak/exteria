@@ -10,7 +10,8 @@
 
 static UIImage *ExteriaProfileActionImage(ExteriaSymbol symbol, UIColor *ink) {
     NSString *asset = nil;
-    if (ExteriaThemeIsApple()) {
+    BOOL call = symbol == ExteriaSymbolPhone || symbol == ExteriaSymbolVideoCamera;
+    if (ExteriaThemeIsApple() || (call && !ExteriaThemeIsClassic())) {
         switch (symbol) {
             case ExteriaSymbolPlusCircle: asset = @"apple-profile-add"; break;
             case ExteriaSymbolShare: asset = @"apple-profile-share"; break;

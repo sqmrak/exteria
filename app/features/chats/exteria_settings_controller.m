@@ -1,5 +1,6 @@
 #import "exteria_classic_chrome.h"
 #import "exteria_profile_qr_controller.h"
+#import "exteria_profile_controller.h"
 #import "exteria_developers.h"
 #import "exteria_folders_controller.h"
 #import "exteria_settings_controller.h"
@@ -91,7 +92,8 @@ static NSString *const ExteriaDevicesCountKey = @"exteria.devices.count";
 
 @end
 
-@interface ExteriaSettingsController () {
+@interface ExteriaSettingsController () <ExteriaProfileControllerDelegate> {
+    ExteriaStickerLibrary *_stickerLibrary;
     ExteriaSession *_session;
     ExteriaAvatarCache *_avatars;
     ExteriaMediaCache *_media;
@@ -115,6 +117,7 @@ static NSString *const ExteriaDevicesCountKey = @"exteria.devices.count";
 
 @implementation ExteriaSettingsController
 
+@synthesize stickerLibrary = _stickerLibrary;
 @synthesize signOutHandler = _signOutHandler;
 
 - (id)initWithSession:(ExteriaSession *)session avatars:(ExteriaAvatarCache *)avatars media:(ExteriaMediaCache *)media {
@@ -140,6 +143,7 @@ static NSString *const ExteriaDevicesCountKey = @"exteria.devices.count";
     [_session release];
     [_avatars release];
     [_media release];
+    [_stickerLibrary release];
     [_header release];
     [_barHandle release];
     [_person release];
@@ -371,6 +375,31 @@ static NSString *const ExteriaDevicesCountKey = @"exteria.devices.count";
     [self.navigationController pushViewController:page animated:YES];
 }
 
+- (ExteriaSettingsRow *)myProfileRow {
+    ExteriaWeakReference *weak = _weak;
+    return [ExteriaSettingsRow rowWithSymbol:ExteriaSymbolSettingsAccount tone:ExteriaSettingsToneRed
+                                       title:NSLocalizedString(@"settings.myprofile", nil) subtitle:nil value:nil tap:^{
+        ExteriaSettingsController *me = weak.target;
+        if (!me) return;
+        ExteriaProfileController *profile = [[[ExteriaProfileController alloc] initWithSession:me->_session] autorelease];
+        profile.avatars = me->_avatars;
+        profile.media = me->_media;
+        profile.stickerLibrary = me->_stickerLibrary;
+        profile.delegate = me;
+        [me push:profile];
+    }];
+}
+
+- (void)profileControllerRequestsSettings:(ExteriaProfileController *)controller {
+    if (self.navigationController.topViewController == controller) [self.navigationController popViewControllerAnimated:YES];
+}
+
+- (void)profileController:(ExteriaProfileController *)controller requestsSignOut:(void (^)(NSString *))completion {
+    (void)controller;
+    if (_signOutHandler) _signOutHandler(completion);
+    else completion(@"NO_ACCOUNT");
+}
+
 /* the sessions list has rows with a picture and three lines, which only the classic screen of its own draws in a grouped table */
 - (void)openDevices {
     [self push:ExteriaThemeIsClassic() ? (UIViewController *)[[[ExteriaClassicDevicesController alloc] initWithSession:_session media:_media] autorelease]
@@ -480,6 +509,7 @@ static NSString *const ExteriaDevicesCountKey = @"exteria.devices.count";
     ExteriaSettingsSection *accounts = [self otherAccountsSection];
     if (accounts) [sections addObject:accounts];
     if (ExteriaThemeIsApple()) {
+        [sections addObject:[ExteriaSettingsSection sectionWithHeader:nil footer:nil rows:[NSArray arrayWithObject:[self myProfileRow]]]];
         NSArray *profile = [NSArray arrayWithObjects:account, devices, folders, nil];
         NSArray *preferences = [NSArray arrayWithObjects:notifications, privacy, data, chats, stickers, power, language, nil];
         [sections addObject:[ExteriaSettingsSection sectionWithHeader:nil footer:nil rows:profile]];
@@ -600,6 +630,7 @@ static NSString *const ExteriaDevicesCountKey = @"exteria.devices.count";
     NSMutableArray *entries = [NSMutableArray array];
     ExteriaSettingsTone blue = ExteriaSettingsToneBlue;
 #define ENTRY(t_, p_, s_, k_, a_) [entries addObject:[self resultWithTitle:t_ path:p_ symbol:s_ tone:k_ tap:a_]]
+    if (ExteriaThemeIsApple()) [entries addObject:[self myProfileRow]];
     ENTRY(look, nil, ExteriaSymbolGear, blue, openLook);
     NSString *lookKeys[] = {@"look.layout.header", @"look.avatar.corners", @"look.stories", @"look.hidesearch", @"look.title", @"look.senderavatars", @"look.snow", @"look.foxes", @"look.folders.header", @"look.cards.radius"};
     for (size_t i = 0; i < sizeof(lookKeys) / sizeof(lookKeys[0]); ++i) ENTRY(NSLocalizedString(lookKeys[i], nil), [NSArray arrayWithObject:look], ExteriaSymbolGear, blue, openLook);

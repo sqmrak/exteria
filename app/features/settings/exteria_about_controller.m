@@ -172,8 +172,10 @@ static UIImage *ExteriaRoundIcon(CGFloat side) {
     NSMutableArray *_marks;
     long long _userId;
     CAShapeLayer *_morphMask;
+    UIRectCorner _corners;
 }
 @property (nonatomic, assign) long long userId;
+@property (nonatomic, assign) UIRectCorner corners;
 /* the picture of the lead takes the outlines of the Material shapes one after another, as the power button of Shiro does: it holds one, springs into the next and turns slowly;
    picture is the square one, not cut to any shape */
 - (void)morphPicture:(UIImage *)picture;
@@ -182,12 +184,15 @@ static UIImage *ExteriaRoundIcon(CGFloat side) {
 
 @implementation ExteriaCreditView
 @synthesize userId = _userId;
+@synthesize corners = _corners;
 
 - (id)initWithName:(NSString *)name role:(NSString *)role made:(NSString *)made picture:(UIImage *)picture appIcon:(UIImage *)icon marks:(NSUInteger)marks {
     self = [super initWithFrame:CGRectZero];
     if (!self) return nil;
-    self.backgroundColor = ExteriaColorCard();
-    self.layer.cornerRadius = 12;
+    self.backgroundColor = [UIColor clearColor];
+    self.opaque = NO;
+    self.contentMode = UIViewContentModeRedraw;
+    _corners = UIRectCornerAllCorners;
     self.isAccessibilityElement = YES;
     self.accessibilityTraits = UIAccessibilityTraitButton;
     self.accessibilityLabel = role.length ? [NSString stringWithFormat:@"@%@, %@", name, role] : [@"@" stringByAppendingString:name];
@@ -232,6 +237,20 @@ static UIImage *ExteriaRoundIcon(CGFloat side) {
         [_marks addObject:badge];
     }
     return self;
+}
+
+- (void)drawRect:(CGRect)rect {
+    (void)rect;
+    CGFloat radius = ExteriaThemeIsApple() ? 20 : 12;
+    [ExteriaColorCard() setFill];
+    if (ExteriaThemeIsClassic() || !_corners) UIRectFill(self.bounds);
+    else [[UIBezierPath bezierPathWithRoundedRect:self.bounds byRoundingCorners:_corners cornerRadii:CGSizeMake(radius, radius)] fill];
+    if (!ExteriaThemeIsClassic() && !(_corners & UIRectCornerBottomLeft)) {
+        CGFloat pixel = 1 / [UIScreen mainScreen].scale;
+        CGFloat left = 12 + LEAD_TILE + 10;
+        [ExteriaColorHairline() setFill];
+        UIRectFill(CGRectMake(left, self.bounds.size.height - pixel, MAX(0, self.bounds.size.width - left), pixel));
+    }
 }
 
 - (void)layoutSubviews {
@@ -651,6 +670,13 @@ static NSString *const ExteriaMorphTurnKey = @"about.turn";
         }
     }
 
+    for (NSUInteger i = 0; i < people.count; ++i) {
+        ExteriaSettingsRow *row = [people objectAtIndex:i];
+        UIRectCorner corners = 0;
+        if (i == 0) corners |= UIRectCornerTopLeft | UIRectCornerTopRight;
+        if (i + 1 == people.count) corners |= UIRectCornerBottomLeft | UIRectCornerBottomRight;
+        ((ExteriaCreditView *)row.customView).corners = corners;
+    }
     self.sections = [NSArray arrayWithObjects:
         [ExteriaSettingsSection sectionWithHeader:NSLocalizedString(@"about.categories", nil) footer:nil rows:categories],
         [ExteriaSettingsSection sectionWithHeader:NSLocalizedString(@"about.links", nil) footer:nil rows:[NSArray arrayWithObjects:channel, source, nil]],

@@ -107,7 +107,7 @@
     ExteriaMusicPill *_music;
     ExteriaProfileDetails *_details;
     ExteriaChannelCard *_channelCard;
-    UIButton *_qrButton;
+    UIButton *_leadingButton;
     UIButton *_moreButton;
     UIImage *_starsImage;
     ExteriaStickerLibrary *_stickerLibrary;
@@ -262,7 +262,7 @@
     [_music release];
     [_details release];
     [_channelCard release];
-    [_qrButton release];
+    [_leadingButton release];
     [_moreButton release];
     [_starsImage release];
     [_backdrop release];
@@ -400,11 +400,17 @@ static UILabel *ExteriaProfileLabel(UIColor *color, UIFont *font, NSInteger alig
     _barStatus.alpha = 0;
     [root addSubview:_barStatus];
 
-    _qrButton = [ExteriaButton() retain];
-    [_qrButton setImage:ExteriaSymbolImage(ExteriaSymbolQr, 24, ExteriaColorTitle()) forState:UIControlStateNormal];
-    [_qrButton addTarget:self action:@selector(openQr) forControlEvents:UIControlEventTouchUpInside];
-    _qrButton.accessibilityLabel = NSLocalizedString(@"profile.qr", nil);
-    [root addSubview:_qrButton];
+    _leadingButton = [ExteriaButton() retain];
+    if (ExteriaThemeIsApple()) {
+        [_leadingButton setImage:ExteriaSymbolImage(ExteriaSymbolBack, 22, ExteriaColorAccent()) forState:UIControlStateNormal];
+        [_leadingButton addTarget:self action:@selector(openSettings) forControlEvents:UIControlEventTouchUpInside];
+        _leadingButton.accessibilityLabel = NSLocalizedString(@"phone.back", nil);
+    } else {
+        [_leadingButton setImage:ExteriaSymbolImage(ExteriaSymbolQr, 24, ExteriaColorTitle()) forState:UIControlStateNormal];
+        [_leadingButton addTarget:self action:@selector(openQr) forControlEvents:UIControlEventTouchUpInside];
+        _leadingButton.accessibilityLabel = NSLocalizedString(@"profile.qr", nil);
+    }
+    [root addSubview:_leadingButton];
 
     /* the menu only has the link to copy, so the dots wait for a username */
     _moreButton = [ExteriaButton() retain];
@@ -416,7 +422,7 @@ static UILabel *ExteriaProfileLabel(UIColor *color, UIFont *font, NSInteger alig
         ExteriaAppleSurface(_bar, 20);
         _titleLabel.hidden = YES;
         _bar.userInteractionEnabled = NO;
-        ExteriaAppleSurface(_qrButton, 20);
+        ExteriaAppleSurface(_leadingButton, 20);
         ExteriaAppleSurface(_moreButton, 20);
     }
     /* the sign out runs behind the dots, so its wait is shown in their place */
@@ -942,10 +948,10 @@ static UILabel *ExteriaProfileLabel(UIColor *color, UIFont *font, NSInteger alig
     CGFloat sendWidth = MIN(width - 64, 280);
     _send.frame = CGRectMake(CGRectGetMidX(column) - sendWidth / 2, size.height - _bottomInset - SEND_HEIGHT - 16, sendWidth, SEND_HEIGHT);
     _toast.frame = CGRectMake(CGRectGetMidX(column) - 80, barHeight + 12, 160, 28);
-    _qrButton.frame = CGRectMake(left + 6, insets.top, 48, BAR_HEIGHT);
+    _leadingButton.frame = CGRectMake(left + 6, insets.top, 48, BAR_HEIGHT);
     _moreButton.frame = CGRectMake(edge - 54, insets.top, 48, BAR_HEIGHT);
     if (ExteriaThemeIsApple()) {
-        _qrButton.frame = CGRectMake(left + 8, insets.top + 2, 40, 40);
+        _leadingButton.frame = CGRectMake(left + 8, insets.top + 2, 40, 40);
         _moreButton.frame = CGRectMake(edge - 48, insets.top + 2, 40, 40);
         CGRect text = CGRectInset(_bar.frame, 10, 0);
         _titleLabel.frame = text;

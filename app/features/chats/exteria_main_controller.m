@@ -92,6 +92,7 @@ static void ExteriaPlaceClassicBadge(UITabBar *bar, CGFloat width, NSInteger ind
     ExteriaMediaCache *_media;
     ExteriaStickerLibrary *_stickers;
     ExteriaLinkRouter *_linkRouter;
+    NSUInteger _notificationRequest;
     ExteriaPluginAccount *_pluginAccount;
     ExteriaTabBar *_tabBar;
     NSMutableArray *_screens;
@@ -254,6 +255,7 @@ static void ExteriaPlaceClassicBadge(UITabBar *bar, CGFloat width, NSInteger ind
     ExteriaDialogPickerController *picker = [[[ExteriaDialogPickerController alloc] initWithSession:_session avatars:_avatars media:_media] autorelease];
     picker.screenTitle = NSLocalizedString(@"share.to", nil);
     picker.forwarding = YES;
+    picker.picksForumTopic = YES;
     picker.filter = ^BOOL(ExteriaDialog *dialog) {
         return !dialog.folder && !dialog.community && (dialog.kind != EXTERIA_DIALOG_CHANNEL || dialog.canPost);
     };
@@ -270,7 +272,7 @@ static void ExteriaPlaceClassicBadge(UITabBar *bar, CGFloat width, NSInteger ind
             ExteriaShareDiscard(directory);
             ExteriaMainController *again = weak.target;
             if (errorName) ExteriaGiftAlert(nil, ExteriaGiftErrorText(errorName));
-            if (again) [again openDialog:target];
+            else if (again) [again openDialog:target];
         });
     };
     UINavigationController *navigation = _classicTabs ? (UINavigationController *)_classicTabs.selectedViewController : self.navigationController;
@@ -278,8 +280,7 @@ static void ExteriaPlaceClassicBadge(UITabBar *bar, CGFloat width, NSInteger ind
     UIViewController *presented = navigation.presentedViewController ?: self.view.window.rootViewController.presentedViewController;
     if (presented) {
         while (presented.presentedViewController) presented = presented.presentedViewController;
-        UINavigationController *sheet = [[[UINavigationController alloc] initWithRootViewController:picker] autorelease];
-        sheet.navigationBarHidden = YES;
+        UINavigationController *sheet = [picker presentableNavigation];
         [presented presentViewController:sheet animated:YES completion:nil];
         return;
     }
@@ -314,9 +315,16 @@ static void ExteriaPlaceClassicBadge(UITabBar *bar, CGFloat width, NSInteger ind
 - (void)openChatRequested:(NSNotification *)note {
     int32_t kind = (int32_t)[[note.userInfo objectForKey:@"kind"] intValue];
     long long peer = [[note.userInfo objectForKey:@"peer"] longLongValue];
+    NSUInteger request = ++_notificationRequest;
+    UINavigationController *navigation = _classicTabs ? (UINavigationController *)_classicTabs.selectedViewController : self.navigationController;
+    UIViewController *source = navigation.visibleViewController;
+    UIViewController *tab = _current;
     [self retain];
     [_session loadDialogs:^(NSArray *items, NSString *errorName) {
         [self autorelease];
+        /* the person may have opened another chat while the list was loading */
+        UINavigationController *current = _classicTabs ? (UINavigationController *)_classicTabs.selectedViewController : self.navigationController;
+        if (request != _notificationRequest || current != navigation || current.visibleViewController != source || tab != _current) return;
         if (!items) {
             NSLog(@"exteria: the chat of the notification could not be looked up: %@", errorName);
             return;
@@ -499,8 +507,8 @@ static void ExteriaPlaceClassicBadge(UITabBar *bar, CGFloat width, NSInteger ind
         NSDictionary *change = ExteriaPluginTabChange(i);
         NSInteger kind = _kinds[i];
         NSString *title = [change objectForKey:@"title"] ?: ExteriaTabTitle(kind);
-        /* the profile tab wears the photo of the person, so a plugin can retitle it and cannot change its picture */
-        NSNumber *symbol = kind == ExteriaTabProfile ? nil : ([change objectForKey:@"symbol"] ?: [NSNumber numberWithInt:ExteriaTabSymbol(kind)]);
+        /* plugins can rename the account tab without replacing its photo */
+        NSNumber *symbol = kind == exteria_tab_account(ExteriaThemeIsApple()) ? nil : ([change objectForKey:@"symbol"] ?: [NSNumber numberWithInt:ExteriaTabSymbol(kind)]);
         if (_tabBar) {
             [_tabBar setTitle:title symbol:symbol forIndex:i];
         } else if (_classicTabs && (NSUInteger)i < _classicTabs.viewControllers.count) {
@@ -582,8 +590,7 @@ static void ExteriaPlaceClassicBadge(UITabBar *bar, CGFloat width, NSInteger ind
     NSMutableArray *titles = [NSMutableArray array], *symbols = [NSMutableArray array];
     for (NSInteger i = 0; i < ExteriaTabCount; ++i) {
         [titles addObject:ExteriaTabTitle(_kinds[i])];
-        /* the profile tab shows the photo of the person, so it has no symbol of its own */
-        [symbols addObject:_kinds[i] == ExteriaTabProfile ? (id)[NSNull null] : (id)[NSNumber numberWithInt:ExteriaTabSymbol(_kinds[i])]];
+        [symbols addObject:_kinds[i] == exteria_tab_account(ExteriaThemeIsApple()) ? (id)[NSNull null] : (id)[NSNumber numberWithInt:ExteriaTabSymbol(_kinds[i])]];
     }
     _tabBar = [[ExteriaTabBar alloc] initWithTitles:titles symbols:symbols];
     _tabBar.delegate = self;
@@ -812,14 +819,17 @@ static void ExteriaCollectWaves(UIView *view, NSMutableArray *waves) {
     [self buildContentWithTab:tab];
 }
 
-/* the last tab wears the profile photo, so the profile is fetched once for the tab bar as well */
+- (void)showTabAvatar:(ExteriaPerson *)person {
+    NSInteger index = ExteriaTabIndexOfKind(_kinds, exteria_tab_account(ExteriaThemeIsApple()));
+    if (index < 0 || !person) return;
+    [_tabBar setAvatarInitials:person.initials seed:(NSUInteger)(person.userId % 1000003) photo:person.photo cache:_avatars forIndex:index];
+}
+
 - (void)loadProfileTab {
-    NSInteger profileIndex = ExteriaTabIndexOfKind(_kinds, ExteriaTabProfile);
-    /* the photo of the last time is on the tab before the answer comes */
     ExteriaPerson *known = [_session ownPerson];
-    if (known && profileIndex >= 0) {
+    if (known) {
         [_avatars pinPhoto:known.photo];
-        [_tabBar setAvatarInitials:known.initials seed:(NSUInteger)(known.userId % 1000003) photo:known.photo cache:_avatars forIndex:profileIndex];
+        [self showTabAvatar:known];
     }
     [_session loadSelf:^(NSArray *items, NSString *errorName) {
         if (!items) {
@@ -831,8 +841,7 @@ static void ExteriaCollectWaves(UIView *view, NSMutableArray *waves) {
         ExteriaAccountKeepPhotoOfPerson(person, _avatars);
         ExteriaLiteSetPremium(ExteriaPremiumEffective(person.premium));
         if ([self updateTabsForPremium:person.premium]) return;
-        if (profileIndex >= 0) [_tabBar setAvatarInitials:person.initials seed:(NSUInteger)(person.userId % 1000003) photo:person.photo cache:_avatars
-                                                 forIndex:profileIndex];
+        [self showTabAvatar:person];
     }];
 }
 
@@ -871,6 +880,7 @@ static void ExteriaCollectWaves(UIView *view, NSMutableArray *waves) {
     }
     case ExteriaTabSettings: {
         ExteriaSettingsController *settings = [[[ExteriaSettingsController alloc] initWithSession:_session avatars:_avatars media:_media] autorelease];
+        settings.stickerLibrary = _stickers;
         settings.signOutHandler = ^(void (^completion)(NSString *errorName)) { [_delegate mainController:self requestsSignOut:completion]; };
         screen = settings;
         break;
@@ -1067,7 +1077,7 @@ static BOOL ExteriaSwipeTabKind(NSInteger kind) {
 /* a finger held on the profile tab offers the accounts of the phone, as the official client does */
 - (void)tabBar:(ExteriaTabBar *)tabBar didLongPressIndex:(NSInteger)index frame:(CGRect)frame {
     if ([self pluginTakesTab:index kind:@"hold"]) return;
-    NSInteger accountTab = ExteriaThemeIsApple() ? ExteriaTabSettings : ExteriaTabProfile;
+    NSInteger accountTab = exteria_tab_account(ExteriaThemeIsApple());
     if (index < 0 || index >= ExteriaTabCount || _kinds[index] != accountTab) return;
     [self showAccountsAboveBar:tabBar frame:frame];
 }

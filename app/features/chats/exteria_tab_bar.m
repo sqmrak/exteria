@@ -240,7 +240,7 @@ static UIImage *ExteriaTabImage(ExteriaSymbol symbol, UIColor *color) {
     _pill.layer.cornerRadius = pillHeight / 2;
     /* the ring keeps its place whether or not it is drawn, so the avatar does not jump on selection */
     CGFloat ringSide = TAB_ICON_SIZE + 4;
-    _ring.frame = CGRectMake((width - ringSide) / 2, 3, ringSide, ringSide);
+    _ring.frame = CGRectMake((width - ringSide) / 2, apple ? 1 : 3, ringSide, ringSide);
     _avatar.frame = CGRectInset(_ring.bounds, 3, 3);
     if (_ringStroke) {
         ExteriaShape shape = ExteriaThemeIsClassic() ? ExteriaShapeCircle : (ExteriaShape)ExteriaAvatarShapeStored();
