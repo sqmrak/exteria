@@ -8,6 +8,7 @@
 #include "exteria_messages.h"
 #include "exteria_profile.h"
 #include "exteria_tl.h"
+#include "exteria_store.h"
 
 #define EXTERIA_CHANNEL_USERNAME_MAX 64
 #define EXTERIA_CHANNEL_LINK_MAX 128
@@ -80,6 +81,8 @@ typedef struct exteria_full_channel {
 exteria_status exteria_full_channel_request(exteria_arena *arena, const exteria_peer_ref *channel, exteria_tl_value **out);
 exteria_status exteria_discussion_request(exteria_arena *arena, const exteria_peer_ref *channel, int32_t post_id, exteria_tl_value **out);
 exteria_status exteria_discussion_parse(const exteria_tl_value *answer, int64_t channel_id, exteria_dialog_row *out);
+exteria_status exteria_discussion_cached(exteria_store *store, int64_t channel, int32_t post, int64_t group,
+                                         exteria_arena *arena, exteria_tl_value **answer);
 /* a messages.chatFull of that channel; now (unix seconds) decides whether a mute is still running; anything else,
    or a full chat that is not a channel, is EXTERIA_E_MALFORMED. out is always initialised */
 exteria_status exteria_full_channel_parse(const exteria_tl_value *answer, int64_t channel_id, int32_t now, exteria_full_channel *out);

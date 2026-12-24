@@ -1266,6 +1266,19 @@ static void ExteriaKeepTopic(NSMutableArray *messages, int32_t topic, BOOL discu
     return people;
 }
 
+typedef struct {
+    NSMutableArray *messages;
+    int32_t root;
+} ExteriaCommentPage;
+
+/* other posts in a busy group can fill the whole page before the first comment */
+static exteria_status ExteriaCollectComment(void *ctx, int64_t messageId, const exteria_tl_value *value) {
+    ExteriaCommentPage *page = ctx;
+    if (page->messages.count >= WATCH_PAGE || messageId < page->root) return EXTERIA_OK;
+    if (messageId != page->root && exteria_message_thread(value) != page->root) return EXTERIA_OK;
+    return ExteriaCollectMessage(page->messages, messageId, value);
+}
+
 - (void)loadCachedHistoryOfDialog:(ExteriaDialog *)dialog completion:(ExteriaHistoryCompletion)completion {
     ExteriaHistoryCompletion done = [completion copy];
     exteria_peer peer = {dialog.peerKind, dialog.peerId};
@@ -1274,8 +1287,13 @@ static void ExteriaKeepTopic(NSMutableArray *messages, int32_t topic, BOOL discu
     [self post:^{
         NSMutableArray *messages = [NSMutableArray array];
         NSMutableDictionary *people = [NSMutableDictionary dictionary];
-        exteria_status status = exteria_store_page([self workerStore], EXTERIA_RECORD_MESSAGE, peer, INT64_MAX, WATCH_PAGE,
-                                                  ExteriaCollectMessage, messages);
+        exteria_status status;
+        if (discussion && topic > 0) {
+            ExteriaCommentPage page = {messages, topic};
+            status = exteria_store_page([self workerStore], EXTERIA_RECORD_MESSAGE, peer, INT64_MAX, 512, ExteriaCollectComment, &page);
+        } else {
+            status = exteria_store_page([self workerStore], EXTERIA_RECORD_MESSAGE, peer, INT64_MAX, WATCH_PAGE, ExteriaCollectMessage, messages);
+        }
         if (status != EXTERIA_OK) NSLog(@"exteria: cannot read the kept chat %lld: %s", (long long)peer.id, exteria_status_name(status));
         ExteriaKeepTopic(messages, topic, discussion);
         if (messages.count) {

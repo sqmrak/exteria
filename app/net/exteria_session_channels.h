@@ -115,7 +115,7 @@ typedef enum {
 @interface ExteriaSession (Channels)
 
 - (void)loadFullChannelOfDialog:(ExteriaDialog *)dialog completion:(void (^)(ExteriaFullChannel *channel, NSString *errorName))completion;
-- (void)loadDiscussionOfPost:(int32_t)postId dialog:(ExteriaDialog *)dialog completion:(void (^)(ExteriaDialog *discussion, NSString *errorName))completion;
+- (void)loadDiscussionOfPost:(int32_t)postId dialog:(ExteriaDialog *)dialog group:(long long)group completion:(void (^)(ExteriaDialog *discussion, NSString *errorName))completion;
 /* one message of a channel by id, such as its pinned one; the completion gets nil and an error name when it is gone */
 - (void)loadMessage:(int32_t)messageId ofChannelDialog:(ExteriaDialog *)dialog completion:(void (^)(ExteriaMessage *message, NSString *errorName))completion;
 /* the signed in account joins the public channel or group */

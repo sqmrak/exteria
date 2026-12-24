@@ -237,6 +237,8 @@ typedef struct exteria_peer_ref {
    a document without the sticker attribute) */
 exteria_status exteria_sticker_read(const exteria_tl_value *document, exteria_sticker_row *out);
 
+int32_t exteria_message_thread(const exteria_tl_value *message);
+
 /* a Message or MessageService; messageEmpty is EXTERIA_E_NOTFOUND, anything else EXTERIA_E_MALFORMED */
 exteria_status exteria_message_read(const exteria_tl_value *message, exteria_message_row *out);
 

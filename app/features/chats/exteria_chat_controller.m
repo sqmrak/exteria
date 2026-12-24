@@ -2876,7 +2876,7 @@ static NSString *ExteriaBareEmoji(NSString *emoji) {
     if (_openingComments || cell.item.message.messageId <= 0) return;
     _openingComments = YES;
     ExteriaWeakReference *weak = _weak;
-    [_session loadDiscussionOfPost:cell.item.message.messageId dialog:_dialog completion:^(ExteriaDialog *thread, NSString *errorName) {
+    [_session loadDiscussionOfPost:cell.item.message.messageId dialog:_dialog group:cell.item.message.discussionId completion:^(ExteriaDialog *thread, NSString *errorName) {
         ExteriaChatController *chat = weak.target;
         if (!chat) return;
         chat->_openingComments = NO;
@@ -3827,9 +3827,10 @@ static NSString *const ExteriaChatScrollKey = @"exteria.chat.scrollpos";
         int32_t place = _startMessageId;
         BOOL held = NO;
         for (ExteriaChatItem *item in _items) if (item.message.messageId == place) { held = YES; break; }
-        if (!held) return;
+        if (!held && !_dialog.discussion) return;
         _startMessageId = 0;
-        [self restoreScrollToMessageId:place];
+        if (held) [self restoreScrollToMessageId:place];
+        else [self scrollToBottomAnimated:NO];
     } else if (_stickToBottom && _startMessageId <= 0) {
         [self scrollToBottomAnimated:NO];
     }

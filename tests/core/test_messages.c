@@ -1391,6 +1391,9 @@ static exteria_tl_value *topic_message(int32_t id, int forum, int32_t reply_to, 
 
 static void test_topic_of_message(void) {
     exteria_message_row row;
+    CHECK_EQ_INT(exteria_message_thread(message(5, "x")), 0);
+    CHECK_EQ_INT(exteria_message_thread(topic_message(9, 0, 4, 0)), 4);
+    CHECK_EQ_INT(exteria_message_thread(topic_message(13, 0, 10, 7)), 7);
     CHECK_EQ_INT(exteria_message_read(message(5, "x"), &row), EXTERIA_OK);
     CHECK_EQ_INT(row.topic_id, 1);
     /* a reply in General carries a header without the topic flag */

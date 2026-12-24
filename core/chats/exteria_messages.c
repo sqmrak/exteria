@@ -831,6 +831,14 @@ static void read_rich_message(const exteria_tl_value *m, exteria_message_row *ou
     while (o.len > 0 && out->text[o.len - 1] == '\n') out->text[--o.len] = 0;
 }
 
+int32_t exteria_message_thread(const exteria_tl_value *message) {
+    const exteria_tl_value *header = exteria_tl_get(message, "reply_to");
+    int32_t top = 0;
+    if (!header || exteria_tl_is(header, EXTERIA_TL_ID_messageReplyStoryHeader)) return 0;
+    if (exteria_tl_get_i32(header, "reply_to_top_id", &top) == EXTERIA_OK && top > 0) return top;
+    return exteria_tl_get_i32(header, "reply_to_msg_id", &top) == EXTERIA_OK && top > 0 ? top : 0;
+}
+
 exteria_status exteria_message_read(const exteria_tl_value *m, exteria_message_row *out) {
     exteria_peer from;
     const exteria_tl_value *header;
@@ -868,7 +876,7 @@ exteria_status exteria_message_read(const exteria_tl_value *m, exteria_message_r
     }
     if (header) {
         exteria_tl_get_i32(header, "reply_to_msg_id", &out->reply_to);
-        if (exteria_tl_get_i32(header, "reply_to_top_id", &out->thread_id) != EXTERIA_OK || out->thread_id <= 0) out->thread_id = out->reply_to;
+        out->thread_id = exteria_message_thread(m);
         const exteria_tl_value *reply_peer = exteria_tl_get(header, "reply_to_peer_id");
         if (reply_peer) {
             exteria_peer origin;
@@ -883,10 +891,7 @@ exteria_status exteria_message_read(const exteria_tl_value *m, exteria_message_r
     }
     out->topic_id = 1;
     if (header && exteria_tl_has(header, "forum_topic")) {
-        /* inside a topic the thread root is in reply_to_top_id, or in reply_to_msg_id for a message that answers the root itself */
-        int32_t top = 0;
-        if (exteria_tl_get_i32(header, "reply_to_top_id", &top) != EXTERIA_OK || top <= 0) top = out->reply_to;
-        if (top > 0) out->topic_id = top;
+        if (out->thread_id > 0) out->topic_id = out->thread_id;
         if (out->reply_to == out->topic_id) out->reply_to = 0;
     }
     if (header && !exteria_tl_has(header, "forum_topic") && !exteria_tl_get(header, "reply_to_peer_id")) {

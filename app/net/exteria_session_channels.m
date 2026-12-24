@@ -161,49 +161,85 @@ static void ExteriaChannelWrite(ExteriaSession *session, exteria_status (^build)
 
 @implementation ExteriaSession (Channels)
 
-- (void)loadDiscussionOfPost:(int32_t)postId dialog:(ExteriaDialog *)dialog completion:(void (^)(ExteriaDialog *, NSString *))completion {
-    void (^done)(ExteriaDialog *, NSString *) = [completion copy];
+static ExteriaDialog *ExteriaDiscussion(ExteriaSession *session, const exteria_tl_value *answer, exteria_dialog_row *row,
+                                         exteria_peer_ref peer, int32_t postId) {
+    ExteriaDialog *discussion = [[[ExteriaDialog alloc] initWithRow:row] autorelease];
+    discussion.discussion = YES;
+    discussion.discussionChannel = (long long)peer.id;
+    discussion.discussionChannelHash = (long long)peer.access_hash;
+    discussion.discussionPost = postId;
+    const exteria_tl_value *list = exteria_tl_get(answer, "messages");
+    NSMutableArray *roots = [NSMutableArray array];
+    exteria_message_row *messageRow = calloc(1, sizeof(*messageRow));
+    if (messageRow && list && list->kind == EXTERIA_TL_V_VEC) {
+        for (uint32_t i = 0; i < list->u.vec.count && i < EXTERIA_MESSAGES_MAX; ++i) {
+            const exteria_tl_value *value = list->u.vec.items[i];
+            exteria_peer messagePeer;
+            if (exteria_peer_from_tl(exteria_tl_get(value, "peer_id"), &messagePeer) != EXTERIA_OK ||
+                messagePeer.kind != 3 || messagePeer.id != row->peer_id || exteria_message_read(value, messageRow) != EXTERIA_OK) continue;
+            ExteriaMessage *message = [ExteriaMessage messageWithRow:messageRow];
+            if (message) [roots addObject:message];
+        }
+    } else if (!messageRow) NSLog(@"exteria: no memory for discussion messages");
+    free(messageRow);
+    discussion.discussionMessages = roots;
+    discussion.discussionPeople = ExteriaPeopleOfAnswer(session, answer);
+    return discussion;
+}
+
+- (void)loadDiscussionOfPost:(int32_t)postId dialog:(ExteriaDialog *)dialog group:(long long)group completion:(void (^)(ExteriaDialog *, NSString *))completion {
     exteria_peer_ref peer = ExteriaPeerRefOfDialog(dialog);
-    [self invokeBuilt:^exteria_status(exteria_arena *arena, exteria_tl_value **request) {
-        return exteria_discussion_request(arena, &peer, postId, request);
-    } handler:^(const exteria_mt_rpc_result *result) {
-        ExteriaDialog *discussion = nil;
-        NSString *error = nil;
-        if (result->status != EXTERIA_OK) error = ExteriaRpcErrorName(result);
-        else {
-            exteria_dialog_row row;
-            exteria_status status = exteria_discussion_parse(result->value, peer.id, &row);
-            if (status == EXTERIA_OK) {
-                discussion = [[[ExteriaDialog alloc] initWithRow:&row] autorelease];
-                discussion.discussion = YES;
-                discussion.discussionChannel = (long long)peer.id;
-                discussion.discussionChannelHash = (long long)peer.access_hash;
-                discussion.discussionPost = postId;
-                const exteria_tl_value *list = exteria_tl_get(result->value, "messages");
-                NSMutableArray *roots = [NSMutableArray array];
-                exteria_message_row *messageRow = calloc(1, sizeof(*messageRow));
-                if (messageRow && list && list->kind == EXTERIA_TL_V_VEC) {
-                    for (uint32_t i = 0; i < list->u.vec.count && i < EXTERIA_MESSAGES_MAX; ++i) {
-                        const exteria_tl_value *value = list->u.vec.items[i];
-                        exteria_peer messagePeer;
-                        if (exteria_peer_from_tl(exteria_tl_get(value, "peer_id"), &messagePeer) != EXTERIA_OK ||
-                            messagePeer.kind != 3 || messagePeer.id != row.peer_id || exteria_message_read(value, messageRow) != EXTERIA_OK) continue;
-                        ExteriaMessage *message = [ExteriaMessage messageWithRow:messageRow];
-                        if (message) [roots addObject:message];
-                    }
-                } else if (!messageRow) NSLog(@"exteria: no memory for discussion messages");
-                free(messageRow);
-                discussion.discussionMessages = roots;
-                discussion.discussionPeople = ExteriaPeopleOfAnswer(self, result->value);
-                NSLog(@"exteria: the comments of post %d of channel %lld are thread %d of group %lld", postId, (long long)peer.id, (int)row.topic_id, (long long)row.peer_id);
-            } else {
-                NSLog(@"exteria: discussion of post %d rejected: %s", postId, exteria_status_name(status));
-                error = @"INTERNAL";
+    exteria_peer source = {3, peer.id};
+    BOOL offline = !self.connected;
+    ExteriaDialog *(^cached)(void) = ^ExteriaDialog *{
+        exteria_arena arena;
+        exteria_arena_init(&arena, 8u * 1024u * 1024u);
+        exteria_tl_value *answer = NULL;
+        exteria_dialog_row row;
+        exteria_status status = exteria_discussion_cached([self workerStore], peer.id, postId, group, &arena, &answer);
+        if (status == EXTERIA_OK) status = exteria_discussion_parse(answer, peer.id, &row);
+        if (status == EXTERIA_OK && group > 0 && row.peer_id != group) status = EXTERIA_E_NOTFOUND;
+        ExteriaDialog *thread = status == EXTERIA_OK ? ExteriaDiscussion(self, answer, &row, peer, postId) : nil;
+        if (status != EXTERIA_OK && status != EXTERIA_E_NOTFOUND)
+            NSLog(@"exteria: cannot read discussion of post %d: %s", postId, exteria_status_name(status));
+        exteria_arena_free(&arena);
+        return thread;
+    };
+    [self post:^{
+        if (offline) {
+            ExteriaDialog *thread = cached();
+            if (thread) {
+                [self deliverMain:^{ completion(thread, nil); }];
+                return;
             }
         }
-        [self noteRpcError:error];
-        NSString *delivered = [[error copy] autorelease];
-        [self deliverMain:^{ done(discussion, delivered); [done release]; }];
+        [self submitBuilt:^exteria_status(exteria_arena *arena, exteria_tl_value **request) {
+            return exteria_discussion_request(arena, &peer, postId, request);
+        } handler:^(const exteria_mt_rpc_result *result) {
+            ExteriaDialog *thread = nil;
+            NSString *error = nil;
+            exteria_status status = result->status;
+            if (status == EXTERIA_OK) {
+                exteria_dialog_row row;
+                status = exteria_discussion_parse(result->value, peer.id, &row);
+                if (status == EXTERIA_OK) {
+                    thread = ExteriaDiscussion(self, result->value, &row, peer, postId);
+                    status = exteria_store_put([self workerStore], EXTERIA_RECORD_DISCUSSION, source, postId, result->value);
+                    if (status != EXTERIA_OK) NSLog(@"exteria: cannot keep discussion of post %d: %s", postId, exteria_status_name(status));
+                } else error = @"INTERNAL";
+            } else {
+                error = ExteriaRpcErrorName(result);
+                if (!offline && (status == EXTERIA_E_IO || status == EXTERIA_E_TIMEOUT || status == EXTERIA_E_EOF ||
+                                 status == EXTERIA_E_STATE || status == EXTERIA_E_RETRY))
+                    thread = cached();
+                if ([error isEqualToString:@"MSG_ID_INVALID"] || [error isEqualToString:@"MESSAGE_ID_INVALID"]) {
+                    status = exteria_store_delete([self workerStore], EXTERIA_RECORD_DISCUSSION, source, postId);
+                    if (status != EXTERIA_OK) NSLog(@"exteria: cannot forget discussion of post %d: %s", postId, exteria_status_name(status));
+                }
+            }
+            [self noteRpcError:error];
+            [self deliverMain:^{ completion(thread, thread ? nil : error); }];
+        }];
     }];
 }
 

@@ -19,7 +19,9 @@ typedef enum exteria_record_kind {
     /* what a message said before an edit; the id is the id of the message times a thousand plus the number of the version, 1 for the oldest */
     EXTERIA_RECORD_MESSAGE_EDIT,
     /* an answer the server gives the whole app, such as the pictures of the reactions, kept so the next start shows it before the server is asked; peer {0, 0} and an id per catalog */
-    EXTERIA_RECORD_CATALOG
+    EXTERIA_RECORD_CATALOG,
+    /* the discussion root in a group has a different id from the channel post */
+    EXTERIA_RECORD_DISCUSSION
 } exteria_record_kind;
 
 #define EXTERIA_EDIT_VERSIONS 1000

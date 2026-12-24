@@ -1,4 +1,5 @@
 #include "test_util.h"
+#include <unistd.h>
 #include "exteria_channel.h"
 #include "exteria_tl_ids.h"
 
@@ -61,6 +62,44 @@ static void test_discussion(void) {
     CHECK_EQ_INT(row.peer_id, 600);
     CHECK_EQ_INT(row.topic_id, 47);
     CHECK_EQ_INT(row.peer_hash, 4200);
+    {
+        char path[] = "/tmp/exteria-discussion-XXXXXX";
+        int fd = mkstemp(path);
+        exteria_peer source = {3, 500}, peer_group = {3, 600};
+        exteria_store *store = NULL;
+        exteria_tl_value *read = NULL, *origin = obj("peerChannel"), *forward = obj("messageFwdHeader");
+        CHECK(fd >= 0);
+        if (fd < 0) return;
+        CHECK_EQ_INT(close(fd), 0);
+        set_i32(group, "date", 100);
+        set_i32(message, "date", 100);
+        set_str(message, "message", "post");
+        set_i64(origin, "channel_id", 500);
+        set_i32(forward, "channel_post", 12);
+        set_i32(forward, "date", 100);
+        set(forward, "from_id", origin);
+        set(message, "from_id", origin);
+        set(message, "fwd_from", forward);
+        set_i32(answer, "unread_count", 0);
+        set(answer, "users", exteria_tl_new_vec(&arena, 0));
+        CHECK_EQ_INT(exteria_store_open(&store, path, 1), EXTERIA_OK);
+        CHECK_EQ_INT(exteria_store_put(store, EXTERIA_RECORD_CHAT, peer_group, 600, group), EXTERIA_OK);
+        CHECK_EQ_INT(exteria_store_put(store, EXTERIA_RECORD_MESSAGE, peer_group, 47, message), EXTERIA_OK);
+        CHECK_EQ_INT(exteria_discussion_cached(store, 500, 12, 600, &arena, &read), EXTERIA_OK);
+        CHECK_EQ_INT(exteria_discussion_parse(read, 500, &row), EXTERIA_OK);
+        CHECK_EQ_INT(row.topic_id, 47);
+        CHECK_EQ_INT(exteria_discussion_cached(store, 500, 13, 600, &arena, &read), EXTERIA_E_NOTFOUND);
+        CHECK_EQ_INT(exteria_store_put(store, EXTERIA_RECORD_DISCUSSION, source, 12, answer), EXTERIA_OK);
+        CHECK_EQ_INT(exteria_store_put(store, EXTERIA_RECORD_DISCUSSION, source, 12, NULL), EXTERIA_E_ARG);
+        CHECK_EQ_INT(exteria_store_close(store), EXTERIA_OK);
+        CHECK_EQ_INT(exteria_store_open(&store, path, 1), EXTERIA_OK);
+        CHECK_EQ_INT(exteria_discussion_cached(store, 500, 12, 0, &arena, &read), EXTERIA_OK);
+        CHECK_EQ_INT(exteria_discussion_parse(read, 500, &row), EXTERIA_OK);
+        CHECK_EQ_INT(row.topic_id, 47);
+        CHECK_EQ_INT(exteria_discussion_cached(store, 501, 12, 0, &arena, &read), EXTERIA_E_NOTFOUND);
+        CHECK_EQ_INT(exteria_store_close(store), EXTERIA_OK);
+        CHECK_EQ_INT(unlink(path), 0);
+    }
     {
         exteria_tl_value *newer = obj("message"), *album[2] = {newer, message};
         set(newer, "peer_id", target);

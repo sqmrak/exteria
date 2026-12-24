@@ -66,7 +66,7 @@ int main(void) {
         CHECK_EQ_INT(exteria_store_put(s, EXTERIA_RECORD_CATALOG, app, 1, record(&a, 42)), EXTERIA_OK);
         CHECK_EQ_INT(exteria_store_get(s, EXTERIA_RECORD_CATALOG, app, 1, &a, &read), EXTERIA_OK);
         CHECK(read != NULL && exteria_tl_get_i32(read, "pts", &pts) == EXTERIA_OK && pts == 42);
-        CHECK_EQ_INT(exteria_store_put(s, (exteria_record_kind)(EXTERIA_RECORD_CATALOG + 1), app, 1, v), EXTERIA_E_ARG);
+        CHECK_EQ_INT(exteria_store_put(s, (exteria_record_kind)(EXTERIA_RECORD_DISCUSSION + 1), app, 1, v), EXTERIA_E_ARG);
     }
 
     CHECK_EQ_INT(exteria_store_close(s), EXTERIA_OK);

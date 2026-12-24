@@ -2,7 +2,6 @@
 
 #include <string.h>
 
-#include "exteria_store.h"
 #include "exteria_tl_ids.h"
 
 exteria_status exteria_channel_from_message_request(exteria_arena *arena, const exteria_peer_ref *peer, int32_t message_id,
@@ -145,6 +144,55 @@ exteria_status exteria_discussion_parse(const exteria_tl_value *answer, int64_t 
         return EXTERIA_OK;
     }
     return EXTERIA_E_NOTFOUND;
+}
+
+typedef struct {
+    int64_t channel;
+    int32_t post;
+    int64_t root;
+} discussion_search;
+
+/* older caches only have the automatic forward, a member can forward the same post again */
+static exteria_status find_discussion_root(void *ctx, int64_t id, const exteria_tl_value *message) {
+    discussion_search *search = ctx;
+    const exteria_tl_value *forward = exteria_tl_get(message, "fwd_from");
+    exteria_peer sender, origin;
+    int32_t post;
+    if (forward && exteria_tl_get_i32(forward, "channel_post", &post) == EXTERIA_OK && post == search->post &&
+        exteria_peer_from_tl(exteria_tl_get(forward, "from_id"), &origin) == EXTERIA_OK && origin.kind == 3 && origin.id == search->channel &&
+        exteria_peer_from_tl(exteria_tl_get(message, "from_id"), &sender) == EXTERIA_OK && sender.kind == 3 && sender.id == search->channel)
+        search->root = id;
+    return EXTERIA_OK;
+}
+
+exteria_status exteria_discussion_cached(exteria_store *store, int64_t channel, int32_t post, int64_t group,
+                                         exteria_arena *arena, exteria_tl_value **answer) {
+    exteria_peer source = {3, channel}, peer = {3, group};
+    discussion_search search = {channel, post, 0};
+    exteria_tl_value *chat, *root, *chats, *messages, *value;
+    exteria_status status;
+    if (!answer) return EXTERIA_E_ARG;
+    *answer = NULL;
+    if (!store || !arena || channel <= 0 || post <= 0) return EXTERIA_E_ARG;
+    status = exteria_store_get(store, EXTERIA_RECORD_DISCUSSION, source, post, arena, answer);
+    if (status != EXTERIA_E_NOTFOUND || group <= 0 || group == channel) return status;
+    status = exteria_store_get(store, EXTERIA_RECORD_CHAT, peer, group, arena, &chat);
+    if (status != EXTERIA_OK) return status;
+    status = exteria_store_page(store, EXTERIA_RECORD_MESSAGE, peer, INT64_MAX, 512, find_discussion_root, &search);
+    if (status != EXTERIA_OK) return status;
+    if (!search.root) return EXTERIA_E_NOTFOUND;
+    status = exteria_store_get(store, EXTERIA_RECORD_MESSAGE, peer, search.root, arena, &root);
+    if (status != EXTERIA_OK) return status;
+    value = exteria_tl_new_obj(arena, "messages.discussionMessage");
+    chats = exteria_tl_new_vec(arena, 1);
+    messages = exteria_tl_new_vec(arena, 1);
+    if (!value || !chats || !messages) return EXTERIA_E_NOMEM;
+    status = exteria_tl_vec_set(chats, 0, chat);
+    if (status == EXTERIA_OK) status = exteria_tl_vec_set(messages, 0, root);
+    if (status == EXTERIA_OK) status = exteria_tl_set(value, "chats", chats);
+    if (status == EXTERIA_OK) status = exteria_tl_set(value, "messages", messages);
+    if (status == EXTERIA_OK) *answer = value;
+    return status;
 }
 
 exteria_status exteria_channel_join_request(exteria_arena *arena, const exteria_peer_ref *channel, exteria_tl_value **out) {
