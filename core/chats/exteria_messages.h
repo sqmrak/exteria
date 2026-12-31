@@ -240,6 +240,7 @@ exteria_status exteria_sticker_read(const exteria_tl_value *document, exteria_st
 int32_t exteria_message_thread(const exteria_tl_value *message);
 
 /* a Message or MessageService; messageEmpty is EXTERIA_E_NOTFOUND, anything else EXTERIA_E_MALFORMED */
+void exteria_rich_plain_text(const exteria_tl_value *message, char *text, size_t capacity);
 exteria_status exteria_message_read(const exteria_tl_value *message, exteria_message_row *out);
 
 /* a messages.messages, messagesSlice or channelMessages answer in server order (newest first), at most cap rows */

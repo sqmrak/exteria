@@ -170,6 +170,15 @@ static void test_preview_emoji(void) {
     CHECK_EQ_INT(rows[0].emoji[0].document, 111);
     CHECK_EQ_INT(rows[0].emoji[1].offset, 9);
     CHECK_EQ_INT(rows[0].emoji[1].document, 222);
+    exteria_tl_value *article = obj("richMessage"), *block = obj("pageBlockParagraph"), *text = obj("textPlain");
+    set_str(text, "text", "  article\n  preview");
+    set(block, "text", text);
+    set(article, "blocks", vec_of(&block, 1));
+    m[0] = message(peer("peerUser", "user_id", 5), 9, 1500, "");
+    set(m[0], "rich_message", article);
+    CHECK_EQ_INT(exteria_dialogs_parse(answer("messages.dialogs", d, 1, m, 1, NULL, 0, u, 1), SELF, 1000, rows, 2, &count), EXTERIA_OK);
+    CHECK_EQ_INT(rows[0].preview, EXTERIA_PREVIEW_TEXT);
+    CHECK(!strcmp(rows[0].text, "article preview"));
     /* a message without entities has none */
     m[0] = message(peer("peerUser", "user_id", 5), 9, 1500, "plain");
     CHECK_EQ_INT(exteria_dialogs_parse(answer("messages.dialogs", d, 1, m, 1, NULL, 0, u, 1), SELF, 1000, rows, 2, &count), EXTERIA_OK);
@@ -830,6 +839,21 @@ static void test_found_parse(void) {
     CHECK_EQ_INT(count, 1);
     CHECK_EQ_INT(exteria_found_parse(obj("contacts.contacts"), SELF, rows, 6, &count), EXTERIA_E_MALFORMED);
     CHECK_EQ_INT(exteria_found_parse(NULL, SELF, rows, 6, &count), EXTERIA_E_ARG);
+    CHECK(exteria_search_chat_kind(rows[0].kind));
+    CHECK(exteria_search_chat_kind(EXTERIA_DIALOG_USER));
+    CHECK(exteria_search_chat_kind(EXTERIA_DIALOG_GROUP));
+    CHECK(!exteria_search_chat_kind(EXTERIA_DIALOG_CHANNEL));
+    {
+        const char *queries[] = {"@wallet", "wallet", "a@b", "@"};
+        const char *expected[] = {"wallet", "wallet", "a@b", "@"};
+        for (size_t i = 0; i < sizeof(queries) / sizeof(queries[0]); ++i) {
+            const uint8_t *text = NULL;
+            size_t len = 0;
+            CHECK_EQ_INT(exteria_found_request(&arena, queries[i], 20, &request), EXTERIA_OK);
+            CHECK_EQ_INT(exteria_tl_get_bytes(request, "q", &text, &len), EXTERIA_OK);
+            CHECK(len == strlen(expected[i]) && !memcmp(text, expected[i], len));
+        }
+    }
     CHECK_EQ_INT(exteria_found_request(&arena, "ann", 20, &request), EXTERIA_OK);
     CHECK_EQ_INT(exteria_tl_id(request), EXTERIA_TL_ID_contacts_search);
     CHECK_EQ_INT(exteria_found_request(&arena, "ann", 0, &request), EXTERIA_E_ARG);

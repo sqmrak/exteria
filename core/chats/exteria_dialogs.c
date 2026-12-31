@@ -85,12 +85,10 @@ static void read_text_emoji(exteria_dialog_row *row, const exteria_tl_value *mes
     }
 }
 
-static void copy_text(char *dst, size_t cap, const exteria_tl_value *object, const char *field) {
-    const uint8_t *data;
-    size_t len, i, out = 0;
+static void preview_text(char *dst, size_t cap, const uint8_t *data, size_t len) {
+    size_t i, out = 0;
     int space = 1;
     dst[0] = 0;
-    if (exteria_tl_get_bytes(object, field, &data, &len) != EXTERIA_OK) return;
     for (i = 0; i < len && out + 1 < cap; ++i) {
         uint8_t c = data[i];
         if (c == '\n' || c == '\r' || c == '\t') c = ' ';
@@ -109,6 +107,13 @@ static void copy_text(char *dst, size_t cap, const exteria_tl_value *object, con
     }
     while (out > 0 && dst[out - 1] == ' ') --out;
     dst[out] = 0;
+}
+
+static void copy_text(char *dst, size_t cap, const exteria_tl_value *object, const char *field) {
+    const uint8_t *data;
+    size_t len;
+    dst[0] = 0;
+    if (exteria_tl_get_bytes(object, field, &data, &len) == EXTERIA_OK) preview_text(dst, cap, data, len);
 }
 
 static int same_peer(const exteria_tl_value *peer, int32_t kind, int64_t id) {
@@ -329,7 +334,12 @@ static void fill_message(exteria_dialog_row *row, const exteria_tl_value *m, con
         return;
     }
     copy_text(row->text, sizeof(row->text), m, "message");
-    read_text_emoji(row, m);
+    if (row->text[0]) read_text_emoji(row, m);
+    else if (exteria_tl_get(m, "rich_message")) {
+        char article[sizeof(row->text)];
+        exteria_rich_plain_text(m, article, sizeof(article));
+        preview_text(row->text, sizeof(row->text), (const uint8_t *)article, strlen(article));
+    }
     exteria_media_classify_sized(exteria_tl_get(m, "media"), DIALOG_THUMB_TARGET, &media);
     row->preview = media.kind;
     /* a photo is its own picture; a video, gif or round video shows the thumbnail the server keeps beside it. a spoiler is blurred until it is tapped, and the list has no tap, so it shows no picture */
@@ -354,6 +364,7 @@ exteria_status exteria_found_request(exteria_arena *arena, const char *query, in
     exteria_status status;
     if (!arena || !query || !out || limit < 1 || limit > EXTERIA_DIALOGS_MAX || strlen(query) > 256) return EXTERIA_E_ARG;
     *out = NULL;
+    if (query[0] == '@' && query[1]) ++query;
     request = exteria_tl_new_obj(arena, "contacts.search");
     if (!request) return EXTERIA_E_NOMEM;
     status = exteria_tl_set_str(arena, request, "q", query);

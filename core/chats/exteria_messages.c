@@ -819,16 +819,18 @@ static void rich_blocks(rich_out *o, const exteria_tl_value *blocks, unsigned de
 }
 
 /* a bot that answers in blocks sends an empty "message" and the words in rich_message; the blocks are shown as plain text, without their styling */
-static void read_rich_message(const exteria_tl_value *m, exteria_message_row *out) {
-    const exteria_tl_value *rich = exteria_tl_get(m, "rich_message");
+void exteria_rich_plain_text(const exteria_tl_value *m, char *text, size_t capacity) {
     rich_out o;
+    if (!text || !capacity) return;
+    text[0] = 0;
+    if (!m) return;
+    const exteria_tl_value *rich = exteria_tl_get(m, "rich_message");
     if (!rich || !exteria_tl_is(rich, EXTERIA_TL_ID_richMessage)) return;
-    o.buf = out->text;
-    o.cap = sizeof(out->text);
+    o.buf = text;
+    o.cap = capacity;
     o.len = 0;
-    out->text[0] = 0;
     rich_blocks(&o, exteria_tl_get(rich, "blocks"), 0);
-    while (o.len > 0 && out->text[o.len - 1] == '\n') out->text[--o.len] = 0;
+    while (o.len > 0 && text[o.len - 1] == '\n') text[--o.len] = 0;
 }
 
 int32_t exteria_message_thread(const exteria_tl_value *message) {
@@ -957,7 +959,7 @@ exteria_status exteria_message_read(const exteria_tl_value *m, exteria_message_r
     }
     if (exteria_tl_has(m, "grouped_id")) exteria_tl_get_i64(m, "grouped_id", &out->grouped_id);
     copy_text(out->text, sizeof(out->text), m, "message", 1);
-    if (!out->text[0]) read_rich_message(m, out);
+    if (!out->text[0]) exteria_rich_plain_text(m, out->text, sizeof(out->text));
     exteria_media_classify(exteria_tl_get(m, "media"), &out->media);
     exteria_entities_read(m, out->entities, EXTERIA_MESSAGE_ENTITIES_MAX, out->urls, sizeof(out->urls), &out->entity_count);
     read_invoice(exteria_tl_get(m, "media"), out);
