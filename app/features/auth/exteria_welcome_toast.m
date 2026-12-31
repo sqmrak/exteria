@@ -190,9 +190,10 @@
 }
 
 - (void)refresh {
-    if (!_host) return;
+    if (!_host || _leaving) return;
     CGRect frame = [self restFrame];
-    self.frame = CGRectMake(frame.origin.x, self.frame.origin.y, frame.size.width, frame.size.height);
+    self.bounds = CGRectMake(0, 0, frame.size.width, frame.size.height);
+    self.center = CGPointMake(CGRectGetMidX(frame), CGRectGetMidY(frame));
     [self fitShadow];
 }
 
