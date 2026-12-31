@@ -599,7 +599,11 @@ static UIImage *ExteriaClassicRoundImageMade(ExteriaSymbol symbol, CGFloat side,
     CGGradientRelease(gradient);
     CGColorSpaceRelease(space);
     CGFloat glyphSide = symbol == ExteriaSymbolSendArrow ? side * 0.5 : side * 0.58;
-    UIImage *glyph = ExteriaSymbolImage(symbol, glyphSide, [UIColor whiteColor]);
+    NSString *asset = symbol == ExteriaSymbolMicrophone ? @"extera-input_mic" :
+                      symbol == ExteriaSymbolVideoCamera ? @"extera-input_video" :
+                      symbol == ExteriaSymbolSendArrow ? @"extera-msg_send" : nil;
+    UIImage *glyph = asset ? ExteriaTintedAssetImage(asset, glyphSide, [UIColor whiteColor]) :
+                             ExteriaSymbolImage(symbol, glyphSide, [UIColor whiteColor]);
     [glyph drawAtPoint:CGPointMake((side - glyph.size.width) / 2, (side - glyph.size.height) / 2)];
     UIImage *image = UIGraphicsGetImageFromCurrentImageContext();
     UIGraphicsEndImageContext();

@@ -21,3 +21,7 @@ the extended shared glyphs are rasterized from the same catalog by
 tools/make_apple_glyphs.py. its source table records each imageset. the message
 status marks follow PresentationThemeEssentialGraphics and
 PresentationResourcesChat in TelegramPresentationData.
+
+the news tab uses Chat List/Tabs/IconNews and Resources/Animations/TabNews.tgs
+from Telegram iOS 4334a025cf. the view counter uses Chat/Message/ImpressionCount
+from the same revision. the tab animation uses the day and night tab colors.

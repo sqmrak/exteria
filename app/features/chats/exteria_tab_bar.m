@@ -31,7 +31,7 @@ static UIColor *ExteriaTabActiveColor(void) { return ExteriaImportedThemeColor("
 
 static NSString *ExteriaAppleTabName(ExteriaSymbol symbol) {
     switch (symbol) {
-        case ExteriaSymbolNews: return @"article";
+        case ExteriaSymbolNews: return @"news";
         case ExteriaSymbolChats: return @"chats";
         case ExteriaSymbolPerson: return @"contacts";
         case ExteriaSymbolPhone: return @"calls";
@@ -42,7 +42,9 @@ static NSString *ExteriaAppleTabName(ExteriaSymbol symbol) {
 
 static UIImage *ExteriaTabImage(ExteriaSymbol symbol, UIColor *color) {
     NSString *name = ExteriaThemeIsApple() ? ExteriaAppleTabName(symbol) : nil;
-    UIImage *image = name && symbol != ExteriaSymbolNews ? ExteriaTintedAssetImage([@"apple-tab-" stringByAppendingString:name], 30, color) : nil;
+    if (!name) return ExteriaSymbolImage(symbol, TAB_ICON_SIZE, color);
+    NSString *asset = symbol == ExteriaSymbolNews ? @"tab-news" : [@"apple-tab-" stringByAppendingString:name];
+    UIImage *image = ExteriaTintedAssetImage(asset, 30, color);
     return image ?: ExteriaSymbolImage(symbol, TAB_ICON_SIZE, color);
 }
 
@@ -231,8 +233,8 @@ static UIImage *ExteriaTabImage(ExteriaSymbol symbol, UIColor *color) {
     BOOL apple = ExteriaThemeIsApple();
     _icon.frame = apple ? CGRectMake((width - 34) / 2, 1, 34, 32)
                         : CGRectMake((width - TAB_ICON_SIZE * 1.4) / 2, 5, TAB_ICON_SIZE * 1.4, TAB_ICON_SIZE);
-    /* the article fills 80% of its canvas, the other tab animations have wider margins */
-    if (_symbol == ExteriaSymbolNews) _tabAnimation.frame = CGRectMake((width - 25) / 2 - 1, 4.5, 25, 25);
+    /* IconNews sits one point left of center on its 30 point canvas */
+    if (_symbol == ExteriaSymbolNews) _tabAnimation.frame = CGRectMake((width - 49) / 2 - 1, -7, 49, 49);
     else _tabAnimation.frame = CGRectMake((width - 51) / 2, -9, 51, 51);
     CGFloat pillHeight = TAB_ICON_SIZE + 2;
     CGFloat pillWidth = MAX(0, MIN(56, width - 6));
