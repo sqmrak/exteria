@@ -161,6 +161,7 @@ typedef enum { NoticeOffer, NoticeWorking, NoticeDone, NoticeHandedOff, NoticeFa
     if (offer) {
         _title.text = [NSString stringWithFormat:NSLocalizedString(@"release.title", nil), _version];
         _status.text = can ? @"" : NSLocalizedString(_ipaURL.length && _digestURL.length ? @"release.readonly" : @"release.noasset", nil);
+        if (!can && [ExteriaUpdater isSystemInstall]) _status.text = NSLocalizedString(@"release.deb", nil);
         [_primary setTitle:NSLocalizedString(can ? @"release.update" : @"release.open", nil) forState:UIControlStateNormal];
         [_secondary setTitle:NSLocalizedString(@"release.later", nil) forState:UIControlStateNormal];
     } else if (working) {
@@ -250,7 +251,7 @@ typedef enum { NoticeOffer, NoticeWorking, NoticeDone, NoticeHandedOff, NoticeFa
     });
 }
 - (void)openRelease {
-    [ExteriaUpdater openDownloadOfIpaURL:_ipaURL];
+    [ExteriaUpdater openDownloadOfIpaURL:[ExteriaUpdater isSystemInstall] ? nil : _ipaURL];
     [self close];
 }
 - (void)primaryTapped {

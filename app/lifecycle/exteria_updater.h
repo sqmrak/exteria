@@ -19,7 +19,8 @@ typedef enum {
 
 /* the roots GitHub's api, its pages and its download hosts chain to: the shared pem files of the bundle, nil when one is missing */
 + (NSData *)trustedRoots;
-/* in-place updates require a writable jailbreak installation and uicache */
++ (BOOL)isSystemInstall;
+/* the ipa executable lacks the signature the deb needs in Applications */
 + (BOOL)canInstallInPlace;
 /* before ios 7.1, a user app on a phone with AppSync can use the local http manifest */
 + (BOOL)canInstallThroughInstaller;

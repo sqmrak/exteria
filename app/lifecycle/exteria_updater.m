@@ -159,12 +159,17 @@ static exteria_status fetch(NSString *url, NSData *roots, int timeout_ms, size_t
     return roots;
 }
 
++ (BOOL)isSystemInstall {
+    NSString *parent = [[[NSBundle mainBundle] bundlePath] stringByDeletingLastPathComponent];
+    return [parent.lastPathComponent isEqualToString:@"Applications"];
+}
+
 /* a user app installed with an apple signature has no entitlement to write its own bundle, so the probe below fails and it is left alone; an ldid
    install of the jailbreak ipa (appsync, 3utools on a jailbroken phone) keeps the entitlement and passes */
 + (BOOL)canInstallInPlace {
     NSString *bundle = [[[NSBundle mainBundle] bundlePath] stringByResolvingSymlinksInPath];
-    if (![bundle hasPrefix:@"/Applications/"] && ![bundle hasPrefix:@"/var/jb/Applications/"] &&
-        ![bundle hasPrefix:@"/private/var/jb/Applications/"] && ![bundle hasPrefix:@"/private/var/containers/Bundle/Application/"] &&
+    if ([self isSystemInstall]) return NO;
+    if (![bundle hasPrefix:@"/private/var/containers/Bundle/Application/"] &&
         ![bundle hasPrefix:@"/var/containers/Bundle/Application/"]) return NO;
     if (access("/usr/bin/uicache", X_OK) != 0 && access("/var/jb/usr/bin/uicache", X_OK) != 0) return NO;
     NSString *template = [bundle stringByAppendingPathComponent:@".exteria-update-probe-XXXXXX"];
@@ -180,13 +185,11 @@ static exteria_status fetch(NSString *url, NSData *roots, int timeout_ms, size_t
     return writable;
 }
 
-/* a system app in /Applications is left to the in-place path: installd would put a second copy with the same identifier among the user apps */
 + (BOOL)canInstallThroughInstaller {
     /* ios 7.1 requires an https manifest, but the local file server only speaks http */
     NSString *version = [[UIDevice currentDevice] systemVersion];
     if (!version.length || [version compare:@"7.1" options:NSNumericSearch] != NSOrderedAscending) return NO;
-    NSString *bundle = [[[NSBundle mainBundle] bundlePath] stringByResolvingSymlinksInPath];
-    if ([bundle hasPrefix:@"/Applications/"] || [bundle hasPrefix:@"/var/jb/Applications/"] || [bundle hasPrefix:@"/private/var/jb/Applications/"]) return NO;
+    if ([self isSystemInstall]) return NO;
     return access("/Library/MobileSubstrate/DynamicLibraries/AppSyncUnified-installd.dylib", R_OK) == 0 ||
            access("/var/jb/Library/MobileSubstrate/DynamicLibraries/AppSyncUnified-installd.dylib", R_OK) == 0 ||
            access("/var/jb/usr/lib/TweakInject/AppSyncUnified-installd.dylib", R_OK) == 0;
