@@ -35,6 +35,7 @@
     NSUInteger _buttonCount;
 }
 /* the ReplyMarkup of a message; nil when it holds nothing the screens show (no markup, an unknown constructor, empty rows) */
++ (ExteriaMarkup *)markupWithRow:(NSUInteger)index inMarkup:(const exteria_markup *)raw;
 + (ExteriaMarkup *)markupWithValue:(const exteria_tl_value *)value;
 @property (nonatomic, readonly) exteria_markup_kind kind;
 @property (nonatomic, readonly) BOOL resize;

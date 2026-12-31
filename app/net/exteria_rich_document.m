@@ -1,4 +1,5 @@
 #import "exteria_rich_document.h"
+#import "exteria_bot_markup.h"
 #include "exteria_tl_ids.h"
 
 #import "exteria_message.h"
@@ -49,6 +50,7 @@ static NSString *ExteriaPageString(const exteria_tl_value *web, const char *key,
 
 @synthesize kind = _kind;
 @synthesize level = _level;
+@synthesize buttons = _buttons;
 @synthesize indent = _indent;
 @synthesize quote = _quote;
 @synthesize flags = _flags;
@@ -65,6 +67,7 @@ static NSString *ExteriaPageString(const exteria_tl_value *web, const char *key,
     self = [super init];
     if (!self) return nil;
     _kind = (exteria_rich_kind)block->kind;
+    if (block->button_row) _buttons = [[ExteriaMarkup markupWithRow:block->button_row - 1 inMarkup:&doc->buttons] retain];
     _level = block->level;
     _indent = block->indent;
     _quote = block->quote;
@@ -86,6 +89,7 @@ static NSString *ExteriaPageString(const exteria_tl_value *web, const char *key,
 }
 
 - (void)dealloc {
+    [_buttons release];
     [_label release];
     [_text release];
     [_entities release];
@@ -97,6 +101,7 @@ static NSString *ExteriaPageString(const exteria_tl_value *web, const char *key,
 
 @implementation ExteriaRichDocument
 
+@synthesize hasButtons = _hasButtons;
 @synthesize blocks = _blocks;
 @synthesize rtl = _rtl;
 @synthesize truncated = _truncated, partial = _partial, pageURL = _pageURL;
@@ -122,6 +127,7 @@ static NSString *ExteriaPageString(const exteria_tl_value *web, const char *key,
     ExteriaRichDocument *document = nil;
     if (blocks.count) {
         document = [[[ExteriaRichDocument alloc] init] autorelease];
+        document->_hasButtons = doc->buttons.row_count > 0;
         document->_blocks = [blocks copy];
         document->_partial = exteria_tl_has(content, "part");
         if (exteria_tl_is(content, EXTERIA_TL_ID_page)) {

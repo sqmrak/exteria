@@ -1,4 +1,5 @@
 #import "exteria_message.h"
+#import "exteria_rich_document.h"
 #import "exteria_reaction_artwork.h"
 #import "exteria_text_filter.h"
 
@@ -318,14 +319,22 @@ static NSMutableDictionary *ExteriaCustomTexts(void) {
 @synthesize webPage = _webPage;
 @synthesize hasMarkup = _hasMarkup;
 
-- (NSString *)markupKey {
-    if (!_markup) return @"";
-    NSMutableString *key = [NSMutableString stringWithFormat:@"%d:", (int)_markup.kind];
-    for (NSArray *row in _markup.rows) {
+static void append_markup_key(NSMutableString *key, ExteriaMarkup *markup) {
+    [key appendFormat:@"%d:", (int)markup.kind];
+    for (NSArray *row in markup.rows) {
         /* the data of a callback is part of what the button is: a bot that edits its message in place keeps the words of "next" and changes what it sends back, and a
            row kept for the old data answers every press with DATA_INVALID */
-        for (ExteriaMarkupButton *button in row) [key appendFormat:@"%d,%@,%@,%@;", (int)button.kind, button.text, button.argument, button.data ? [button.data description] : @""];
+        for (ExteriaMarkupButton *button in row) [key appendFormat:@"%d,%d,%@,%@,%@;", (int)button.kind, (int)button.style, button.text, button.argument, button.data ? [button.data description] : @""];
         [key appendString:@"|"];
+    }
+}
+
+- (NSString *)markupKey {
+    if (!_markup && !_rich.hasButtons) return @"";
+    NSMutableString *key = [NSMutableString string];
+    append_markup_key(key, _markup);
+    if (_rich.hasButtons) {
+        for (ExteriaRichBlock *block in _rich.blocks) if (block.buttons) append_markup_key(key, block.buttons);
     }
     return key;
 }
@@ -534,7 +543,7 @@ NSArray *ExteriaTextEntities(NSString *text, const exteria_entity *entities, siz
     [message->_media release];
     message->_media = [[ExteriaMedia mediaWithInfo:&info] retain];
     /* the send can finish before the server supplies the document id */
-    if (outgoing->kind == ExteriaOutgoingVoice && !outgoing->viewOnce) message->_media.localVoicePath = outgoing->path;
+    if ((outgoing->kind == ExteriaOutgoingVoice || outgoing->kind == ExteriaOutgoingVideo) && !outgoing->viewOnce) message->_media.localVoicePath = outgoing->path;
     message->_pendingSend = [outgoing retain];
     return message;
 }

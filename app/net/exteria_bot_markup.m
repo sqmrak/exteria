@@ -56,6 +56,15 @@ static NSString *ExteriaUtf8(const char *bytes) {
         free(raw);
         return nil;
     }
+    ExteriaMarkup *markup = [self markupWithRow:NSNotFound inMarkup:raw];
+    free(raw);
+    return markup;
+}
+
++ (ExteriaMarkup *)markupWithRow:(NSUInteger)index inMarkup:(const exteria_markup *)raw {
+    if (index != NSNotFound && index >= raw->row_count) return nil;
+    NSUInteger first = index == NSNotFound ? 0 : index;
+    NSUInteger end = index == NSNotFound ? raw->row_count : index + 1;
     ExteriaMarkup *markup = [[[ExteriaMarkup alloc] init] autorelease];
     markup->_kind = (exteria_markup_kind)raw->kind;
     markup->_resize = raw->resize;
@@ -65,15 +74,16 @@ static NSString *ExteriaUtf8(const char *bytes) {
     markup->_placeholder = [ExteriaUtf8(raw->placeholder) copy];
     NSMutableArray *rows = [NSMutableArray arrayWithCapacity:raw->row_count];
     NSUInteger at = 0;
-    for (unsigned r = 0; r < raw->row_count; ++r) {
+    for (NSUInteger r = 0; r < first; ++r) at += raw->row_size[r];
+    NSUInteger start = at;
+    for (NSUInteger r = first; r < end; ++r) {
         NSMutableArray *row = [NSMutableArray arrayWithCapacity:raw->row_size[r]];
         for (unsigned k = 0; k < raw->row_size[r]; ++k) [row addObject:[ExteriaMarkupButton buttonWithRow:&raw->buttons[at++] markup:raw]];
         [rows addObject:row];
     }
     markup->_rows = [rows copy];
-    markup->_rowSizes = [[NSData alloc] initWithBytes:raw->row_size length:raw->row_count];
-    markup->_buttonCount = at;
-    free(raw);
+    markup->_rowSizes = [[NSData alloc] initWithBytes:raw->row_size + first length:end - first];
+    markup->_buttonCount = at - start;
     return markup;
 }
 
