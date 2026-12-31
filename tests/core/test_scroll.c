@@ -319,6 +319,18 @@ static void returns_through_replies(void) {
 }
 
 int main(void) {
+    CHECK(near(exteria_archive_progress(-20), 0));
+    CHECK(near(exteria_archive_progress(8), 0));
+    CHECK(near(exteria_archive_progress(28), 0.5));
+    CHECK(near(exteria_archive_progress(48), 1));
+    CHECK(near(exteria_archive_progress(200), 1));
+    for (int i = 0; i < 50; ++i)
+        CHECK(exteria_archive_progress(i) <= exteria_archive_progress(i + 0.5));
+    CHECK(!exteria_scroll_compact_web_header(0, 55));
+    CHECK(exteria_scroll_compact_web_header(0, 56));
+    CHECK(exteria_scroll_compact_web_header(1, 12));
+    CHECK(!exteria_scroll_compact_web_header(1, 11));
+    CHECK(!exteria_scroll_compact_web_header(1, -24));
     returns_through_replies();
     archive_requires_a_completed_pull_from_top();
     end_button_after_unread_page();

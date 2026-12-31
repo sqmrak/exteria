@@ -4,6 +4,11 @@
 #include "exteria_status.h"
 #include <stdint.h>
 
+/* keep the header stable through small reversals and the bounce at the top */
+static inline int exteria_scroll_compact_web_header(int compact, double distance) {
+    return distance >= (compact ? 12 : 56);
+}
+
 #define EXTERIA_REPLY_DEPTH 32
 typedef struct {
     int32_t ids[EXTERIA_REPLY_DEPTH];
@@ -45,10 +50,19 @@ typedef enum {
     EXTERIA_PULL_UPDATE_ARCHIVE
 } exteria_chat_pull;
 
+#define EXTERIA_ARCHIVE_DISTANCE 48
+
+static inline double exteria_archive_progress(double pull) {
+    if (!(pull > 8)) return 0;
+    if (pull >= EXTERIA_ARCHIVE_DISTANCE) return 1;
+    double t = (pull - 8) / (EXTERIA_ARCHIVE_DISTANCE - 8);
+    return t * t * (3 - 2 * t);
+}
+
 /* a full pull must reach the archive even before the first search of the session */
 static inline exteria_chat_pull exteria_chat_pull_action(double start, double end, int cancelled, int allow_archive) {
     if (cancelled) return EXTERIA_PULL_NONE;
-    if (allow_archive && start <= 1 && end <= -48) return EXTERIA_PULL_ARCHIVE;
+    if (allow_archive && start <= 1 && end <= -EXTERIA_ARCHIVE_DISTANCE) return EXTERIA_PULL_ARCHIVE;
     return end <= -24 ? EXTERIA_PULL_SEARCH : EXTERIA_PULL_NONE;
 }
 
