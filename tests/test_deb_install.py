@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class DebInstallTests(unittest.TestCase):
-    def install(self, rootless=False, marker=False, failure=False):
+    def install(self, rootless=False, marker=False, failure=False, registration=None):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             payload = root / "var/jb/Applications/Exteria.app"
@@ -20,6 +20,11 @@ class DebInstallTests(unittest.TestCase):
             (root / "var/mobile").mkdir(parents=True)
             if rootless:
                 (root / "var/jb/.procursus_strapped").touch()
+            if registration is not None:
+                cache = root / "var/jb/usr/bin/uicache"
+                cache.parent.mkdir(parents=True)
+                cache.write_text('#!/bin/sh\necho "register ${1:-all}" >> "$LOG"\n' + registration + '\n')
+                cache.chmod(0o755)
             if marker:
                 prefs = root / "var/mobile/Library/Preferences"
                 prefs.mkdir(parents=True)
@@ -31,10 +36,12 @@ class DebInstallTests(unittest.TestCase):
             log = root / "calls"
             log.touch()
             script = (ROOT / "packaging/deb/postinst").read_text()
-            script = re.sub(r"(?<![\w/])/(?=var/|Applications/|usr/|bin/)", str(root) + "/", script)
+            if not rootless:
+                script = script.replace("${JBROOT}/usr/", "/usr/")
+            script = re.sub(r"(?<![\w/}])/(?=var/|Applications/|usr/|bin/)", str(root) + "/", script)
             env = dict(os.environ, LOG=str(log), STATUS=str(int(failure)))
             result = subprocess.run(["sh", "-c", "chown() { return 0; }\n" + script], env=env)
-            self.assertEqual(result.returncode, int(failure))
+            self.assertEqual(result.returncode, int(failure or registration == "exit 1"))
             return log.read_text().splitlines()
 
     def test_internal_apps(self):
@@ -44,3 +51,8 @@ class DebInstallTests(unittest.TestCase):
         self.assertEqual(self.install(rootless=True, marker=True), [])
         self.assertEqual(self.install(marker=True), ["--system-notifications off"])
         self.assertEqual(self.install(marker=True, failure=True), ["--system-notifications off"])
+
+    def test_rootless_registration(self):
+        self.assertEqual(self.install(rootless=True, registration="exit 0"), ["register -p"])
+        self.assertEqual(self.install(rootless=True, registration='[ "$#" -eq 0 ]'), ["register -p", "register all"])
+        self.assertEqual(self.install(rootless=True, registration="exit 1"), ["register -p", "register all"])

@@ -70,6 +70,12 @@ refresh_app_cache() {
   "$UICACHE" -p "$APP" || "$UICACHE"
 }
 
+# a rootless install can be opened as soon as dpkg returns, before a background uicache registers the bundle
+if [ -n "$JBROOT" ]; then
+  refresh_app_cache || { echo "exteria: could not register $APP" >&2; exit 1; }
+  exit 0
+fi
+
 # ios 5 and 6 register the app after uicache but keep drawing the icon springboard loaded
 # blank until it restarts. uicache of those systems has no -p and rebuilds every app, so it
 # outlasts a fixed delay and a springboard started before it returns loads the blank icon again;
