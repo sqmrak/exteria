@@ -302,7 +302,10 @@ void ExteriaMaterialRipple(UIControl *control, CGPoint point, UIColor *ink) {
     /* clip the ink alone so the shadow of a floating button stays outside its outline */
     CALayer *clip = [CALayer layer];
     clip.frame = bounds;
-    clip.cornerRadius = control.layer.cornerRadius;
+    CGFloat corner = control.layer.cornerRadius;
+    if (corner <= 0 && [control isKindOfClass:[UIButton class]])
+        corner = MIN(bounds.size.width, bounds.size.height) / 2;
+    clip.cornerRadius = corner;
     clip.masksToBounds = YES;
     CALayer *ripple = [CALayer layer];
     ripple.bounds = CGRectMake(0, 0, 2 * radius, 2 * radius);

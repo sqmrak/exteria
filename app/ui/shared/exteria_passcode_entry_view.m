@@ -172,7 +172,8 @@ static CGPathRef ExteriaKeyPathCreate(const CGPoint *points) {
     _shapeKeys = !ExteriaThemeIsClassic();
     _plates = [[NSMutableArray alloc] init];
     for (NSInteger i = 0; i < 10; ++i) {
-        UIButton *key = ExteriaButton();
+        /* the animated plate supplies its own press feedback */
+        UIButton *key = [UIButton buttonWithType:UIButtonTypeCustom];
         key.tag = i;
         [key setTitle:[NSString stringWithFormat:@"%ld", (long)i] forState:UIControlStateNormal];
         key.titleLabel.font = ExteriaFontRegular(30);
