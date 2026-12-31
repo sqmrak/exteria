@@ -204,8 +204,10 @@ static void ExteriaFillCapsule(CGContextRef context, CGRect rect, UIColor *color
     }
     if (_item.viewsText.length) {
         /* the view count of a post: a small eye, the count, then the time */
-        UIImage *eye = ExteriaSymbolImage(ExteriaSymbolEye, 12, color);
-        [eye drawAtPoint:CGPointMake(timeX, origin.y + 1.5)];
+        BOOL apple = ExteriaThemeIsApple();
+        UIImage *eye = apple ? ExteriaTintedAssetImage(@"apple-impression", 13, color)
+                             : ExteriaSymbolImage(ExteriaSymbolEye, 12, color);
+        [eye drawAtPoint:CGPointMake(timeX, origin.y + (apple ? 2.5 : 1.5))];
         ExteriaDrawStringAt(_item.viewsText, ExteriaFontRegular(11), CGPointMake(timeX + 15.5, origin.y));
         timeX += _item.viewsWidth;
     }
@@ -861,6 +863,7 @@ static void ExteriaDrawPollMark(CGContextRef context, CGRect mark, UIColor *fill
     ExteriaMessage *_tappedMedia;
     UITapGestureRecognizer *_doubleTap;
     ExteriaMarkupView *_markupView;
+    NSMutableArray *_richButtons;
     NSMutableArray *_commenters;
     NSMutableArray *_pollVoters;
     UIButton *_share;
@@ -1070,6 +1073,7 @@ static void ExteriaDrawPollMark(CGContextRef context, CGRect mark, UIColor *fill
     [_selectCover release];
     [_selectMark release];
     [_selectCheck release];
+    [_richButtons release];
     [_markupView release];
     [self detachRound];
     [self cancelMediaLoad];
@@ -1255,6 +1259,7 @@ static void ExteriaDrawPollMark(CGContextRef context, CGRect mark, UIColor *fill
     _gifLabel.hidden = YES;
     _picture.image = nil;
     [_map cancelTiles]; _map.hidden=YES;
+    for (UIView *row in _richButtons) row.hidden = YES;
     _markupView.hidden = YES;
 }
 
@@ -1720,27 +1725,41 @@ static CGFloat ExteriaPictureSide(ExteriaChatItem *item) {
     if (item.showsShare) _share.frame = CGRectOffset(item.shareFrame, bubble.origin.x, bubble.origin.y);
 }
 
-/* the keyboard under a bot's message is a view made when the first such row needs it, hidden for every other row */
+- (ExteriaMarkupView *)newMarkupView {
+    ExteriaMarkupView *view = [[ExteriaMarkupView alloc] init];
+    ExteriaWeakReference *weak = _weak;
+    view.pressHandler = ^(ExteriaMarkupButton *button) {
+        ExteriaMessageCell *cell = weak.target;
+        if (cell) [cell.delegate messageCell:cell didPressButton:button];
+    };
+    [self.contentView addSubview:view];
+    return view;
+}
+
 - (void)configureMarkupForItem:(ExteriaChatItem *)item {
+    NSUInteger index = 0;
+    for (ExteriaRichButtonRow *row in item.richLayout.buttonRows) {
+        if (!_richButtons) _richButtons = [[NSMutableArray alloc] init];
+        if (index == _richButtons.count) [_richButtons addObject:[[self newMarkupView] autorelease]];
+        ExteriaMarkupView *view = [_richButtons objectAtIndex:index++];
+        view.hidden = NO;
+        view.embedded = YES;
+        view.frame = CGRectOffset(row->frame, item.bubbleFrame.origin.x + item.richOrigin.x, item.bubbleFrame.origin.y + item.richOrigin.y);
+        [view setMarkup:row->markup frames:row->buttons];
+    }
+    for (; index < _richButtons.count; ++index) [[_richButtons objectAtIndex:index] setHidden:YES];
     if (!item.markup) {
         _markupView.hidden = YES;
         return;
     }
-    if (!_markupView) {
-        _markupView = [[ExteriaMarkupView alloc] init];
-        ExteriaWeakReference *weak = _weak;
-        _markupView.pressHandler = ^(ExteriaMarkupButton *button) {
-            ExteriaMessageCell *cell = weak.target;
-            if (cell) [cell.delegate messageCell:cell didPressButton:button];
-        };
-        [self.contentView addSubview:_markupView];
-    }
+    if (!_markupView) _markupView = [self newMarkupView];
     _markupView.hidden = NO;
     _markupView.frame = item.markupFrame;
     [_markupView setMarkup:item.markup frames:item.markupButtons];
 }
 
 - (void)setBusyMarkupButton:(ExteriaMarkupButton *)button {
+    for (ExteriaMarkupView *row in _richButtons) [row setBusyButton:button];
     [_markupView setBusyButton:button];
 }
 
@@ -2046,8 +2065,8 @@ static BOOL ExteriaMessageUploading(ExteriaMessage *message) {
 }
 
 /* the ring of a picture of an album, a little smaller than the picture when the picture is small */
-static CGRect ExteriaAlbumRingFrame(CGRect tile) {
-    CGFloat side = MIN(MEDIA_BUTTON, MIN(tile.size.width, tile.size.height) - 8);
+static CGRect ExteriaMediaRingFrame(CGRect tile) {
+    CGFloat side = MAX(0, MIN(MEDIA_BUTTON, MIN(tile.size.width, tile.size.height) - 8));
     return CGRectMake(CGRectGetMidX(tile) - side / 2, CGRectGetMidY(tile) - side / 2, side, side);
 }
 
@@ -2103,7 +2122,7 @@ static CGRect ExteriaAlbumRingFrame(CGRect tile) {
         ExteriaMediaActionView *ring = [_albumUploads objectAtIndex:i];
         ring.hidden = !uploading;
         if (uploading) {
-            ring.frame = ExteriaAlbumRingFrame(frame);
+            ring.frame = ExteriaMediaRingFrame(frame);
             ring.discColor = ExteriaColorBubbleCapsule();
             [ring setIcon:ExteriaMediaIconCancel animated:NO];
             [ring setProgress:message.uploadProgress];
@@ -2147,7 +2166,7 @@ static CGRect ExteriaAlbumRingFrame(CGRect tile) {
 
 /* the button sits in the middle of the picture, on the dark capsule of the bubbles */
 - (void)placeMediaButtonOver:(CGRect)frame {
-    _play.frame = CGRectMake(CGRectGetMidX(frame) - MEDIA_BUTTON / 2, CGRectGetMidY(frame) - MEDIA_BUTTON / 2, MEDIA_BUTTON, MEDIA_BUTTON);
+    _play.frame = ExteriaMediaRingFrame(frame);
     _play.discColor = ExteriaColorBubbleCapsule();
     _play.hidden = NO;
 }
@@ -2230,10 +2249,12 @@ static CGRect ExteriaAlbumRingFrame(CGRect tile) {
         return;
     }
     [[self loadAction] setIcon:ExteriaMediaIconDownload animated:NO];
-    if (startAtOnce) [self startMediaLoad:NO];
+    NSNumber *progress = [_media downloadProgressForFile:content.file];
+    if (progress) [self startMediaLoad:YES progress:progress.floatValue];
+    else if (startAtOnce) [self startMediaLoad:NO progress:0];
 }
 
-- (void)startMediaLoad:(BOOL)asked {
+- (void)startMediaLoad:(BOOL)asked progress:(float)initial {
     ExteriaMedia *content = _item.message.media;
     if (_loadRequest || _loadedPath || !content.file) return;
     ExteriaMediaActionView *action = [self loadAction];
@@ -2242,9 +2263,9 @@ static CGRect ExteriaAlbumRingFrame(CGRect tile) {
     _loadFailed = NO;
     _loadAsked = asked;
     [action setIcon:ExteriaMediaIconCancel animated:YES];
-    _loadProgress = 0;
-    [action setProgress:0];
-    [self showFileProgress:0];
+    _loadProgress = initial;
+    [action setProgress:initial];
+    [self showFileProgress:initial];
     NSUInteger token = ++_loadToken;
     ExteriaWeakReference *weak = _weak;
     NSUInteger request = [_media loadPathForFile:content.file size:content.size progress:^(float fraction) {
@@ -2273,7 +2294,10 @@ static CGRect ExteriaAlbumRingFrame(CGRect tile) {
         [cell mediaArrived];
         if (cell->_loadAsked && [cell.delegate respondsToSelector:@selector(messageCell:didDownloadMedia:)]) [cell.delegate messageCell:cell didDownloadMedia:cell->_item.message];
     }];
-    if (request && token == _loadToken && !_loadedPath && !_loadFailed) _loadRequest = request;
+    if (request && token == _loadToken && !_loadedPath && !_loadFailed) {
+        _loadRequest = request;
+        if (asked) [_media keepPathRequest:request progress:initial];
+    }
 }
 
 /* the file is on the disk: the ring turns into the triangle, and a round message that was asked to play does */
@@ -2305,7 +2329,8 @@ static CGRect ExteriaAlbumRingFrame(CGRect tile) {
 
 - (void)cancelMediaTransfer {
     ++_loadToken;
-    [_media cancelPathRequest:_loadRequest];
+    if (_loadAsked) [_media cancelUserDownload:_loadRequest];
+    else [_media cancelPathRequest:_loadRequest];
     _loadRequest = 0;
     _playWhenLoaded = NO;
     _body.fileProgressText = nil;
@@ -2326,6 +2351,7 @@ static CGRect ExteriaAlbumRingFrame(CGRect tile) {
        wanted; the token drop below only mutes the callbacks of this cell */
     if (_loadRequest && _loadAsked) {
         ++_loadToken;
+        [_media cancelPathRequest:_loadRequest];
         _loadRequest = 0;
         _playWhenLoaded = NO;
         _body.fileProgressText = nil;
@@ -2353,7 +2379,7 @@ static CGRect ExteriaAlbumRingFrame(CGRect tile) {
         [_play setIcon:ExteriaMediaIconDownload animated:YES];
         return YES;
     }
-    [self startMediaLoad:YES];
+    [self startMediaLoad:YES progress:0];
     return !_loadFailed;
 }
 
@@ -2373,7 +2399,7 @@ static CGRect ExteriaAlbumRingFrame(CGRect tile) {
         [_voiceAction setIcon:ExteriaMediaIconDownload animated:YES];
         return;
     }
-    [self startMediaLoad:YES];
+    [self startMediaLoad:YES progress:0];
 }
 
 #pragma mark voice button
@@ -2504,12 +2530,13 @@ static CGRect ExteriaAlbumRingFrame(CGRect tile) {
             [_play setIcon:ExteriaMediaIconDownload animated:YES];
         } else {
             _loadAsked = YES;
+            [_media keepPathRequest:_loadRequest progress:_loadProgress];
             _playWhenLoaded = YES;
         }
         return;
     }
     _playWhenLoaded = YES;
-    [self startMediaLoad:YES];
+    [self startMediaLoad:YES progress:0];
 }
 
 - (void)beginRoundAtPath:(NSString *)path {
@@ -2714,6 +2741,7 @@ static CGRect ExteriaAlbumRingFrame(CGRect tile) {
     if (_loadRequest) {
         if (!_loadAsked) {
             _loadAsked = YES;
+            [_media keepPathRequest:_loadRequest progress:_loadProgress];
             _gifPlayRequested = YES;
             [self setAnimating:YES];
             return;
@@ -2727,7 +2755,7 @@ static CGRect ExteriaAlbumRingFrame(CGRect tile) {
     _gifFailed = NO;
     _gifPlayRequested = YES;
     [self setAnimating:YES];
-    if (!_loadedPath) [self startMediaLoad:YES];
+    if (!_loadedPath) [self startMediaLoad:YES progress:0];
 }
 
 /* telegram animations are silent mp4 documents; AVFoundation on ios 5-10 needs an extension on their cache files */
@@ -3457,6 +3485,7 @@ static void ExteriaSwipeTick(void) {
         }
     }
     if (!_reactions.hidden && CGRectContainsPoint(_reactions.frame, point)) return;
+    for (UIView *row in _richButtons) if (!row.hidden && CGRectContainsPoint(row.frame, point)) return;
     if (_markupView && !_markupView.hidden && CGRectContainsPoint(_markupView.frame, point)) return;
     CGPoint inBody = [tap locationInView:_body];
     ExteriaMessage *message = _item.message;
