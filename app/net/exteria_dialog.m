@@ -1,3 +1,4 @@
+#import "exteria_notify_store.h"
 #import "exteria_dialog.h"
 #import "exteria_text_filter.h"
 #import "exteria_service_line.h"
@@ -49,7 +50,11 @@
 @synthesize premium = _premium;
 @synthesize emojiStatus = _emojiStatus;
 @synthesize pinned = _pinned;
-@synthesize muted = _muted;
+- (BOOL)muted {
+    if (!_inheritsMute) return _muted;
+    exteria_peer_notify settings = ExteriaNotifyScopeStored(exteria_notify_scope_of(_peerKind, _kind == EXTERIA_DIALOG_CHANNEL));
+    return settings.has_mute && exteria_notify_mute_state(settings.mute_until, (int32_t)time(NULL)) != 0;
+}
 @synthesize canPost = _canPost;
 @synthesize admin = _admin;
 @synthesize sendBan = _sendBan;
@@ -156,6 +161,7 @@ static NSString *ExteriaPreviewLabel(exteria_preview_kind kind, NSString *text) 
     _emojiStatus = ExteriaLiveEmojiStatus(row->emoji_status, row->emoji_status_until);
     _pinned = row->pinned;
     _muted = row->muted;
+    _inheritsMute = row->peer_kind && !row->folder && !row->saved && !row->topic_id && !row->notify.has_mute && !row->muted;
     _canPost = row->can_post;
     _admin = row->admin;
     _sendBan = row->send_ban;

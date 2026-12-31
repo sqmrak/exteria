@@ -18,6 +18,7 @@
     long long _emojiStatus;
     BOOL _pinned;
     BOOL _muted;
+    BOOL _inheritsMute;
     BOOL _canPost;
     BOOL _admin;
     int _sendBan;
