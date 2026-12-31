@@ -1,3 +1,4 @@
+#import "exteria_notify_store.h"
 #import "exteria_draft.h"
 #import "exteria_alert_view.h"
 #import "exteria_dust_effect.h"
@@ -53,10 +54,6 @@
 
 #define SEARCH_HEIGHT (ExteriaThemeIsApple() ? 36.0 : 38.0)
 #define HEADER_HEIGHT (SEARCH_HEIGHT + 12)
-/* a scan of a custom folder younger than this is not repeated; the kept chats are the folder */
-#define FOLDER_KEPT_FRESH_SECONDS 90.0
-/* how many new messages of this run are kept to bring a folder copy up to date */
-#define LIVE_MESSAGES_MAX 200
 /* the room above the folders when the field of search is hidden */
 #define HEADER_HEIGHT_NO_SEARCH 6.0
 
@@ -81,21 +78,12 @@
     /* the chats of the main list beyond the first request, kept across reloads so a refresh that returns the first hundred does not cut the list back */
     NSArray *_moreDialogs;
     BOOL _moreLoading;
-    NSMutableDictionary *_folderSnapshots;
-    NSMutableDictionary *_folderSnapshotDates;
-    /* the new messages of this run, oldest first, for the rows of a folder that come from a copy older than they are */
-    NSMutableArray *_liveMessages;
-    /* when the person last sent a message, which the copy of a folder on disk cannot hold if it is older */
-    NSDate *_lastSendAt;
-    BOOL _usingFolderSnapshot;
     NSArray *_shown;
     /* the rows the table shows now, named by ExteriaDialogRowKey, so a refresh can move them instead of redrawing the list */
     NSArray *_displayedKeys;
     UIView *_header;
     ExteriaFolderTabs *_folders;
     ExteriaMiniPlayer *_miniPlayer;
-    id<ExteriaFolderDialogRequest> _folderLoad;
-    NSUInteger _folderProgressToken;
     uint64_t _lastLiveRefreshMs;
     UITextField *_search;
     ExteriaMediaCache *_media;
@@ -131,9 +119,6 @@
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(titleConnectionChanged:) name:ExteriaSessionConnectionDidChangeNotification object:session];
     self.heading = [self titleForMode:ExteriaChatListTitleStored() person:[session ownPerson]];
     _dialogs = [[NSArray alloc] init];
-    _folderSnapshots = [[NSMutableDictionary alloc] init];
-    _folderSnapshotDates = [[NSMutableDictionary alloc] init];
-    _liveMessages = [[NSMutableArray alloc] init];
     _shown = [[NSArray alloc] init];
     _listStyle = ExteriaChatListStyleStored();
     _swipe = ExteriaChatSwipeStored();
@@ -148,8 +133,8 @@
         name:ExteriaDraftDidChangeNotification object:self.session.drafts];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(chatSettingsChanged)
         name:ExteriaChatSettingsDidChangeNotification object:nil];
-    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(folderRulesChanged:)
-        name:ExteriaChatFoldersDidChangeNotification object:session];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(folderRulesChanged:) name:ExteriaFolderIndexDidChangeNotification object:self.session];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(folderRulesChanged:) name:ExteriaNotifyStoreDidChangeNotification object:nil];
     return self;
 }
 
@@ -158,7 +143,6 @@
     if (!self.isViewLoaded) return;
     /* a list under a chat or another tab drops the event, and its next appearance reloads only after 60 seconds: a chat read on another client kept its unread badge */
     if (!self.view.window) {
-        [_folderSnapshotDates removeAllObjects];
         [self dialogsChanged];
         return;
     }
@@ -172,17 +156,15 @@
 /* the list that the server sends takes a round trip after the pause between reloads, and the banner of the message is up before that: the row shows the message and moves up
    at once, and the list that follows says the same */
 - (void)newMessageArrived:(NSNotification *)note {
-    /* a folder tab is shown from a copy of its scan, so a message that lands while another tab is up has to be told to the copy later */
-    if (note.userInfo) {
-        [_liveMessages addObject:note.userInfo];
-        if (_liveMessages.count > LIVE_MESSAGES_MAX) [_liveMessages removeObjectsInRange:NSMakeRange(0, _liveMessages.count - LIVE_MESSAGES_MAX)];
-    }
     if (!self.isViewLoaded) return;
     NSArray *updated = ExteriaDialogsApplyingNewMessage(_dialogs, note.userInfo);
-    if (!updated) return;
-    [_dialogs release];
-    _dialogs = [updated retain];
-    if (!_folderId && !_folders.selectedFolder.folderId) {
+    BOOL indexed = !_folderId && ExteriaDialogsApplyingNewMessage(self.session.folderIndex, note.userInfo) != nil;
+    if (!updated && !indexed) return;
+    if (updated) {
+        [_dialogs release];
+        _dialogs = [updated retain];
+    }
+    if (!_folderId && updated) {
         [_mainDialogs release];
         _mainDialogs = [updated retain];
     }
@@ -191,23 +173,16 @@
     [self reloadTable];
 }
 
-/* the scan of a folder and its copy on disk end before a message the person sends from a chat, and the live events never name that message, so a copy older than the send is not
-   shown as the folder: the scan runs again once, and the copy it saves is newer than the send */
 - (void)messageWasSent:(NSNotification *)note {
-    (void)note;
-    [_lastSendAt release];
-    _lastSendAt = [[NSDate date] retain];
-    [_folderSnapshotDates removeAllObjects];
+    [self liveDialogsChanged:note];
 }
 
 - (void)refreshLiveDialogs {
     _liveRefreshScheduled = NO;
     if (self.view.window) {
         _lastLiveRefreshMs = exteria_system_clock.monotonic_ms(exteria_system_clock.ctx);
-        [_folderSnapshotDates removeAllObjects];
         [self reloadAfterCurrent];
     } else {
-        [_folderSnapshotDates removeAllObjects];
         [self dialogsChanged];
     }
 }
@@ -218,8 +193,11 @@
 }
 
 - (void)folderRulesChanged:(NSNotification *)notification {
-    [_folderSnapshots removeAllObjects];
-    [_folderSnapshotDates removeAllObjects];
+    if (!self.isViewLoaded) return;
+    if ([notification.name isEqualToString:ExteriaFolderIndexDidChangeNotification]) [self loadBadgePictures];
+    [self refreshCounts];
+    [self applyFilters];
+    [self reloadTable];
 }
 
 /* the title of the main list is the word Chats, or what the person chose to read there; the name and the username come once the account answers */
@@ -305,8 +283,6 @@
     if (!self.isViewLoaded || !_dialogs.count) return;
     [self.session applyForumSummariesToDialogs:_dialogs];
     [self.session applyForumSummariesToDialogs:_mainDialogs];
-    /* a folder tab that is shown from its snapshot holds rows of its own, which the two lists above do not reach */
-    for (NSArray *snapshot in [_folderSnapshots allValues]) [self.session applyForumSummariesToDialogs:snapshot];
     [self loadBadgePictures];
     [self refreshCounts];
     [self applyFilters];
@@ -401,9 +377,9 @@
 /* a chat was read here: its count goes from the row now, without asking the server for the list, which can still answer with the old count or make the list wait */
 - (void)dialogRead:(NSNotification *)note {
     /* the rows of the main list and of the folder tabs that are not on screen are other objects of the same chat, and would bring the old count back when their tab is opened */
-    BOOL others = ExteriaDialogsApplyingRead(_mainDialogs, note.userInfo);
-    for (NSArray *snapshot in [_folderSnapshots allValues]) if (ExteriaDialogsApplyingRead(snapshot, note.userInfo)) others = YES;
+    BOOL others = !_folderId && ExteriaDialogsApplyingRead(self.session.folderIndex, note.userInfo);
     if (!ExteriaDialogsApplyingRead(_dialogs, note.userInfo) && !others) return;
+    [self applyFilters];
     [self refreshCounts];
     if (self.isViewLoaded) [self reloadTable];
 }
@@ -423,8 +399,7 @@
 
 - (void)outboxRead:(NSNotification *)note {
     /* the rows of the main list and of the tabs that are not on screen are other objects of the same chat, which would bring the single check back when their tab is opened */
-    BOOL others = ExteriaDialogsApplyingReadOutbox(_mainDialogs, note.userInfo);
-    for (NSArray *snapshot in [_folderSnapshots allValues]) if (ExteriaDialogsApplyingReadOutbox(snapshot, note.userInfo)) others = YES;
+    BOOL others = !_folderId && ExteriaDialogsApplyingReadOutbox(self.session.folderIndex, note.userInfo);
     if (!ExteriaDialogsApplyingReadOutbox(_dialogs, note.userInfo) && !others) return;
     if (self.isViewLoaded) [self reloadTable];
 }
@@ -445,22 +420,17 @@
     [[NSNotificationCenter defaultCenter] removeObserver:self name:ExteriaTypingDidChangeNotification object:self.session.typing];
     [[NSNotificationCenter defaultCenter] removeObserver:self name:ExteriaDraftDidChangeNotification object:self.session.drafts];
     [[NSNotificationCenter defaultCenter] removeObserver:self name:ExteriaChatSettingsDidChangeNotification object:nil];
-    [[NSNotificationCenter defaultCenter] removeObserver:self name:ExteriaChatFoldersDidChangeNotification object:self.session];
+    [[NSNotificationCenter defaultCenter] removeObserver:self name:ExteriaFolderIndexDidChangeNotification object:self.session];
+    [[NSNotificationCenter defaultCenter] removeObserver:self name:ExteriaNotifyStoreDidChangeNotification object:nil];
     _search.delegate = nil;
     [_openCell release];
     [_dialogs release];
     [_mainDialogs release];
     [_moreDialogs release];
-    [_folderSnapshots release];
-    [_folderSnapshotDates release];
-    [_liveMessages release];
-    [_lastSendAt release];
     [_leavingRows removeFromSuperview];
     [_leavingRows release];
     [_shown release];
     [_displayedKeys release];
-    [_folderLoad cancel];
-    [_folderLoad release];
     [_folders release];
     [_archivePull release];
     [_header release];
@@ -591,20 +561,8 @@ static void ExteriaChatsBarSurface(UIButton *button) {
             [me closeOpenCell];
             UIView *leaving = [me snapshotOfRowsForSlide];
             [me.view setNeedsLayout];
-            NSNumber *key = [NSNumber numberWithInt:me->_folders.selectedFolder.folderId];
-            NSArray *known = [me->_folderSnapshots objectForKey:key];
-            /* a folder not seen yet starts empty: the main list under its tab was other chats, which the first rows of the scan then replaced on the screen */
-            if (!known) known = key.intValue ? [NSArray array] : me->_mainDialogs;
-            if (!known) known = [NSArray array];
-            [me applyKnownOutboxReadsTo:known];
-            if (known != me->_dialogs) {
-                [known retain];
-                [me->_dialogs release];
-                me->_dialogs = known;
-            }
             [me applyFilters];
             [me reloadTable];
-            [me reloadDiscardingRunning];
             [me slideRowsInDirection:me->_folders.slideDirection replacing:leaving];
         }];
         [_header addSubview:_folders];
@@ -759,73 +717,8 @@ static void ExteriaChatsBarSurface(UIButton *button) {
 
 #pragma mark data
 
-/* a copy of a folder (the kept scan on disk, or a snapshot) is as old as its scan, and the messages that came or were sent since are not in it: showing it as it is put the old
-   last message of a chat back on the screen after the person came back from that chat. a message already in a row changes nothing, so a copy that is up to date passes unchanged */
-- (NSArray *)rowsBroughtUpToDate:(NSArray *)rows {
-    NSArray *current = rows;
-    for (NSDictionary *message in _liveMessages) {
-        NSArray *updated = ExteriaDialogsApplyingNewMessage(current, message);
-        if (updated) current = updated;
-    }
-    return current;
-}
-
 - (void)loadItemsWithCompletion:(ExteriaListCompletion)completion {
-    NSUInteger token = ++_folderProgressToken;
-    [_folderLoad cancel];
-    [_folderLoad release];
-    _folderLoad = nil;
-    _usingFolderSnapshot = NO;
-    if (!_folderId && _folders.selectedFolder.folderId) {
-        NSNumber *key = [NSNumber numberWithInt:_folders.selectedFolder.folderId];
-        NSArray *snapshot = [_folderSnapshots objectForKey:key];
-        NSDate *date = [_folderSnapshotDates objectForKey:key];
-        if (snapshot && date && -[date timeIntervalSinceNow] < 60) {
-            _usingFolderSnapshot = YES;
-            completion([self rowsBroughtUpToDate:snapshot], nil);
-            return;
-        }
-        ExteriaChatFolder *folder = [[_folders.selectedFolder copy] autorelease];
-        ExteriaWeakReference *weak = _badgeWeak;
-        void (^show)(NSArray *) = ^(NSArray *items) {
-            ExteriaChatsController *controller = weak.target;
-            if (!controller || token != controller->_folderProgressToken) return;
-            /* the rows of a scan are new objects, which know nothing of the topics read meanwhile; a forum without its topic line is a shorter row than in the main list */
-            [controller.session applyForumSummariesToDialogs:items];
-            [controller applyKnownOutboxReadsTo:items];
-            [controller->_folderSnapshots setObject:items forKey:key];
-            [items retain];
-            [controller->_dialogs release];
-            controller->_dialogs = items;
-            [controller applyFilters];
-            [controller reloadTable];
-        };
-        void (^scan)(void) = ^{
-            ExteriaChatsController *controller = weak.target;
-            /* the screen waits for an answer to every request it made, a replaced one included */
-            if (!controller || token != controller->_folderProgressToken) { completion(nil, @"CANCELLED"); return; }
-            controller->_folderLoad = [[controller.session loadDialogsForChatFolder:folder progress:show completion:completion] retain];
-        };
-        /* a scan of a long list takes many pages of the chat list and ends in a flood wait when it is repeated, so a folder scanned a minute ago is shown from the disk, and an
-           older one is shown from the disk while the scan runs */
-        ExteriaListCompletion keptCompletion = [[completion copy] autorelease];
-        NSTimeInterval age = [self.session keptAgeOfChatFolder:folder];
-        BOOL fresh = age >= 0 && age < FOLDER_KEPT_FRESH_SECONDS && (!_lastSendAt || age < -[_lastSendAt timeIntervalSinceNow]);
-        [self.session loadKeptDialogsForChatFolder:folder completion:^(NSArray *kept, NSString *keptError) {
-            (void)keptError;
-            ExteriaChatsController *controller = weak.target;
-            if (!controller || token != controller->_folderProgressToken) { keptCompletion(nil, @"CANCELLED"); return; }
-            kept = kept ? [controller rowsBroughtUpToDate:kept] : nil;
-            if (kept && fresh) {
-                controller->_usingFolderSnapshot = YES;
-                keptCompletion(kept, nil);
-                return;
-            }
-            /* the first rows of the scan replace these, and a scan that fails leaves them on the screen */
-            if (kept && ![controller->_folderSnapshots objectForKey:key]) show(kept);
-            scan();
-        }];
-    } else if (_folderId) {
+    if (_folderId) {
         [self.session loadDialogsInFolder:_folderId completion:completion];
     } else {
         ExteriaWeakReference *weak = _badgeWeak;
@@ -875,8 +768,6 @@ static NSString *ExteriaDialogListKey(ExteriaDialog *dialog) {
         [controller->_mainDialogs release];
         controller->_mainDialogs = merged;
         ExteriaSetMainDialogsSnapshot(merged);
-        /* a chat folder tab shows its own scan, which the main list does not replace */
-        if (controller->_folders.selectedFolder.folderId) return;
         [controller->_dialogs release];
         controller->_dialogs = [merged retain];
         [controller refreshCounts];
@@ -886,10 +777,6 @@ static NSString *ExteriaDialogListKey(ExteriaDialog *dialog) {
 }
 
 - (void)loadKeptItemsWithCompletion:(ExteriaListCompletion)completion {
-    if (!_folderId && _folders.selectedFolder.folderId) {
-        [self.session loadKeptDialogsForChatFolder:_folders.selectedFolder completion:completion];
-        return;
-    }
     [self.session loadCachedDialogsInFolder:_folderId completion:completion];
 }
 
@@ -899,14 +786,7 @@ static NSString *ExteriaDialogListKey(ExteriaDialog *dialog) {
     [_dialogs release];
     _dialogs = [items retain];
     [self applyKnownOutboxReadsTo:items];
-    if (!_folderId && _folders.selectedFolder.folderId) {
-        [self.session applyForumSummariesToDialogs:items];
-        if (!_usingFolderSnapshot) {
-            NSNumber *key = [NSNumber numberWithInt:_folders.selectedFolder.folderId];
-            [_folderSnapshots setObject:items forKey:key];
-            [_folderSnapshotDates setObject:[NSDate date] forKey:key];
-        }
-    } else if (!_folderId) {
+    if (!_folderId) {
         [_mainDialogs release];
         _mainDialogs = [items retain];
         ExteriaSetMainDialogsSnapshot(items);
@@ -923,7 +803,9 @@ static NSString *ExteriaDialogListKey(ExteriaDialog *dialog) {
 /* the custom emoji statuses that follow the names in the list are fetched once, and the rows on screen are drawn again as they land */
 - (void)loadBadgePictures {
     NSMutableArray *documents = [NSMutableArray array];
-    for (ExteriaDialog *dialog in _dialogs) {
+    NSArray *rows = _dialogs ?: [NSArray array];
+    if (!_folderId && self.session.folderIndex.count) rows = [rows arrayByAddingObjectsFromArray:self.session.folderIndex];
+    for (ExteriaDialog *dialog in rows) {
         if (dialog.emojiStatus && !dialog.saved) [documents addObject:[NSNumber numberWithLongLong:dialog.emojiStatus]];
         if (dialog.forumTopicEmoji) [documents addObject:[NSNumber numberWithLongLong:dialog.forumTopicEmoji]];
         for (ExteriaTextEntity *entity in dialog.previewEntities) [documents addObject:[NSNumber numberWithLongLong:entity.documentId]];
@@ -946,12 +828,10 @@ static NSInteger sUnreadTotal;
 NSInteger ExteriaUnreadTotal(void) { return sUnreadTotal; }
 
 - (void)refreshCounts {
-    /* the tabs count the main list, which this screen holds only while the tab of all chats is the one shown */
     if (!_folderId) {
-        if (!_folders.selectedFolder.folderId && _dialogs.count) ExteriaSetMainDialogsSnapshot(_dialogs);
+        if (_dialogs.count) ExteriaSetMainDialogsSnapshot(_dialogs);
         [_folders updateCountsFromDialogs:ExteriaMainDialogsSnapshot()];
     }
-    if (_folders.selectedFolder.folderId) return;
     NSInteger total = 0;
     for (ExteriaDialog *dialog in _dialogs) {
         if (dialog.unread && !dialog.folder && !dialog.muted && !(dialog.peerKind == 3 && dialog.left)) total += dialog.unreadCount;
@@ -967,9 +847,8 @@ NSInteger ExteriaUnreadTotal(void) { return sUnreadTotal; }
 - (void)applyFilters {
     NSMutableArray *shown = [NSMutableArray array];
     BOOL archiveShown = !_archiveHidden || _archivePull.revealed;
-    for (ExteriaDialog *dialog in _dialogs) {
+    for (ExteriaDialog *dialog in [self.session dialogs:_dialogs forChatFolder:_folders.selectedFolder]) {
         if (!dialog.folder && dialog.peerKind == 3 && dialog.left) continue;
-        if (_folders.selectedFolder.folderId && ![_folders.selectedFolder containsDialog:dialog]) continue;
         if (dialog.folder && !archiveShown) continue;
         [shown addObject:dialog];
     }
@@ -1348,7 +1227,7 @@ static NSString *ExteriaDialogRowKey(ExteriaDialog *dialog) {
 - (ExteriaDialog *)nextUnreadChannelAfter:(ExteriaDialog *)current {
     if (!_feedSeen) _feedSeen = [[NSMutableSet alloc] init];
     [_feedSeen addObject:[NSString stringWithFormat:@"%d/%lld", (int)current.peerKind, current.peerId]];
-    for (ExteriaDialog *dialog in _dialogs) {
+    for (ExteriaDialog *dialog in _shown) {
         if (dialog.kind != EXTERIA_DIALOG_CHANNEL || !dialog.unread || dialog.forum || dialog.community) continue;
         if ([_feedSeen containsObject:[NSString stringWithFormat:@"%d/%lld", (int)dialog.peerKind, dialog.peerId]]) continue;
         return dialog;

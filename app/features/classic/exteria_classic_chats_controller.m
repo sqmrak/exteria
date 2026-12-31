@@ -1,3 +1,4 @@
+#import "exteria_notify_store.h"
 #import "exteria_status_label.h"
 #import "exteria_classic_chats_controller.h"
 #import "exteria_chats_controller.h"
@@ -66,7 +67,6 @@
     UIView *_header;
     ExteriaMiniPlayer *_miniPlayer;
     ExteriaFolderTabs *_folders;
-    id<ExteriaFolderDialogRequest> _folderLoad;
     ExteriaStoryStrip *_stories;
     ExteriaLoginPrompt *_prompt;
     UIView *_status;
@@ -107,6 +107,8 @@
     self = [super initWithStyle:UITableViewStylePlain];
     if (!self) return nil;
     _badgeWeak = [[ExteriaWeakReference referenceTo:self] retain];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(folderRulesChanged:) name:ExteriaFolderIndexDidChangeNotification object:_session];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(folderRulesChanged:) name:ExteriaNotifyStoreDidChangeNotification object:nil];
     _session = [session retain];
     _listStyle = ExteriaChatListStyleStored();
     _swipe = ExteriaChatSwipeStored();
@@ -208,8 +210,6 @@
     [_searchButton release];
     [_stories release];
     [_prompt release];
-    [_folderLoad cancel];
-    [_folderLoad release];
     [_folders release];
     _miniPlayer.changeHandler = nil;
     [_miniPlayer release];
@@ -275,9 +275,7 @@
             [me layoutHeader];
             [me applyFilters];
             [me reloadList:NO];
-            ++me->_generation;
-            me->_loading = NO;
-            [me reload];
+            [me refreshStatus];
         }];
         [header addSubview:_folders];
         [_folders installPagingInView:self.view];
@@ -340,12 +338,15 @@
 
 /* the other side read our last message here: the double check comes to its row now */
 - (void)outboxRead:(NSNotification *)note {
-    if (ExteriaDialogsApplyingReadOutbox(_dialogs, note.userInfo) && self.isViewLoaded) [self reloadList:NO];
+    BOOL indexed = !_folderId && ExteriaDialogsApplyingReadOutbox(_session.folderIndex, note.userInfo);
+    if ((ExteriaDialogsApplyingReadOutbox(_dialogs, note.userInfo) || indexed) && self.isViewLoaded) [self reloadList:NO];
 }
 
 /* a chat was read here: the count of its row goes at once, where the list under the chat waited up to a minute for its own reload before it drew the count the server has now */
 - (void)dialogRead:(NSNotification *)note {
-    if (!ExteriaDialogsApplyingRead(_dialogs, note.userInfo)) return;
+    BOOL indexed = !_folderId && ExteriaDialogsApplyingRead(_session.folderIndex, note.userInfo);
+    if (!ExteriaDialogsApplyingRead(_dialogs, note.userInfo) && !indexed) return;
+    [self applyFilters];
     [self reportUnread];
     if (self.isViewLoaded) [self reloadList:NO];
 }
@@ -369,9 +370,12 @@
 - (void)newMessageArrived:(NSNotification *)note {
     if (!self.isViewLoaded) return;
     NSArray *updated = ExteriaDialogsApplyingNewMessage(_dialogs, note.userInfo);
-    if (!updated) return;
-    [_dialogs release];
-    _dialogs = [updated retain];
+    BOOL indexed = !_folderId && ExteriaDialogsApplyingNewMessage(_session.folderIndex, note.userInfo) != nil;
+    if (!updated && !indexed) return;
+    if (updated) {
+        [_dialogs release];
+        _dialogs = [updated retain];
+    }
     [self applyFilters];
     [self reportUnread];
     [self reloadList:NO];
@@ -499,7 +503,7 @@
     [self refreshConnectionTitle];
     [self refreshStatus];
     [self retain];
-    if (!_loadedAt && !_folders.selectedFolder.folderId) {
+    if (!_loadedAt) {
         /* the kept list stands in until the network answers, and stays if it never does */
         [_session loadCachedDialogsInFolder:_folderId completion:^(NSArray *kept, NSString *keptError) {
             (void)keptError;
@@ -538,7 +542,7 @@
         _loadedAt = [[NSDate date] retain];
         [_dialogs release];
         _dialogs = [items retain];
-        if (!_folderId && !_folders.selectedFolder.folderId) ExteriaQuickActionsUpdate(items);
+        if (!_folderId) ExteriaQuickActionsUpdate(items);
         [self loadBadgePictures];
         [_stories refresh];
         [_prompt refresh];
@@ -549,29 +553,15 @@
         [self refreshStatus];
         if (_liveRefreshPending) { _liveRefreshPending = NO; [self reload]; }
     };
-    [_folderLoad cancel];
-    [_folderLoad release];
-    _folderLoad = nil;
-    if (!_folderId && _folders.selectedFolder.folderId) {
-        ExteriaWeakReference *weak = _badgeWeak;
-        _folderLoad = [[_session loadDialogsForChatFolder:_folders.selectedFolder progress:^(NSArray *items) {
-            ExteriaClassicChatsController *controller = weak.target;
-            if (!controller || generation != controller->_generation) return;
-            [items retain];
-            [controller->_dialogs release];
-            controller->_dialogs = items;
-            [controller applyFilters];
-            [controller reloadList:NO];
-            [controller refreshStatus];
-        } completion:loaded] retain];
-    }
-    else [_session loadDialogsInFolder:_folderId completion:loaded];
+    [_session loadDialogsInFolder:_folderId completion:loaded];
 }
 
 /* the custom emoji statuses that follow the names in the list are fetched once, and the rows on screen are drawn again as they land */
 - (void)loadBadgePictures {
     NSMutableArray *documents = [NSMutableArray array];
-    for (ExteriaDialog *dialog in _dialogs) {
+    NSArray *rows = _dialogs ?: [NSArray array];
+    if (!_folderId && _session.folderIndex.count) rows = [rows arrayByAddingObjectsFromArray:_session.folderIndex];
+    for (ExteriaDialog *dialog in rows) {
         if (dialog.emojiStatus && !dialog.saved) [documents addObject:[NSNumber numberWithLongLong:dialog.emojiStatus]];
         for (ExteriaTextEntity *entity in dialog.previewEntities) [documents addObject:[NSNumber numberWithLongLong:entity.documentId]];
     }
@@ -583,7 +573,6 @@
 }
 
 - (void)reportUnread {
-    if (_folders.selectedFolder.folderId) return;
     if (!_folderId) ExteriaSetMainDialogsSnapshot(_dialogs);
     NSInteger total = 0;
     for (ExteriaDialog *dialog in _dialogs) if (dialog.unread && !dialog.folder && !dialog.muted && !(dialog.peerKind == 3 && dialog.left)) total += dialog.unreadCount;
@@ -817,12 +806,21 @@
     [self refreshStatus];
 }
 
+- (void)folderRulesChanged:(NSNotification *)notification {
+    if (!self.isViewLoaded) return;
+    if ([notification.name isEqualToString:ExteriaFolderIndexDidChangeNotification]) [self loadBadgePictures];
+    [self reportUnread];
+    [self applyFilters];
+    [self reloadList:NO];
+    [self refreshStatus];
+}
+
 - (void)applyFilters {
     NSMutableArray *shown = [NSMutableArray array];
-    for (ExteriaDialog *dialog in _dialogs) {
+    for (ExteriaDialog *dialog in [_session dialogs:_dialogs forChatFolder:_folders.selectedFolder]) {
         if (!dialog.folder && dialog.peerKind == 3 && dialog.left) continue;
         if (dialog.folder && _archiveHidden && !_archivePull.revealed) continue;
-        if (!_folders.selectedFolder.folderId || [_folders.selectedFolder containsDialog:dialog]) [shown addObject:dialog];
+        [shown addObject:dialog];
     }
     /* a community shown as one chat holds the chats added to it, which the archive does not fold */
     if (!_folderId) shown = [NSMutableArray arrayWithArray:ExteriaDialogsFoldingCommunities(shown)];
@@ -882,7 +880,7 @@
 
 - (void)readAllChats {
     NSMutableArray *unread = [NSMutableArray array];
-    for (ExteriaDialog *dialog in _dialogs) if (!dialog.folder && !dialog.community && dialog.unread) [unread addObject:dialog];
+    for (ExteriaDialog *dialog in _shown) if (!dialog.folder && !dialog.community && dialog.unread) [unread addObject:dialog];
     [self setEditing:NO animated:YES];
     [self endSelection];
     if (!unread.count) return;
@@ -1087,7 +1085,7 @@ static NSString *ExteriaClassicKey(ExteriaDialog *dialog) {
 
 - (NSArray *)selectedDialogs {
     NSMutableArray *picked = [NSMutableArray array];
-    for (ExteriaDialog *dialog in _dialogs) if ([_selection containsObject:ExteriaClassicKey(dialog)]) [picked addObject:dialog];
+    for (ExteriaDialog *dialog in _shown) if ([_selection containsObject:ExteriaClassicKey(dialog)]) [picked addObject:dialog];
     return picked;
 }
 
