@@ -590,7 +590,7 @@ static NSArray *ExteriaSearchMarks(NSString *text, NSString *words) {
 
 - (BOOL)dialog:(ExteriaDialog *)dialog fitsTab:(NSInteger)tab {
     switch (tab) {
-    case ExteriaSearchTabChats: return dialog.kind == EXTERIA_DIALOG_USER || dialog.kind == EXTERIA_DIALOG_GROUP;
+    case ExteriaSearchTabChats: return exteria_search_chat_kind(dialog.kind);
     case ExteriaSearchTabChannels: return dialog.kind == EXTERIA_DIALOG_CHANNEL;
     default: return dialog.kind == EXTERIA_DIALOG_BOT;
     }

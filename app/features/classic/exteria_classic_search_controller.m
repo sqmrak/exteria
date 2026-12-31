@@ -358,7 +358,7 @@ static NSString *ExteriaClassicKeyOf(ExteriaDialog *dialog) {
 
 - (BOOL)dialog:(ExteriaDialog *)dialog fitsTab:(NSInteger)tab {
     switch (tab) {
-    case ExteriaClassicTabChats: return dialog.kind == EXTERIA_DIALOG_USER || dialog.kind == EXTERIA_DIALOG_GROUP;
+    case ExteriaClassicTabChats: return exteria_search_chat_kind(dialog.kind);
     case ExteriaClassicTabChannels: return dialog.kind == EXTERIA_DIALOG_CHANNEL;
     default: return dialog.kind == EXTERIA_DIALOG_BOT;
     }

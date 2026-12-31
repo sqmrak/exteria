@@ -24,6 +24,10 @@ typedef enum exteria_dialog_kind {
     EXTERIA_DIALOG_CHANNEL
 } exteria_dialog_kind;
 
+static inline int exteria_search_chat_kind(exteria_dialog_kind kind) {
+    return kind == EXTERIA_DIALOG_USER || kind == EXTERIA_DIALOG_GROUP || kind == EXTERIA_DIALOG_BOT;
+}
+
 typedef enum exteria_preview_kind {
     EXTERIA_PREVIEW_NONE = 0,
     EXTERIA_PREVIEW_TEXT,
