@@ -6,6 +6,7 @@
 #include "exteria_clock.h"
 #include "exteria_list_state.h"
 
+NSString *const ExteriaFolderIndexDidChangeNotification = @"ExteriaFolderIndexDidChange";
 NSString *const ExteriaChatFoldersDidChangeNotification = @"ExteriaChatFoldersDidChangeNotification";
 
 @interface ExteriaSession (FolderFloodWait)
@@ -154,6 +155,16 @@ static void folder_cache_store(ExteriaSession *session, ExteriaChatFolder *folde
 - (void)advance;
 @end
 
+static NSArray *sorted_dialogs(NSArray *all, ExteriaChatFolder *folder) {
+    return [all sortedArrayUsingComparator:^NSComparisonResult(ExteriaDialog *a, ExteriaDialog *b) {
+        NSUInteger ai = [folder pinIndexForDialog:a], bi = [folder pinIndexForDialog:b];
+        if (ai != bi) return ai < bi ? NSOrderedAscending : NSOrderedDescending;
+        if (a.date != b.date) return a.date > b.date ? NSOrderedAscending : NSOrderedDescending;
+        if (a.peerKind != b.peerKind) return a.peerKind < b.peerKind ? NSOrderedAscending : NSOrderedDescending;
+        return a.peerId < b.peerId ? NSOrderedAscending : (a.peerId > b.peerId ? NSOrderedDescending : NSOrderedSame);
+    }];
+}
+
 @implementation ExteriaFolderDialogsLoad
 - (id)initWithSession:(ExteriaSession *)session folder:(ExteriaChatFolder *)folder progress:(void (^)(NSArray *))progress completion:(ExteriaListCompletion)completion {
     self = [super init];
@@ -194,14 +205,8 @@ static void folder_cache_store(ExteriaSession *session, ExteriaChatFolder *folde
     NSArray *all = [_dialogs allValues];
     /* the rows of a folder are made here and not by the chat list, so the topic line of a forum is put on them here; without it every forum of a folder tab read as a plain chat */
     [_session applyForumSummariesToDialogs:all];
-    [_session refreshForumSummariesOfDialogs:all];
-    return [all sortedArrayUsingComparator:^NSComparisonResult(ExteriaDialog *a, ExteriaDialog *b) {
-        NSUInteger ai = [_filter pinIndexForDialog:a], bi = [_filter pinIndexForDialog:b];
-        if (ai != bi) return ai < bi ? NSOrderedAscending : NSOrderedDescending;
-        if (a.date != b.date) return a.date > b.date ? NSOrderedAscending : NSOrderedDescending;
-        if (a.peerKind != b.peerKind) return a.peerKind < b.peerKind ? NSOrderedAscending : NSOrderedDescending;
-        return a.peerId < b.peerId ? NSOrderedAscending : (a.peerId > b.peerId ? NSOrderedDescending : NSOrderedSame);
-    }];
+    if (_finished) [_session refreshForumSummariesOfDialogs:all];
+    return sorted_dialogs(all, _filter);
 }
 - (void)reportProgress {
     if (!_progress || !_dialogs.count) return;
@@ -215,8 +220,8 @@ static void folder_cache_store(ExteriaSession *session, ExteriaChatFolder *folde
         _finished = YES;
     }
     NSArray *result = nil;
-    if (!errorName) {
-        result = [self sortedDialogs];
+    if (!errorName) result = [self sortedDialogs];
+    if (result && _filter.folderId) {
         /* only a scan that reached the end is kept, so a half list never stands in for the folder */
         NSMutableArray *kept = [NSMutableArray arrayWithCapacity:MIN(result.count, (NSUInteger)FOLDER_CACHE_ROWS_MAX)];
         for (ExteriaDialog *dialog in result) {
@@ -288,7 +293,7 @@ static void folder_cache_store(ExteriaSession *session, ExteriaChatFolder *folde
             [_session noteDraftsOfDialogsAnswer:result->value complete:NO];
             for (size_t i = 0; i < found; ++i) {
                 ExteriaDialog *dialog = [_filter dialogWithRow:&rows[i]];
-                if ([_filter containsDialog:dialog]) {
+                if (!_filter.folderId || [_filter containsDialog:dialog]) {
                     NSString *key = [NSString stringWithFormat:@"%d/%lld", dialog.peerKind, dialog.peerId];
                     [_dialogs setObject:dialog forKey:key];
                     [_rows setObject:[NSData dataWithBytes:&rows[i] length:sizeof(rows[i])] forKey:key];
@@ -381,7 +386,7 @@ static void folder_cache_store(ExteriaSession *session, ExteriaChatFolder *folde
                 if (rows[i].top_message > 0)
                     last = rows[i];
                 ExteriaDialog *dialog = [_filter dialogWithRow:&rows[i]];
-                if ([_filter containsDialog:dialog]) {
+                if (!_filter.folderId || [_filter containsDialog:dialog]) {
                     NSString *key = [NSString stringWithFormat:@"%d/%lld", dialog.peerKind, dialog.peerId];
                     [_dialogs setObject:dialog forKey:key];
                     [_rows setObject:[NSData dataWithBytes:&rows[i] length:sizeof(rows[i])] forKey:key];
@@ -465,6 +470,58 @@ static void folder_cache_store(ExteriaSession *session, ExteriaChatFolder *folde
     }];
 }
 
+- (NSArray *)folderIndex {
+    return _folderIndex;
+}
+
+- (NSArray *)dialogs:(NSArray *)main forChatFolder:(ExteriaChatFolder *)folder {
+    if (!folder.folderId) return main;
+    NSMutableDictionary *rows = [NSMutableDictionary dictionary];
+    /* live rows supersede the initial scan even when a read or mute moves them out of the folder */
+    for (ExteriaDialog *dialog in _folderIndex)
+        [rows setObject:dialog forKey:[NSString stringWithFormat:@"%d/%lld", dialog.peerKind, dialog.peerId]];
+    for (ExteriaDialog *dialog in main) {
+        if (dialog.folder || dialog.community) continue;
+        [rows setObject:dialog forKey:[NSString stringWithFormat:@"%d/%lld", dialog.peerKind, dialog.peerId]];
+    }
+    NSMutableArray *matches = [NSMutableArray array];
+    for (ExteriaDialog *dialog in rows.allValues)
+        if ([folder containsDialog:dialog]) [matches addObject:dialog];
+    return sorted_dialogs(matches, folder);
+}
+
+- (void)indexChatFolders {
+    if (_folderIndex || _folderIndexLoading || !_chatFolders.count || [self folderFloodError]) return;
+    NSArray *rules = _chatFolders;
+    ExteriaChatFolder *all = [[[ExteriaChatFolder alloc] init] autorelease];
+    NSMutableData *peers = [NSMutableData data];
+    BOOL archived = NO;
+    for (ExteriaChatFolder *folder in rules) {
+        if (!folder.folderId) continue;
+        all.flags |= folder.flags;
+        if (exteria_folder_scans_dialogs(folder.flags, 1)) archived = YES;
+        if (folder.included.length) [peers appendData:folder.included];
+        if (folder.pinned.length) [peers appendData:folder.pinned];
+    }
+    if (archived) all.flags &= ~EXTERIA_FOLDER_SKIP_ARCHIVED;
+    all.included = peers;
+    _folderIndexLoading = YES;
+    ExteriaFolderDialogsLoad *load = [[[ExteriaFolderDialogsLoad alloc] initWithSession:self folder:all progress:nil completion:^(NSArray *items, NSString *error) {
+        _folderIndexLoading = NO;
+        if (rules != _chatFolders) {
+            [self indexChatFolders];
+            return;
+        }
+        if (error) {
+            NSLog(@"exteria: folder index failed: %@", error);
+            return;
+        }
+        _folderIndex = [items copy];
+        [[NSNotificationCenter defaultCenter] postNotificationName:ExteriaFolderIndexDidChangeNotification object:self];
+    }] autorelease];
+    [load advance];
+}
+
 - (void)loadChatFoldersWithCompletion:(ExteriaListCompletion)completion {
     ExteriaListCompletion done = [completion copy];
     NSUInteger generation = ++_chatFolderGeneration;
@@ -510,8 +567,14 @@ static void folder_cache_store(ExteriaSession *session, ExteriaChatFolder *folde
             NSString *failure = [[error copy] autorelease];
             [self deliverMain:^{
                 if (!failure && generation == _chatFolderGeneration) {
-                    [_chatFolders release];
-                    _chatFolders = [delivered retain];
+                    BOOL changed = ![[_chatFolders valueForKey:@"original"] isEqualToArray:[delivered valueForKey:@"original"]];
+                    if (changed) {
+                        [_folderIndex release];
+                        _folderIndex = nil;
+                        [_chatFolders release];
+                        _chatFolders = [delivered retain];
+                    }
+                    [self indexChatFolders];
                     /* the kept chats of a folder that is gone are not wanted any more */
                     NSMutableSet *present = [NSMutableSet set];
                     for (ExteriaChatFolder *folder in delivered) [present addObject:[NSString stringWithFormat:@"folder-%d.dialogs", (int)folder.folderId]];
@@ -534,7 +597,7 @@ static void folder_cache_store(ExteriaSession *session, ExteriaChatFolder *folde
                                                                               error:NULL])
                                 NSLog(@"exteria: chat folder permissions were not saved");
                         }];
-                    [[NSNotificationCenter defaultCenter] postNotificationName:ExteriaChatFoldersDidChangeNotification object:self];
+                    if (changed) [[NSNotificationCenter defaultCenter] postNotificationName:ExteriaChatFoldersDidChangeNotification object:self];
                 }
                 if (done)
                     done(delivered, failure);

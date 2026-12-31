@@ -82,6 +82,12 @@ static void ExteriaNotifySaveState(NSString *directory, int64_t account) {
             [self deliverMain:^{ done(nil, 0, nil, 0, 0, @"NO_ACCOUNT"); [done release]; }];
             return;
         }
+        NSString *wait = [self folderFloodError];
+        if (wait) {
+            NSString *error = [wait stringByReplacingOccurrencesOfString:@"WAIT_" withString:@"WAIT:"];
+            [self deliverMain:^{ done(nil, 0, nil, 0, 0, error); [done release]; }];
+            return;
+        }
         [self submitBuilt:^exteria_status(exteria_arena *arena, exteria_tl_value **request) {
             exteria_tl_value *call = exteria_tl_new_obj(arena, "messages.getDialogs");
             exteria_tl_value *empty = exteria_tl_new_obj(arena, "inputPeerEmpty");
@@ -97,6 +103,7 @@ static void ExteriaNotifySaveState(NSString *directory, int64_t account) {
         } handler:^(const exteria_mt_rpc_result *result) {
             if (result->status != EXTERIA_OK) {
                 NSString *error = ExteriaRpcErrorName(result);
+                [self rememberFolderFloodError:ExteriaDownloadErrorName(result)];
                 [self noteRpcError:error];
                 /* the wait the server asks for travels with the name, which is how the notifier knows how long to leave the list alone */
                 NSString *delivered = error;

@@ -163,6 +163,8 @@ extern NSString *const ExteriaOwnProfileDidChangeNotification;
     /* who the account writes as in each chat that offers a choice, as the exteria_peer_ref data of the identity, keyed by the chat; any thread, under @synchronized */
     NSMutableDictionary *_sendAsChoices;
     NSArray *_chatFolders;
+    NSArray *_folderIndex;
+    BOOL _folderIndexLoading;
     NSUInteger _chatFolderGeneration;
     uint64_t _folderFloodUntilMs;
     BOOL _chatFolderSaving;

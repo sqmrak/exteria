@@ -348,6 +348,7 @@ static NSString *ExteriaMachineName(void) {
     for (int i = 0; i < 2; ++i) if (_wake[i] >= 0) close(_wake[i]);
     [_sendAsChoices release];
     [_chatFolders release];
+    [_folderIndex release];
     if (_exited) dispatch_release(_exited);
     [_directory release];
     [_ownPerson release];
@@ -922,6 +923,11 @@ static BOOL ExteriaDialogIsPageCursor(ExteriaDialog *item);
 }
 
 - (void)loadDialogPageInFolder:(int32_t)folder after:(ExteriaDialog *)cursor completion:(void (^)(NSArray *, ExteriaDialog *, NSString *))completion {
+    NSString *flood = [self folderFloodError];
+    if (flood) {
+        if (completion) completion(nil, nil, flood);
+        return;
+    }
     exteria_peer_ref peer = {0};
     if (cursor) {
         peer.kind = cursor.peerKind; peer.id = cursor.peerId; peer.access_hash = cursor.peerHash; peer.self = cursor.saved;
@@ -1093,6 +1099,8 @@ static BOOL ExteriaDialogIsPageCursor(ExteriaDialog *item) {
         exteria_peer none = {0, 0};
         exteria_status status = exteria_store_put(_store, EXTERIA_RECORD_DIALOG, none, EXTERIA_ARCHIVE_INFO_KEY, result->value);
         if (status != EXTERIA_OK) { [self finishArchiveRefreshWithError:@"STORAGE"]; return; }
+        NSString *wait = [self folderFloodError];
+        if (wait) { [self finishArchiveRefreshWithError:wait]; return; }
         [self submitBuilt:^exteria_status(exteria_arena *arena, exteria_tl_value **out) {
             exteria_tl_value *request = exteria_tl_new_obj(arena, "messages.getDialogs");
             if (!request) return EXTERIA_E_NOMEM;

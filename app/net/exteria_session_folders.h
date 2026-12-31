@@ -2,6 +2,7 @@
 #import "exteria_chat_folder.h"
 
 extern NSString *const ExteriaChatFoldersDidChangeNotification;
+extern NSString *const ExteriaFolderIndexDidChangeNotification;
 
 @protocol ExteriaFolderDialogRequest <NSObject>
 - (void)cancel;
@@ -17,6 +18,8 @@ extern NSString *const ExteriaChatFoldersDidChangeNotification;
 @end
 
 @interface ExteriaSession (Folders)
+@property(nonatomic, readonly) NSArray *folderIndex;
+- (NSArray *)dialogs:(NSArray *)main forChatFolder:(ExteriaChatFolder *)folder;
 @property(nonatomic, readonly) NSArray *chatFolders;
 - (void)refreshChangedChatFolders;
 - (void)loadChatFoldersWithCompletion:(ExteriaListCompletion)completion;
