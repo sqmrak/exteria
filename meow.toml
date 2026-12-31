@@ -345,7 +345,7 @@ sdk = "${SDK_COMPAT}"
 src = ["app/*/*.m", "app/*/*/*.m"]
 headers = ["app/*/*.h", "app/*/*/*.h"]
 cflags = ["-std=gnu99", "-fno-objc-arc", "-fblocks", "-Wpartial-availability", "-Werror=partial-availability",
-          "-isystem", "${VIDEO}/include",
+          "-isystem", "${EXTERIA_VIDEO_V7}/include",
           "-Iapp/features/auth", "-Iapp/features/bots", "-Iapp/features/calls", "-Iapp/features/chats",
           "-Iapp/features/classic", "-Iapp/features/gifts", "-Iapp/features/profile", "-Iapp/features/settings",
           "-Iapp/features/shiro", "-Iapp/features/stories", "-Iapp/lifecycle", "-Iapp/media", "-Iapp/net",
