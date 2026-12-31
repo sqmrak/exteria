@@ -49,7 +49,7 @@ static int copy_whole(char *dst, size_t cap, const exteria_tl_value *object, con
     size_t len;
     dst[0] = 0;
     if (exteria_tl_get_bytes(object, field, &data, &len) != EXTERIA_OK) return 0;
-    if (len >= cap) return 0;
+    if (len >= cap || (len && memchr(data, 0, len))) return 0;
     memcpy(dst, data, len);
     dst[len] = 0;
     return 1;
