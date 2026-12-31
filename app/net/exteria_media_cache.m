@@ -90,6 +90,7 @@ static NSMutableSet *ExteriaMediaCleanedDirectories(void) {
     /* by file key: who waits for a whole file, and which loop is the current one for it */
     NSMutableDictionary *_pathWaiters;
     NSMutableDictionary *_pathTokens;
+    NSMutableDictionary *_userProgress;
     NSMutableDictionary *_pathRequestKeys;
     NSUInteger _pathCounter;
     /* file key to (dialog, message id), main thread only */
@@ -113,6 +114,7 @@ static NSMutableSet *ExteriaMediaCleanedDirectories(void) {
     _dataWaiters = [[NSMutableDictionary alloc] init];
     _failures = [[NSMutableDictionary alloc] init];
     _pathWaiters = [[NSMutableDictionary alloc] init];
+    _userProgress = [[NSMutableDictionary alloc] init];
     _pathTokens = [[NSMutableDictionary alloc] init];
     _pathRequestKeys = [[NSMutableDictionary alloc] init];
     _origins = [[NSMutableDictionary alloc] init];
@@ -141,6 +143,7 @@ static NSMutableSet *ExteriaMediaCleanedDirectories(void) {
     [_dataWaiters release];
     [_failures release];
     [_pathWaiters release];
+    [_userProgress release];
     [_pathTokens release];
     [_pathRequestKeys release];
     [_origins release];
@@ -570,6 +573,7 @@ static exteria_status ExteriaCoverOfHead(NSData *head, NSData **picture, size_t 
     NSArray *waiting = [[_pathWaiters objectForKey:key] retain];
     [_pathWaiters removeObjectForKey:key];
     [_pathTokens removeObjectForKey:key];
+    [_userProgress removeObjectForKey:key];
     for (NSArray *waiter in waiting) [_pathRequestKeys removeObjectForKey:[waiter objectAtIndex:0]];
     if (path) [_failures removeObjectForKey:key];
     else [_failures setObject:[NSDate date] forKey:key];
@@ -683,6 +687,8 @@ static exteria_status ExteriaCoverOfHead(NSData *head, NSData **picture, size_t 
                     [self finishPath:key path:nil];
                     return;
                 }
+                if (size > 0 && [_userProgress objectForKey:key])
+                    [_userProgress setObject:[NSNumber numberWithFloat:(float)next / (float)size] forKey:key];
                 NSArray *waiting = [[_pathWaiters objectForKey:key] copy];
                 for (NSArray *waiter in waiting) {
                     NSNumber *request = [waiter objectAtIndex:0];
@@ -705,7 +711,7 @@ static exteria_status ExteriaCoverOfHead(NSData *head, NSData **picture, size_t 
    upload leaves a note beside it with the size it was stored at, and that size counts as whole; a copy cut short by a crash matches neither */
 - (BOOL)storedSize:(unsigned long long)stored isWholeAt:(NSString *)final size:(long long)size {
     if (stored == 0) return NO;
-    if (size == 0) return stored > FILE_BYTES_MAX;
+    if (size == 0 && stored > FILE_BYTES_MAX) return YES;
     if (stored == (unsigned long long)size) return YES;
     NSString *note = [NSString stringWithContentsOfFile:[final stringByAppendingString:UPLOADED_NOTE_SUFFIX] encoding:NSUTF8StringEncoding error:NULL];
     return note.length && (unsigned long long)[note longLongValue] == stored;
@@ -718,16 +724,18 @@ static exteria_status ExteriaCoverOfHead(NSData *head, NSData **picture, size_t 
         NSFileManager *files = [NSFileManager defaultManager];
         NSDictionary *attributes = [files attributesOfItemAtPath:path error:NULL];
         unsigned long long actual = [[attributes objectForKey:NSFileSize] unsignedLongLongValue];
-        BOOL valid = destination && actual > 0 && actual <= UPLOAD_COPY_BYTES_MAX;
+        BOOL moved = temporary && destination && actual > 0 && actual <= PATH_BYTES_MAX &&
+            rename(path.fileSystemRepresentation, destination.fileSystemRepresentation) == 0;
+        BOOL valid = moved || (destination && actual > 0 && actual <= UPLOAD_COPY_BYTES_MAX);
         BOOL stored = NO;
         if (valid) {
             NSString *partial = [destination stringByAppendingFormat:@".%llu.part", (unsigned long long)exteria_file_temporary_token()];
             NSError *error = nil;
-            if ([files copyItemAtPath:path toPath:partial error:&error]) {
-                stored = rename(partial.fileSystemRepresentation, destination.fileSystemRepresentation) == 0;
+            if (moved || [files copyItemAtPath:path toPath:partial error:&error]) {
+                stored = moved || rename(partial.fileSystemRepresentation, destination.fileSystemRepresentation) == 0;
                 if (!stored) NSLog(@"exteria: cannot place uploaded file in cache: %s", strerror(errno));
-                if (stored && actual != (unsigned long long)size) {
-                    NSLog(@"exteria: the server describes the upload as %lld bytes and it weighs %llu; the stored file is kept at its own size", size, actual);
+                if (stored && (actual != (unsigned long long)size || actual > LARGE_FILE_BYTES)) {
+                    if (actual != (unsigned long long)size) NSLog(@"exteria: the server describes the upload as %lld bytes and it weighs %llu; the stored file is kept at its own size", size, actual);
                     NSError *noteError = nil;
                     if (![[NSString stringWithFormat:@"%llu", actual] writeToFile:[destination stringByAppendingString:UPLOADED_NOTE_SUFFIX] atomically:YES encoding:NSUTF8StringEncoding error:&noteError]) {
                         NSLog(@"exteria: the note of the uploaded size was not written: %@", noteError);
@@ -739,7 +747,7 @@ static exteria_status ExteriaCoverOfHead(NSData *head, NSData **picture, size_t 
                 else [files removeItemAtPath:partial error:NULL];
             } else NSLog(@"exteria: cannot copy uploaded file to cache: %@", error);
         }
-        if (temporary && ![files removeItemAtPath:path error:NULL]) NSLog(@"exteria: cannot remove uploaded temporary file %@", path);
+        if (temporary && !moved && ![files removeItemAtPath:path error:NULL]) NSLog(@"exteria: cannot remove uploaded temporary file %@", path);
         dispatch_async(dispatch_get_main_queue(), ^{
             /* a cell may have asked for the file while the serial queue was copying it */
             if (stored && [_pathWaiters objectForKey:file.key]) [self finishPath:file.key path:destination];
@@ -817,6 +825,22 @@ static exteria_status ExteriaCoverOfHead(NSData *head, NSData **picture, size_t 
     if (file.key) [_failures removeObjectForKey:file.key];
 }
 
+- (NSNumber *)downloadProgressForFile:(ExteriaRemoteFile *)file {
+    return file.key ? [_userProgress objectForKey:file.key] : nil;
+}
+
+- (void)keepPathRequest:(NSUInteger)requestId progress:(float)progress {
+    NSString *key = [_pathRequestKeys objectForKey:[NSNumber numberWithUnsignedInteger:requestId]];
+    if (key && ![_userProgress objectForKey:key])
+        [_userProgress setObject:[NSNumber numberWithFloat:progress] forKey:key];
+}
+
+- (void)cancelUserDownload:(NSUInteger)requestId {
+    NSString *key = [_pathRequestKeys objectForKey:[NSNumber numberWithUnsignedInteger:requestId]];
+    if (key) [_userProgress removeObjectForKey:key];
+    [self cancelPathRequest:requestId];
+}
+
 - (void)cancelPathRequest:(NSUInteger)requestId {
     if (!requestId) return;
     NSNumber *request = [NSNumber numberWithUnsignedInteger:requestId];
@@ -831,7 +855,7 @@ static exteria_status ExteriaCoverOfHead(NSData *head, NSData **picture, size_t 
         }
     }
     [_pathRequestKeys removeObjectForKey:request];
-    if (waiting.count) return;
+    if (waiting.count || [_userProgress objectForKey:key]) return;
     NSNumber *token = [_pathTokens objectForKey:key];
     NSString *temporary = [[_directory stringByAppendingPathComponent:key] stringByAppendingFormat:@".%llu.part", token.unsignedLongLongValue];
     [_pathWaiters removeObjectForKey:key];
@@ -865,7 +889,9 @@ static exteria_status ExteriaCoverOfHead(NSData *head, NSData **picture, size_t 
         if (!attributes) continue;
         unsigned long long length = [[attributes objectForKey:NSFileSize] unsignedLongLongValue];
         /* a part belongs to a download that is running, and a large file to a person who asked for it: neither is cache to give back */
-        if ([name hasSuffix:@".part"] || length > LARGE_FILE_BYTES) continue;
+        if ([name hasSuffix:@".part"]) continue;
+        if ([name hasSuffix:UPLOADED_NOTE_SUFFIX] && [files fileExistsAtPath:[path stringByDeletingPathExtension]]) continue;
+        if (length > LARGE_FILE_BYTES && ![files fileExistsAtPath:[path stringByAppendingString:UPLOADED_NOTE_SUFFIX]]) continue;
         total += length;
         if ([path isEqualToString:keep]) continue;
         [entries addObject:[NSArray arrayWithObjects:path, [attributes objectForKey:NSFileModificationDate], [attributes objectForKey:NSFileSize], nil]];
@@ -877,7 +903,11 @@ static exteria_status ExteriaCoverOfHead(NSData *head, NSData **picture, size_t 
         for (NSArray *entry in entries) {
             if (total <= DISK_BYTES_MAX / 5 * 4) break;
             NSError *error = nil;
-            if ([files removeItemAtPath:[entry objectAtIndex:0] error:&error]) total -= [[entry objectAtIndex:2] unsignedLongLongValue];
+            if ([files removeItemAtPath:[entry objectAtIndex:0] error:&error]) {
+                total -= [[entry objectAtIndex:2] unsignedLongLongValue];
+                NSString *note = [[entry objectAtIndex:0] stringByAppendingString:UPLOADED_NOTE_SUFFIX];
+                if ([files fileExistsAtPath:note] && ![files removeItemAtPath:note error:&error]) NSLog(@"exteria: cannot trim %@: %@", note, error);
+            }
             else NSLog(@"exteria: cannot trim %@: %@", [entry objectAtIndex:0], error);
         }
     }

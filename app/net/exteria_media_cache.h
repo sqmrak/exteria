@@ -35,7 +35,11 @@
 - (NSString *)cachedPathForFile:(ExteriaRemoteFile *)file size:(long long)size;
 /* keeps an uploaded document only when its size matches the server's document */
 - (void)cacheUploadedPath:(NSString *)path forFile:(ExteriaRemoteFile *)file size:(long long)size temporary:(BOOL)temporary completion:(void (^)(BOOL))completion;
-/* drops one request's interest: the parts stop when no other request waits, and its completion never runs */
+/* a manual download survives the cell that started it */
+- (void)keepPathRequest:(NSUInteger)request progress:(float)progress;
+- (NSNumber *)downloadProgressForFile:(ExteriaRemoteFile *)file;
+- (void)cancelUserDownload:(NSUInteger)request;
+/* remove one observer without interrupting other consumers */
 - (void)cancelPathRequest:(NSUInteger)request;
 /* remembers which message of which chat each file of these messages came from */
 - (void)noteMessages:(NSArray *)messages ofDialog:(ExteriaDialog *)dialog;
