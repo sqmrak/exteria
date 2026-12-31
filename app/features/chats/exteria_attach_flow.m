@@ -121,17 +121,23 @@ static NSString *ExteriaTemporaryFile(NSString *extension) {
     _busy.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     _busy.backgroundColor = [UIColor colorWithWhite:0 alpha:0.35];
     ExteriaActivityIndicator *spinner = [[[ExteriaActivityIndicator alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleWhiteLarge] autorelease];
-    spinner.center = CGPointMake(host.bounds.size.width / 2, host.bounds.size.height / 2);
+    UIView *plate = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, 160, 136)] autorelease];
+    plate.backgroundColor = [UIColor colorWithWhite:0.1 alpha:0.94];
+    plate.layer.cornerRadius = 24;
+    plate.center = CGPointMake(CGRectGetMidX(host.bounds), CGRectGetMidY(host.bounds));
+    plate.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin | UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleBottomMargin;
+    [_busy addSubview:plate];
+    spinner.center = CGPointMake(80, 46);
     spinner.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin | UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleBottomMargin;
     [spinner startAnimating];
-    [_busy addSubview:spinner];
+    [plate addSubview:spinner];
     UIButton *cancel = ExteriaButton();
-    cancel.frame = CGRectMake((host.bounds.size.width - 120) / 2, host.bounds.size.height / 2 + 36, 120, 44);
+    cancel.frame = CGRectMake(10, 80, 140, 44);
     cancel.autoresizingMask = spinner.autoresizingMask;
     [cancel setTitle:NSLocalizedString(@"attach.cancel", nil) forState:UIControlStateNormal];
     [cancel setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
     [cancel addTarget:self action:@selector(cancel) forControlEvents:UIControlEventTouchUpInside];
-    [_busy addSubview:cancel];
+    [plate addSubview:cancel];
     [host addSubview:_busy];
 }
 
