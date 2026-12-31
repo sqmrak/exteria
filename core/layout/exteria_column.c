@@ -19,3 +19,11 @@ exteria_status exteria_column_place(double width, double left_inset, double righ
     out->width = column;
     return EXTERIA_OK;
 }
+
+double exteria_chat_bubble_width(double room) {
+    if (!isfinite(room) || room <= 28) return 0;
+    /* keep 8 points at the near edge and 20 opposite, then grow more slowly in wide chats */
+    double width = room - 28;
+    if (room > 500) width -= (room - 500) * 0.15;
+    return floor(fmin(width, 560));
+}

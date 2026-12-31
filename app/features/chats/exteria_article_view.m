@@ -172,7 +172,7 @@
         [_requested removeAllIndexes];
         [_canvas.images removeAllObjects];
         _canvas.layout = [ExteriaRichLayout layoutForDocument:_document width:width textSize:_fontSize color:ExteriaColorTitle()
-            secondary:ExteriaColorSecondary() linkColor:ExteriaColorAccent() revealed:_revealed toggled:_toggled];
+            secondary:ExteriaColorSecondary() linkColor:ExteriaColorAccent() revealed:_revealed interactive:NO toggled:_toggled];
         _notice.hidden = !_document.truncated && !_document.partial;
         _notice.frame = CGRectMake(0, _canvas.layout.size.height + 8, width, 54);
         CGFloat length = _canvas.layout.size.height + (_notice.hidden ? 24 : 70);

@@ -1,6 +1,7 @@
 #import "exteria_chat_item.h"
 #import "exteria_rich_document.h"
 #import "exteria_album_layout.h"
+#include "exteria_column.h"
 #import "exteria_platform.h"
 
 #import "exteria_person.h"
@@ -65,10 +66,7 @@
 #define PILL_HEIGHT 24.0
 #define TIME_SIZE 11.0
 #define NAME_SIZE 13.0
-#define MAX_BUBBLE_FRACTION 0.88
-/* the widest a bubble gets; the text of a tablet is two points larger and its column wider */
-#define BUBBLE_CAP_PHONE 380.0
-#define BUBBLE_CAP_PAD 480.0
+#define POST_CAP_PAD 720.0
 #define MARKUP_ROW 36.0
 #define MARKUP_GAP 4.0
 #define MARKUP_MIN_WIDTH 220.0
@@ -1140,10 +1138,10 @@ static NSUInteger ExteriaCustomEmojiOnlyCount(ExteriaMessage *message) {
     ExteriaMedia *media = _message.media;
     BOOL outgoing = _message.outgoing;
     CGFloat room = width - (_avatarColumn && !outgoing ? AVATAR_COLUMN : 0) - (_showsShare ? SHARE_ROOM : 0);
-    CGFloat maxBubble = floor(MIN(room * MAX_BUBBLE_FRACTION, ExteriaIsPad() ? BUBBLE_CAP_PAD : BUBBLE_CAP_PHONE));
+    CGFloat maxBubble = exteria_chat_bubble_width(room);
     /* a post of a channel takes the width of the screen, as the wide posts of exteraGram do: a broadcast reads like a feed, not like a chat */
     BOOL widePost = _message.post && !outgoing;
-    if (widePost) maxBubble = floor(MIN(room - 2 * SIDE_MARGIN, ExteriaIsPad() ? BUBBLE_CAP_PAD * 1.5 : room));
+    if (widePost) maxBubble = floor(MIN(room - 2 * SIDE_MARGIN, ExteriaIsPad() ? POST_CAP_PAD : room));
     CGFloat metaWidth = ceil(ExteriaStringSize(_timeText, ExteriaTimeFont()).width) + (outgoing ? CHECK_WIDTH : 0) + _authorWidth + _viewsWidth + _deletedWidth;
     /* a voice message has no words of its own, so what the server heard in it takes their place */
     ExteriaMessage *textSource = _captionMessage ? _captionMessage : _message;
@@ -1158,11 +1156,11 @@ static NSUInteger ExteriaCustomEmojiOnlyCount(ExteriaMessage *message) {
     /* an article takes the place of the words, unless a plugin replaced them, since the blocks would hide what the plugin shows */
     BOOL original = !picture && !file && !poll && textSource == _message && [_message.sourceText isEqualToString:_message.text];
     ExteriaRichDocument *article = original ? _message.rich : nil;
-    BOOL readable = article != nil;
+    BOOL readable = article && (!article.hasButtons || article.partial || article.truncated || article.pageURL || article.blocks.count > 52 || bodyText.length > 4096);
     /* Instant View belongs below the original link and must not replace the sender's words */
     if (article.pageURL) article = nil;
     /* keep long articles out of the cell's full-height backing store */
-    if (article && (article.blocks.count > 12 || bodyText.length > 1200)) {
+    if (article && readable && (article.blocks.count > 12 || bodyText.length > 1200)) {
         article = nil;
         ownText = NO;
         if (bodyText.length > 320) {
@@ -1206,7 +1204,7 @@ static NSUInteger ExteriaCustomEmojiOnlyCount(ExteriaMessage *message) {
     ExteriaWebPage *page = original && !article ? _message.webPage : nil;
     if (page) _richLayout = [[ExteriaRichLayout layoutForPage:page width:MAX(40, textMax) textSize:textSize color:textColor accent:linkColor] retain];
     else _richLayout = [[ExteriaRichLayout layoutForDocument:article width:MAX(40, textMax) textSize:textSize color:textColor secondary:ExteriaColorBubbleMeta(outgoing)
-                                              linkColor:linkColor revealed:textSource.spoilersRevealed toggled:_message.toggledDetails] retain];
+                                              linkColor:linkColor revealed:textSource.spoilersRevealed interactive:YES toggled:_message.toggledDetails] retain];
 
     /* a run of messages from one person names them once, on the first bubble, and the picture stands under the last */
     [_senderLayout release];

@@ -16,7 +16,9 @@
     exteria_button_kind _mark;
     ExteriaActivityIndicator *_spinner;
     NSString *_title;
+    BOOL _plain;
 }
+@property (nonatomic, assign) BOOL plain;
 @property (nonatomic, assign) exteria_button_kind mark;
 @property (nonatomic, copy) NSString *shownTitle;
 - (void)setBusy:(BOOL)busy;
@@ -24,6 +26,7 @@
 
 @implementation ExteriaMarkupButtonView
 
+@synthesize plain = _plain;
 @synthesize mark = _mark;
 @synthesize shownTitle = _title;
 
@@ -58,7 +61,7 @@
         [self setFaceHidden:YES];
     } else {
         [_spinner stopAnimating];
-        [self setFaceText:_title font:ExteriaFontMedium(FONT_SIZE) color:[UIColor whiteColor]];
+        [self setFaceText:_title font:ExteriaFontMedium(FONT_SIZE) color:_plain ? ExteriaColorTitle() : [UIColor whiteColor]];
         [self setFaceHidden:NO];
     }
 }
@@ -84,13 +87,15 @@
     default:
         return;
     }
-    UIImage *image = ExteriaSymbolImage(mark, MARK_SIDE, [UIColor whiteColor]);
+    UIColor *tint = _plain ? ExteriaColorTitle() : [UIColor whiteColor];
+    UIImage *image = ExteriaSymbolImage(mark, MARK_SIDE, tint);
     [image drawAtPoint:CGPointMake(bounds.size.width - MARK_SIDE - 3, 2) blendMode:kCGBlendModeNormal alpha:0.85];
 }
 
 @end
 
 @implementation ExteriaMarkupView
+@synthesize embedded = _embedded;
 
 @synthesize pressHandler = _pressHandler;
 @synthesize markup = _markup;
@@ -146,7 +151,10 @@ static UIColor *ExteriaMarkupFill(ExteriaMarkupButton *button) {
             view.tag = (NSInteger)index;
             view.hidden = NO;
             view.frame = rects[index];
-            view.backgroundColor = ExteriaMarkupFill(button);
+            view.layer.cornerRadius = _embedded && !ExteriaThemeIsClassic() ? CGRectGetHeight(view.frame) / 2 : CORNER;
+            view.backgroundColor = _embedded && button.style == EXTERIA_BUTTON_STYLE_PLAIN
+                ? [ExteriaColorTitle() colorWithAlphaComponent:0.09] : ExteriaMarkupFill(button);
+            view.plain = _embedded && button.style == EXTERIA_BUTTON_STYLE_PLAIN;
             view.mark = button.kind;
             view.shownTitle = button.text;
             [view setBusy:NO];

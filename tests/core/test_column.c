@@ -89,7 +89,20 @@ static void rejects_bad_input(void) {
     CHECK_EQ_INT(exteria_column_place(300, 0, 0, 0, NULL), EXTERIA_E_ARG);
 }
 
+static void chat_bubbles_follow_available_space(void) {
+    CHECK(near(exteria_chat_bubble_width(NAN), 0));
+    CHECK(near(exteria_chat_bubble_width(0), 0));
+    CHECK(near(exteria_chat_bubble_width(320), 292));
+    CHECK(near(exteria_chat_bubble_width(390 - 40), 322));
+    CHECK(near(exteria_chat_bubble_width(390), 362));
+    CHECK(near(exteria_chat_bubble_width(500), 472));
+    CHECK(near(exteria_chat_bubble_width(501), 472));
+    CHECK(near(exteria_chat_bubble_width(568), 529));
+    CHECK(near(exteria_chat_bubble_width(1024), 560));
+}
+
 int main(void) {
+    chat_bubbles_follow_available_space();
     phones_fill_the_safe_area();
     tablets_center_a_column();
     uneven_insets_push_the_column();

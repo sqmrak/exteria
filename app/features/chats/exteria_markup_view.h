@@ -8,10 +8,12 @@
     NSMutableArray *_buttons;
     NSData *_frames;
     NSInteger _busy;
+    BOOL _embedded;
     void (^_pressHandler)(ExteriaMarkupButton *button);
 }
 
 /* runs on a press of an enabled button */
+@property (nonatomic, assign) BOOL embedded;
 @property (nonatomic, copy) void (^pressHandler)(ExteriaMarkupButton *button);
 @property (nonatomic, readonly, retain) ExteriaMarkup *markup;
 

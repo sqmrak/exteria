@@ -6,6 +6,7 @@
 #import "exteria_media_cache.h"
 #import "exteria_platform.h"
 #import "exteria_rich_document.h"
+#import "exteria_bot_markup.h"
 #import "exteria_symbol.h"
 #import "exteria_text_layout.h"
 #import "exteria_theme.h"
@@ -56,7 +57,16 @@ typedef enum {
 - (id)initWithPiece:(ExteriaRichPiece *)piece layout:(ExteriaRichLayout *)layout cache:(ExteriaMediaCache *)cache;
 @end
 
+@implementation ExteriaRichButtonRow
+- (void)dealloc {
+    [markup release];
+    [buttons release];
+    [super dealloc];
+}
+@end
+
 @implementation ExteriaRichLayout
+@synthesize buttonRows = _buttonRows;
 
 @synthesize size = _size;
 @synthesize trailingLineWidth = _trailingLineWidth;
@@ -168,14 +178,15 @@ static NSArray *ExteriaRichEntities(ExteriaRichBlock *block) {
 }
 
 + (ExteriaRichLayout *)layoutForDocument:(ExteriaRichDocument *)document width:(CGFloat)width textSize:(CGFloat)textSize color:(UIColor *)color
-                               secondary:(UIColor *)secondary linkColor:(UIColor *)linkColor revealed:(BOOL)revealed toggled:(NSIndexSet *)toggled {
+                               secondary:(UIColor *)secondary linkColor:(UIColor *)linkColor revealed:(BOOL)revealed interactive:(BOOL)interactive toggled:(NSIndexSet *)toggled {
     if (!document.blocks.count || width < 40) return nil;
     ExteriaRichLayout *layout = [self layoutWithColor:color revealed:revealed];
-    [layout layoutBlocks:document.blocks width:width textSize:textSize color:color secondary:secondary linkColor:linkColor rtl:document.rtl toggled:toggled];
+    [layout layoutBlocks:document.blocks width:width textSize:textSize color:color secondary:secondary linkColor:linkColor rtl:document.rtl interactive:interactive toggled:toggled];
     return layout;
 }
 
 - (void)dealloc {
+    [_buttonRows release];
     [_pieces release];
     [_media release];
     [_captions release];
@@ -196,7 +207,7 @@ static NSArray *ExteriaRichEntities(ExteriaRichBlock *block) {
 }
 
 - (void)layoutBlocks:(NSArray *)blocks width:(CGFloat)width textSize:(CGFloat)textSize color:(UIColor *)color secondary:(UIColor *)secondary
-           linkColor:(UIColor *)linkColor rtl:(BOOL)rtl toggled:(NSIndexSet *)toggled {
+           linkColor:(UIColor *)linkColor rtl:(BOOL)rtl interactive:(BOOL)interactive toggled:(NSIndexSet *)toggled {
     CGFloat y = 0, right = 0;
     ExteriaRichBlock *previous = nil;
     ExteriaRichPiece *last = nil;
@@ -213,6 +224,21 @@ static NSArray *ExteriaRichEntities(ExteriaRichBlock *block) {
         y += [self gapBefore:block after:previous];
         previous = block;
         last = nil;
+        if (interactive && block.buttons) {
+            CGFloat height = 0;
+            NSData *frames = [block.buttons framesForWidth:avail rowHeight:38 gap:6 height:&height];
+            if (frames.length) {
+                ExteriaRichButtonRow *row = [[[ExteriaRichButtonRow alloc] init] autorelease];
+                row->frame = CGRectMake(x, y, avail, height);
+                row->buttons = [frames retain];
+                row->markup = [block.buttons retain];
+                if (!_buttonRows) _buttonRows = [[NSMutableArray alloc] init];
+                [_buttonRows addObject:row];
+                y += height;
+                right = width;
+                continue;
+            }
+        }
         switch (block.kind) {
         case EXTERIA_RICH_DIVIDER: {
             CGFloat hair = 1.0 / ExteriaScreenScale();

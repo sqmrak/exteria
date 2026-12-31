@@ -3,10 +3,19 @@
 @class ExteriaMedia;
 @class ExteriaWebPage;
 @class ExteriaMediaCache;
-@class ExteriaRichDocument;
+@class ExteriaRichDocument, ExteriaMarkup;
+
+@interface ExteriaRichButtonRow : NSObject {
+@public
+    ExteriaMarkup *markup;
+    CGRect frame;
+    NSData *buttons;
+}
+@end
 
 /* an article laid out in a column: headings, paragraphs, lists, quotes, code, tables, dividers and pictures, top to bottom, in the coordinates of its own top left corner */
 @interface ExteriaRichLayout : NSObject {
+    NSMutableArray *_buttonRows;
     NSMutableArray *_pieces;
     NSMutableArray *_media;
     NSMutableArray *_captions;
@@ -22,8 +31,9 @@
 
 /* toggled holds the indexes of the details blocks the reader opened or closed against how the author left them */
 + (ExteriaRichLayout *)layoutForDocument:(ExteriaRichDocument *)document width:(CGFloat)width textSize:(CGFloat)textSize color:(UIColor *)color
-                               secondary:(UIColor *)secondary linkColor:(UIColor *)linkColor revealed:(BOOL)revealed toggled:(NSIndexSet *)toggled;
+                               secondary:(UIColor *)secondary linkColor:(UIColor *)linkColor revealed:(BOOL)revealed interactive:(BOOL)interactive toggled:(NSIndexSet *)toggled;
 
+@property (nonatomic, readonly) NSArray *buttonRows;
 @property (nonatomic, readonly) CGSize size;
 /* the width of the last line when the article ends in left aligned words at its foot, so the time can stand beside it; negative otherwise */
 @property (nonatomic, readonly) CGFloat trailingLineWidth;
