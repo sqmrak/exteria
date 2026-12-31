@@ -2,7 +2,6 @@
 
 #import "exteria_platform.h"
 #import "exteria_theme.h"
-#import "exteria_apple_surface.h"
 #import "exteria_emoji_label.h"
 
 #define HEIGHT 44.0
@@ -40,7 +39,7 @@ static ExteriaEmojiLabel *ExteriaContextLabel(UIColor *color, UIFont *font) {
 - (id)initWithFrame:(CGRect)frame {
     self = [super initWithFrame:frame];
     if (!self) return nil;
-    self.backgroundColor = ExteriaColorBar();
+    self.backgroundColor = ExteriaThemeIsClassic() ? ExteriaColorBar() : [UIColor clearColor];
     _icon = [[UIImageView alloc] init];
     _icon.contentMode = UIViewContentModeCenter;
     [self addSubview:_icon];
@@ -59,10 +58,6 @@ static ExteriaEmojiLabel *ExteriaContextLabel(UIColor *color, UIFont *font) {
     _line = [[UIView alloc] init];
     _line.backgroundColor = ExteriaColorHairline();
     [self addSubview:_line];
-    if (ExteriaThemeIsApple()) {
-        ExteriaAppleSurface(self, 16);
-        _line.hidden = YES;
-    }
     return self;
 }
 
@@ -93,11 +88,13 @@ static ExteriaEmojiLabel *ExteriaContextLabel(UIColor *color, UIFont *font) {
     [super layoutSubviews];
     CGSize size = self.bounds.size;
     CGFloat hairline = 1.0 / ExteriaScreenScale();
-    _line.frame = CGRectMake(0, 0, size.width, hairline);
+
     _icon.frame = CGRectMake(SIDE, (size.height - ICON) / 2, ICON, ICON);
     CGFloat stripeX = SIDE + ICON + 8;
     _stripe.frame = CGRectMake(stripeX, 6, 2, size.height - 12);
     CGFloat textX = stripeX + 8;
+    _line.frame = ExteriaThemeIsClassic() ? CGRectMake(0, 0, size.width, hairline)
+                                         : CGRectMake(stripeX, size.height - hairline, MAX(0, size.width - stripeX - SIDE), hairline);
     CGFloat width = MAX(0, size.width - textX - CLOSE_WIDTH);
     _title.frame = CGRectMake(textX, 5, width, 17);
     _text.frame = CGRectMake(textX, 23, width, 17);

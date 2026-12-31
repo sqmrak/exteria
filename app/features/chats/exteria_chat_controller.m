@@ -461,7 +461,6 @@ static NSString *ExteriaMessageSummary(ExteriaMessage *message);
     BOOL _userBlocked;
     BOOL _membershipAsked;
     BOOL _joining;
-    ExteriaComposeContext *_context;
     /* the bubble with the three dots at the end of the chat while the other side types, and whether it stands there now */
     ExteriaTypingBubble *_typingBubble;
     BOOL _typingShown;
@@ -688,7 +687,6 @@ static NSString *ExteriaMessageSummary(ExteriaMessage *message);
     [_panel release];
     [_status release];
     [_channelFull release];
-    [_context release];
     [_selectionBar release];
     [_selectedIds release];
     [_pinnedBar release];
@@ -994,11 +992,8 @@ static UILabel *ExteriaChatLabel(UIColor *color, NSInteger alignment) {
     [self applySendBanOfDialog:_dialog];
     [self applyClosedTopic];
     [root addSubview:_input];
-    _context = [[ExteriaComposeContext alloc] init];
-    _context.hidden = YES;
     ExteriaWeakReference *contextWeak = _weak;
-    _context.closeHandler = ^{ [(ExteriaChatController *)contextWeak.target cancelCompose]; };
-    [root addSubview:_context];
+    _input.composeContext.closeHandler = ^{ [(ExteriaChatController *)contextWeak.target cancelCompose]; };
     _selectionBar = [[ExteriaSelectionBar alloc] init];
     _selectionBar.hidden = YES;
     ExteriaWeakReference *barWeak = _weak;
@@ -3023,19 +3018,18 @@ static NSString *ExteriaBareEmoji(NSString *emoji) {
        where the keyboard was, in the middle of the screen over an empty bar. with nothing to type in and no slide running, there is no keyboard to make room for */
     if (_keyboardOverlap > 0 && !_keyboardMoving && !_panelShown && ![_input.textView isFirstResponder]) _keyboardOverlap = 0;
     CGFloat bottomPad = _keyboardOverlap > 0 ? 0 : insets.bottom;
+    if (bottomPad > 0 && !ExteriaIsPad()) bottomPad = MAX(0, bottomPad - (ExteriaThemeIsApple() ? 10 : 14));
     BOOL hideReadOnly = _dialog.kind == EXTERIA_DIALOG_CHANNEL && !_input.writable && !_input.actionTitle.length;
     BOOL searching = _searchBar != nil;
     _input.hidden = _pinnedList || hideReadOnly || _selecting || searching;
     CGFloat inputHeight = _pinnedList ? 0 : (searching ? EXTERIA_CHAT_SEARCH_NAV_HEIGHT : (_selecting ? [ExteriaSelectionBar height] : (hideReadOnly ? 0 : [_input preferredHeight])));
     CGFloat inputY = size.height - _keyboardOverlap - bottomPad - inputHeight;
     /* the reply or edit strip stands directly above the field */
-    CGFloat contextHeight = _context.hidden || _pinnedList ? 0 : [ExteriaComposeContext height];
+    CGFloat contextHeight = _input.hidden ? 0 : _input.composeContextHeight;
     CGFloat available = inputY - contextHeight;
     BOOL compact = floating && !searching && available < headerHeight + 44;
     if (floating) _header.hidden = searching || compact;
     if (compact) headerHeight = insets.top;
-    CGFloat contextSide = floating ? 8 : 0;
-    _context.frame = CGRectMake(left + contextSide, inputY - contextHeight, width - contextSide * 2, contextHeight);
     _reactionPicker.frame = self.view.bounds;
     _wallpaper.frame = self.view.bounds;
     _snow.frame = self.view.bounds;
@@ -3093,6 +3087,7 @@ static NSString *ExteriaBareEmoji(NSString *emoji) {
     }
     _storyRing.frame = CGRectInset(_avatar.frame, -3, -3);
     _input.frame = CGRectMake(left, inputY, width, inputHeight + bottomPad);
+    [_input layoutIfNeeded];
     if (floating) {
         _searchBar.frame = CGRectMake(left, insets.top + 4, width, EXTERIA_CHAT_SEARCH_BAR_HEIGHT);
         _searchNav.frame = CGRectMake(left + 8, inputY - 4, width - 16, EXTERIA_CHAT_SEARCH_NAV_HEIGHT);
@@ -3237,6 +3232,10 @@ static NSString *ExteriaBareEmoji(NSString *emoji) {
 
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
+    if (_reactionPromo.isShown) {
+        _reactionPromo.inset = ExteriaStatusBarHeight();
+        [_reactionPromo refresh];
+    }
     if (_classicTitleWidth > 0 && fabs(_classicTitleWidth - [self classicTitleWidth]) > 0.5) [self installClassicTitleView];
     if (_panel) {
         CGFloat width = _panel.superview ? _panel.superview.bounds.size.width : self.view.window.bounds.size.width;
@@ -4568,6 +4567,7 @@ static void ExteriaRedrawTree(UIView *view);
     NSMutableArray *wanted = [NSMutableArray array];
     for (ExteriaMessage *message in [_server allValues]) {
         [self addCustomEmojiOfEntities:message.entities to:wanted];
+        for (ExteriaRichBlock *block in message.rich.blocks) [self addCustomEmojiOfEntities:block.entities to:wanted];
         /* the question and the answers of a poll carry their own entities, and the poll is drawn with the plain emoji they stand for until the pictures are here */
         if (message.poll) {
             [self addCustomEmojiOfEntities:message.poll.questionEntities to:wanted];
@@ -6331,7 +6331,7 @@ static void ExteriaRedrawTree(UIView *view) {
         [chat->_reactionPromo release];
         chat->_reactionPromo = nil;
     };
-    [_reactionPromo showInView:self.view.window ? self.view.window : self.view inset:ExteriaStatusBarHeight()];
+    [_reactionPromo showInView:ExteriaOverlayHost() ?: self.view inset:ExteriaStatusBarHeight()];
 }
 
 - (NSString *)reactionFrequencyKey {
@@ -7209,8 +7209,9 @@ static NSArray *ExteriaMenuItems(const ExteriaMessageActionRow *table, size_t co
 #pragma mark reply and edit
 
 - (void)showComposeSymbol:(ExteriaSymbol)symbol title:(NSString *)title text:(NSString *)text {
-    [_context showSymbol:symbol title:title text:text];
-    _context.hidden = NO;
+    [_input.composeContext showSymbol:symbol title:title text:text];
+    _input.composeContext.hidden = NO;
+    [_input setNeedsLayout];
     [self relayoutAnimatedThen:nil];
 }
 
@@ -7280,11 +7281,12 @@ static NSArray *ExteriaMenuItems(const ExteriaMessageActionRow *table, size_t co
     [_replyQuote release]; _replyQuote = nil;
     _pendingDraftReply = 0;
     _editingId = 0;
-    if (_context.hidden) {
+    if (_input.composeContext.hidden) {
         [self draftStateChanged];
         return;
     }
-    _context.hidden = YES;
+    _input.composeContext.hidden = YES;
+    [_input setNeedsLayout];
     if (editing) {
         ExteriaDraft *back = [[_stashedDraft retain] autorelease];
         [_stashedDraft release];

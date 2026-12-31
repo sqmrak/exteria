@@ -327,7 +327,8 @@ typedef enum { ExteriaPanelNone, ExteriaPanelCommands, ExteriaPanelInline, Exter
     if (!_bot) return;
     ExteriaInputBar *bar = [self bar];
     BOOL empty = _loaded && _messages.count == 0 && _bot && !_starting;
-    bar.actionTitle = empty ? NSLocalizedString(@"bots.start", nil) : nil;
+    if (empty) [bar showBotStart];
+    else bar.actionTitle = nil;
 }
 
 /* a link that carried a parameter into a chat that already has a conversation starts the bot with it at once */

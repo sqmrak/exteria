@@ -1,3 +1,5 @@
+import gzip
+import json
 import plistlib
 import re
 import tempfile
@@ -52,6 +54,20 @@ class AppIconTests(unittest.TestCase):
                 path = root / "resources/icons" / (name + suffix + ".png")
                 with self.subTest(path=path.name), Image.open(path) as icon:
                     self.assertIsNotNone(icon.convert("RGBA").getchannel("A").getbbox())
+
+    def test_apple_news_and_impression_assets(self):
+        resources = Path(make_assets.ROOT) / "resources"
+        for scale, suffix in enumerate(("", "@2x", "@3x"), 1):
+            with Image.open(resources / "icons" / f"tab-news{suffix}.png") as icon:
+                self.assertEqual(icon.size, (30 * scale, 30 * scale))
+            with Image.open(resources / "icons" / f"apple-impression{suffix}.png") as eye:
+                self.assertGreater(eye.width, eye.height)
+                self.assertIsNotNone(eye.convert("RGBA").getchannel("A").getbbox())
+        for theme in ("day", "night"):
+            with gzip.open(resources / "animations" / f"apple-tab-news-{theme}.tgs") as source:
+                motion = json.load(source)
+            self.assertEqual((motion["w"], motion["h"]), (512, 512))
+            self.assertEqual(motion["op"] - motion["ip"], 42)
 
     def test_apple_list_icons_keep_their_source_canvas(self):
         root = Path(make_assets.ROOT)

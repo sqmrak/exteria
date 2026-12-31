@@ -1,0 +1,2 @@
+the extera-* glyphs come from exteraless 13ffa838d, TMessagesProj/src/main/res/drawable-xxhdpi.
+the upstream artwork retains its terms.

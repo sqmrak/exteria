@@ -3,7 +3,7 @@
 #import "exteria_avatar_view.h"
 #import "exteria_message.h"
 
-@class ExteriaInputBar, ExteriaSession, ExteriaInputFormat, ExteriaMediaCache;
+@class ExteriaComposeContext, ExteriaInputBar, ExteriaSession, ExteriaInputFormat, ExteriaMediaCache;
 
 /* what the round button records when the field is empty; a tap swaps one for the other, a hold records */
 typedef enum { ExteriaRecordVoice, ExteriaRecordRound } ExteriaRecordMode;
@@ -49,6 +49,8 @@ typedef enum { ExteriaBotKeyboardNone, ExteriaBotKeyboardOffered, ExteriaBotKeyb
 @property (nonatomic, assign) id<ExteriaInputBarDelegate> delegate;
 /* shows the keyboard glyph on the button while the panel stands in for the keyboard */
 @property (nonatomic, assign) BOOL panelShown;
+@property (nonatomic, readonly) ExteriaComposeContext *composeContext;
+@property (nonatomic, readonly) CGFloat composeContextHeight;
 @property (nonatomic, readonly) UITextView *textView;
 /* the round send button in the coordinates of view, which a menu that opens over it needs */
 - (CGRect)sendButtonFrameInView:(UIView *)view;
@@ -62,6 +64,7 @@ typedef enum { ExteriaBotKeyboardNone, ExteriaBotKeyboardOffered, ExteriaBotKeyb
 @property (nonatomic, readonly) ExteriaAvatarView *senderAvatar;
 /* a wide button with this title takes the place of the whole bar's controls; nil gives the field back */
 @property (nonatomic, copy) NSString *actionTitle;
+- (void)showBotStart;
 /* false for a chat the person cannot write in, such as a channel, which swaps the field for a note */
 @property (nonatomic, assign) BOOL writable;
 @property (nonatomic, copy) NSString *readOnlyNote;
