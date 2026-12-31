@@ -6,6 +6,7 @@
 #import "exteria_imported_theme.h"
 
 #include <math.h>
+#include "exteria_control_track.h"
 
 /* the palette is purple, and a color of your own can turn every hue of it: the turn in degrees, zero for the purple of the app */
 static CGFloat ExteriaTintShift = 0;
@@ -244,7 +245,7 @@ BOOL ExteriaThemeStoredCustomTint(float *hue, float *saturation, float *brightne
 void ExteriaThemeStoreCustomTint(float hue, float saturation, float brightness) {
     NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
     [defaults setBool:YES forKey:tint_key(ExteriaCustomTintOnKey)];
-    [defaults setFloat:fmodf(fmodf(hue, 360) + 360, 360) forKey:tint_key(ExteriaCustomTintHueKey)];
+    [defaults setFloat:exteria_track_hue(hue) forKey:tint_key(ExteriaCustomTintHueKey)];
     [defaults setFloat:MIN(1, MAX(0, saturation)) forKey:tint_key(ExteriaCustomTintSaturationKey)];
     [defaults setFloat:MIN(1, MAX(0, brightness)) forKey:tint_key(ExteriaCustomTintBrightnessKey)];
     if (![defaults synchronize]) NSLog(@"exteria: the custom color was not saved");

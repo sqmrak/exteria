@@ -149,9 +149,14 @@
 }
 
 - (void)placeAppleThumb:(CGFloat)progress {
+    /* a material translation on a reused thumb would move it past the right cap */
+    [_thumb.layer removeAnimationForKey:@"exteria.motion"];
+    _thumb.transform = CGAffineTransformIdentity;
+    CGRect track = _track.frame;
+    CGFloat inset = (track.size.height - APPLE_THUMB) / 2;
     CGFloat width = APPLE_THUMB + (_pressed ? 5 : 0);
-    _thumb.bounds = CGRectMake(0, 0, width, APPLE_THUMB);
-    _thumb.center = CGPointMake(2 + width / 2 + progress * (APPLE_WIDTH - width - 4), APPLE_HEIGHT / 2);
+    CGFloat left = exteria_switch_thumb_left(track.size.width, width, inset, progress);
+    _thumb.frame = CGRectMake(track.origin.x + left, track.origin.y + inset, width, APPLE_THUMB);
 }
 
 - (void)settleAppleThumb:(BOOL)animated {
@@ -178,7 +183,6 @@
     _thumb.layer.shadowOffset = CGSizeMake(0, 2);
     _thumb.layer.shadowRadius = 2;
     if (apple) {
-        _thumb.transform = CGAffineTransformIdentity;
         [self placeAppleThumb:_on ? 1 : 0];
     } else {
         _thumb.bounds = CGRectMake(0, 0, TOGGLE_THUMB, TOGGLE_THUMB);
@@ -289,7 +293,7 @@
         return YES;
     }
     if (fabs(delta) >= 4) [_thumb.layer removeAllAnimations];
-    [self placeAppleThumb:MAX(0, MIN(1, (_on ? 1 : 0) + delta / APPLE_TRAVEL))];
+    [self placeAppleThumb:(_on ? 1 : 0) + delta / APPLE_TRAVEL];
     return YES;
 }
 

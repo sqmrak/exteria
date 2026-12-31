@@ -1,4 +1,5 @@
 #import "exteria_tint_editor.h"
+#include "exteria_control_track.h"
 
 #import <QuartzCore/QuartzCore.h>
 
@@ -49,6 +50,8 @@ static void ExteriaSpring(void (^changes)(void)) {
     CAGradientLayer *_track;
     CALayer *_handle;
     float _fraction;
+    float _startFraction;
+    CGFloat _grab;
 }
 @property (nonatomic, assign) float fraction;
 @property (nonatomic, copy) NSString *spokenName;
@@ -136,12 +139,15 @@ static void ExteriaSpring(void (^changes)(void)) {
 
 - (void)moveToTouch:(UITouch *)touch {
     float before = _fraction;
-    self.fraction = (float)(([touch locationInView:self].x - THUMB_SIDE / 2) / [self travel]);
+    CGFloat x = [touch locationInView:self].x - _grab;
+    self.fraction = (float)exteria_track_fraction(x, self.bounds.size.width, THUMB_SIDE / 2);
     if (_fraction != before) [self sendActionsForControlEvents:UIControlEventValueChanged];
 }
 
 /* a UIControl keeps the touch when the table around it starts to scroll, which a plain view does not on ios 5 */
 - (BOOL)beginTrackingWithTouch:(UITouch *)touch withEvent:(UIEvent *)event {
+    _startFraction = _fraction;
+    _grab = exteria_track_grab([touch locationInView:self].x, _handle.position.x, THUMB_SIDE / 2);
     [self swell:YES];
     [self moveToTouch:touch];
     return YES;
@@ -153,13 +159,17 @@ static void ExteriaSpring(void (^changes)(void)) {
 }
 
 - (void)endTrackingWithTouch:(UITouch *)touch withEvent:(UIEvent *)event {
+    if (touch) [self moveToTouch:touch];
     [self swell:NO];
-    [self sendActionsForControlEvents:UIControlEventTouchUpInside];
+    /* UIKit sends touchUpInside itself, including after endTracking returns */
+    if (_fraction != _startFraction) [self sendActionsForControlEvents:UIControlEventEditingDidEnd];
 }
 
 - (void)cancelTrackingWithEvent:(UIEvent *)event {
     [self swell:NO];
-    [self sendActionsForControlEvents:UIControlEventTouchUpInside];
+    if (_fraction == _startFraction) return;
+    self.fraction = _startFraction;
+    [self sendActionsForControlEvents:UIControlEventValueChanged];
 }
 
 - (BOOL)pointInside:(CGPoint)point withEvent:(UIEvent *)event {
@@ -172,7 +182,7 @@ static void ExteriaSpring(void (^changes)(void)) {
 - (void)stepBy:(float)step {
     self.fraction = _fraction + step;
     [self sendActionsForControlEvents:UIControlEventValueChanged];
-    [self sendActionsForControlEvents:UIControlEventTouchUpInside];
+    [self sendActionsForControlEvents:UIControlEventEditingDidEnd];
 }
 
 - (void)accessibilityIncrement { [self stepBy:0.05f]; }
@@ -279,7 +289,7 @@ static CGPathRef ExteriaCookiePath(CGFloat radius) {
     _hueTrack = [[ExteriaTintTrack alloc] init];
     _hueTrack.spokenName = _hueName.text;
     [_hueTrack addTarget:self action:@selector(hueMoved) forControlEvents:UIControlEventValueChanged];
-    [_hueTrack addTarget:self action:@selector(released) forControlEvents:UIControlEventTouchUpInside];
+    [_hueTrack addTarget:self action:@selector(released) forControlEvents:UIControlEventEditingDidEnd];
     NSMutableArray *rainbow = [NSMutableArray array];
     for (int i = 0; i <= 6; ++i) [rainbow addObject:ExteriaShown(i * 60, 0.78f)];
     [_hueTrack setColors:rainbow];
@@ -287,12 +297,12 @@ static CGPathRef ExteriaCookiePath(CGFloat radius) {
     _saturationTrack = [[ExteriaTintTrack alloc] init];
     _saturationTrack.spokenName = _saturationName.text;
     [_saturationTrack addTarget:self action:@selector(saturationMoved) forControlEvents:UIControlEventValueChanged];
-    [_saturationTrack addTarget:self action:@selector(released) forControlEvents:UIControlEventTouchUpInside];
+    [_saturationTrack addTarget:self action:@selector(released) forControlEvents:UIControlEventEditingDidEnd];
     [self addSubview:_saturationTrack];
     _brightnessTrack = [[ExteriaTintTrack alloc] init];
     _brightnessTrack.spokenName = _brightnessName.text;
     [_brightnessTrack addTarget:self action:@selector(brightnessMoved) forControlEvents:UIControlEventValueChanged];
-    [_brightnessTrack addTarget:self action:@selector(released) forControlEvents:UIControlEventTouchUpInside];
+    [_brightnessTrack addTarget:self action:@selector(released) forControlEvents:UIControlEventEditingDidEnd];
     [self addSubview:_brightnessTrack];
 
     _chips = [[UIScrollView alloc] init];
