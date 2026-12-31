@@ -1,3 +1,4 @@
+#import "exteria_updater.h"
 #import "exteria_plugins.h"
 #import "exteria_alert_view.h"
 #import "exteria_power_notice.h"
@@ -47,6 +48,10 @@
 
 #import <QuartzCore/QuartzCore.h>
 
+@protocol ExteriaSettingsApplication <NSObject>
+- (void)openURL:(NSURL *)url options:(NSDictionary *)options completionHandler:(void (^)(BOOL))completion;
+@end
+
 @protocol ExteriaWirelessDataConfiguration <NSObject>
 - (void)setTimeoutIntervalForResource:(NSTimeInterval)interval;
 - (void)setWaitsForConnectivity:(BOOL)wait;
@@ -91,6 +96,7 @@
     id<ExteriaWirelessDataSession> _wirelessDataSession;
     unsigned _wirelessDataAttempts;
     BOOL _wirelessDataReachedNetwork;
+    BOOL _wirelessDataNoticeShown;
     /* a link that arrived before anyone was signed in, opened once the main screen exists */
     NSString *_pendingLink;
     /* the account that has the connection now; the first one is named "" */
@@ -311,15 +317,36 @@ static NSString *ExteriaSharedTextFromURL(NSURL *url) {
     [_splash dismiss];
     [_splash release];
     _splash = nil;
+    [self probeWirelessData];
     ExteriaReleaseCheckStart(self.window);
+}
+
+- (void)showWirelessDataSettings {
+    if (_wirelessDataNoticeShown || _session.connected ||
+        [UIApplication sharedApplication].applicationState != UIApplicationStateActive) return;
+    _wirelessDataNoticeShown = YES;
+    ExteriaConfirm(NSLocalizedString(@"wireless.title", nil), NSLocalizedString(@"wireless.message", nil),
+                   NSLocalizedString(@"tab.settings", nil), ^{
+        UIApplication *app = [UIApplication sharedApplication];
+        NSURL *url = [NSURL URLWithString:@"app-settings:"];
+        if ([app respondsToSelector:@selector(openURL:options:completionHandler:)]) {
+            [(id<ExteriaSettingsApplication>)app openURL:url options:[NSDictionary dictionary] completionHandler:^(BOOL opened) {
+                if (!opened) ExteriaShowNotice(nil, NSLocalizedString(@"wireless.message", nil));
+            }];
+        } else if (![app openURL:url]) {
+            ExteriaShowNotice(nil, NSLocalizedString(@"wireless.message", nil));
+        }
+    });
 }
 
 /* the ios wireless data prompt needs a foreground system request, while telegram connects over sockets */
 - (void)probeWirelessData {
-    if (_wirelessDataSession || _wirelessDataReachedNetwork || _wirelessDataAttempts >= 3 ||
+    if (_splash || [UIApplication sharedApplication].applicationState != UIApplicationStateActive ||
+        _wirelessDataSession || _wirelessDataReachedNetwork || _wirelessDataAttempts >= 3 ||
         _shiro.route != ExteriaShiroRouteDirect ||
         [[[UIDevice currentDevice] systemVersion] integerValue] < 10) return;
 
+    BOOL systemInstall = [ExteriaUpdater isSystemInstall];
     Class configurationClass = NSClassFromString(@"NSURLSessionConfiguration");
     Class sessionClass = NSClassFromString(@"NSURLSession");
     SEL createConfiguration = NSSelectorFromString(@"ephemeralSessionConfiguration");
@@ -329,7 +356,7 @@ static NSString *ExteriaSharedTextFromURL(NSURL *url) {
     id<ExteriaWirelessDataConfiguration> configuration = [configurationClass performSelector:createConfiguration];
     [configuration setTimeoutIntervalForResource:15];
     if ([configuration respondsToSelector:@selector(setWaitsForConnectivity:)])
-        [configuration setWaitsForConnectivity:YES];
+        [configuration setWaitsForConnectivity:!systemInstall || _wirelessDataAttempts > 0];
     id<ExteriaWirelessDataSession> session = [sessionClass performSelector:createSession withObject:configuration];
     if (!session) return;
     NSURL *url = [NSURL URLWithString:@"https://github.com/sqmrak/exteria/releases/latest"];
@@ -338,7 +365,6 @@ static NSString *ExteriaSharedTextFromURL(NSURL *url) {
     [request setHTTPMethod:@"HEAD"];
     [request setHTTPShouldHandleCookies:NO];
 
-    ++_wirelessDataAttempts;
     ExteriaWeakReference *weak = [ExteriaWeakReference referenceTo:self];
     id<ExteriaWirelessDataTask> task = [session dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
         (void)data;
@@ -349,6 +375,18 @@ static NSString *ExteriaSharedTextFromURL(NSURL *url) {
             delegate->_wirelessDataSession = nil;
             delegate->_wirelessDataReachedNetwork = [response isKindOfClass:[NSHTTPURLResponse class]];
             if (error) NSLog(@"exteria: wireless data probe failed (%@ %ld)", error.domain, (long)error.code);
+            if (!systemInstall || delegate->_shiro.route != ExteriaShiroRouteDirect) return;
+            if (delegate->_wirelessDataReachedNetwork) {
+                /* sockets that failed before the permission dialog are still in backoff */
+                if (!delegate->_session.connected) [delegate->_session reconnect];
+                if (delegate->_addSession && !delegate->_addSession.connected) [delegate->_addSession reconnect];
+                return;
+            }
+            if (delegate->_session.connected || ![error.domain isEqualToString:NSURLErrorDomain]) return;
+            if (error.code != NSURLErrorNotConnectedToInternet && error.code != NSURLErrorDataNotAllowed &&
+                error.code != NSURLErrorTimedOut && error.code != NSURLErrorNetworkConnectionLost) return;
+            if (delegate->_wirelessDataAttempts == 1) [delegate probeWirelessData];
+            else [delegate showWirelessDataSettings];
         });
     }];
     if (!task) {
@@ -356,12 +394,14 @@ static NSString *ExteriaSharedTextFromURL(NSURL *url) {
         NSLog(@"exteria: cannot create the wireless data probe");
         return;
     }
+    ++_wirelessDataAttempts;
     _wirelessDataSession = [session retain];
     [task resume];
     [session finishTasksAndInvalidate];
 }
 
 - (void)cancelWirelessDataProbe {
+    if (_wirelessDataSession && _wirelessDataAttempts) --_wirelessDataAttempts;
     [_wirelessDataSession invalidateAndCancel];
     [_wirelessDataSession release];
     _wirelessDataSession = nil;
@@ -404,6 +444,7 @@ static NSString *ExteriaSharedTextFromURL(NSURL *url) {
 }
 
 - (void)applicationDidEnterBackground:(UIApplication *)application {
+    [self cancelWirelessDataProbe];
     /* ios 6 resigns active for the notification center and the multitasking bar without going to the background, and a cover raised then hid both; the
        snapshot of the switcher is taken after this method returns, so the cover is raised here */
     [_passcodeLock cover];
@@ -422,13 +463,21 @@ static NSString *ExteriaSharedTextFromURL(NSURL *url) {
     [_session afterPendingWork:endHold];
 }
 
+- (void)syncNotifySettings {
+    [_session syncNotifySettingsWithCompletion:^(NSString *errorName) {
+        if (errorName) NSLog(@"exteria: the notification settings did not sync: %@", errorName);
+    }];
+}
+
 - (void)applicationDidBecomeActive:(UIApplication *)application {
+    BOOL resumed = _enteringForeground;
     _enteringForeground = NO;
     [_passcodeLock evaluateReturn];
     [self probeWirelessData];
     /* the pad and the dissolve of the cover are drawn when this pass of the run loop ends, and a plugin hook runs python on this thread (it can wait on the gil
        or on a worker's call into the app for seconds), which can leave the bare cover on screen; the hook goes to the next pass */
     dispatch_async(dispatch_get_main_queue(), ^{ ExteriaPluginsEvent("resume"); });
+    if (resumed && [ExteriaSession hasAccountInDirectory:_session.directory]) [self syncNotifySettings];
     [_notifier applicationDidBecomeActive:application];
     /* the remote events of a song that plays need a responder in the window, which a screen that came and went in the meantime may have taken the focus from */
     ExteriaRemoteControlsClaim();
@@ -506,6 +555,12 @@ static NSString *ExteriaSharedTextFromURL(NSURL *url) {
 - (void)applicationWillEnterForeground:(UIApplication *)application {
     (void)application;
     _enteringForeground = YES;
+    if ([ExteriaUpdater isSystemInstall] && !_session.connected) {
+        _wirelessDataReachedNetwork = NO;
+        _wirelessDataNoticeShown = NO;
+        if (_addSession && !_addSession.connected) [_addSession reconnect];
+    }
+    if (!_wirelessDataReachedNetwork) _wirelessDataAttempts = 0;
     /* the link gave up while the app slept, so the first sight of it again tries once more */
     [_session reconnect];
 }
@@ -599,9 +654,7 @@ static NSString *ExteriaSharedTextFromURL(NSURL *url) {
         ExteriaAccountSetInfo(account, person.name, person.username, person.userId);
     }];
     /* what the account holds for notifications is copied to the phone, which the banners and the settings read */
-    [_session syncNotifySettingsWithCompletion:^(NSString *errorName) {
-        if (errorName) NSLog(@"exteria: the notification settings did not sync: %@", errorName);
-    }];
+    [self syncNotifySettings];
     /* a tablet has room for the lists and what they open side by side */
     if (ExteriaIsPad()) return [[[ExteriaSplitController alloc] initWithMain:main] autorelease];
     return main;

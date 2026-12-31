@@ -156,6 +156,7 @@
 "release.restart.note" = "Restart the app to run the new version.";
 "release.handoff.title" = "Installing %@";
 "release.handoff.note" = "Confirm the install in the system dialog. iOS closes Exteria and puts the new version in its place.";
+"release.deb" = "Update through your package manager or install the DEB from the release page.";
 "release.readonly" = "Download the IPA and install it yourself. Updating from the app needs a writable jailbreak installation, or AppSync on iOS 5 through 7.0.";
 "release.noasset" = "This release has no file the app can install by itself.";
 "release.fail.title" = "The update did not finish";
@@ -646,7 +647,7 @@
 "call.key.text" = "If the emoji on %@'s screen are the same, this call is 100%% secure.";
 
 /* bots and their buttons */
-"bots.start" = "START";
+"bots.start" = "Start Bot";
 "bots.menu" = "Menu";
 "bots.keyboard" = "Bot keyboard";
 "bots.card.title" = "What can this bot do?";
@@ -680,6 +681,7 @@
 "bots.error.password" = "The password is wrong";
 "bots.error.app" = "This app cannot be opened";
 "bots.error.domain" = "This address cannot be opened here";
+"bots.error.blocked" = "You blocked this bot. Unblock it in the chat to continue.";
 "bots.error.link" = "This link cannot be opened";
 "bots.error.unknown" = "Request failed: %@";
 
@@ -1225,6 +1227,8 @@
 "welcome.senko.title" = "thanks for choosing senko :3";
 "developer.promotion" = "Thank you so much for promoting the client!";
 "welcome.senko.message" = "we noticed senko on your phone. enjoy a fast connection!\nby sqmrak :3";
+"wireless.title" = "No connection";
+"wireless.message" = "Check your internet connection and allow Exteria to use Wi-Fi and cellular data in iOS Settings. Exteria will retry when you return.";
 "welcome.network.title" = "Poor connection";
 "welcome.network.message" = "Telegram is not answering. We recommend turning on a VPN: the built-in Shiro is one tap away.";
 "welcome.network.enable" = "Turn on Shiro";
