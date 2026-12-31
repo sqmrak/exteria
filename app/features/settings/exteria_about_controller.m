@@ -530,13 +530,7 @@ static NSString *const ExteriaMorphTurnKey = @"about.turn";
 #pragma mark rows
 
 - (void)open:(NSString *)address {
-    NSURL *url = [NSURL URLWithString:address];
-    /* t.me addresses open as chats and profiles inside the app, through the main screen */
-    if (url && ExteriaIsTelegramLink(url)) {
-        [[NSNotificationCenter defaultCenter] postNotificationName:ExteriaOpenLinkNotification object:self userInfo:[NSDictionary dictionaryWithObject:address forKey:@"url"]];
-        return;
-    }
-    if (url && ![[UIApplication sharedApplication] openURL:url]) NSLog(@"exteria: the system did not open %@", address);
+    ExteriaOpenLink(address, self);
 }
 
 - (ExteriaSettingsRow *)categoryRow:(ExteriaSymbol)symbol tone:(ExteriaSettingsTone)tone key:(NSString *)key page:(UIViewController *(^)(void))page {

@@ -1,4 +1,5 @@
 #import "exteria_location_controller.h"
+#import "exteria_link_router.h"
 #import "exteria_alert_view.h"
 #import "exteria_bar_button.h"
 #import "exteria_classic_chrome.h"
@@ -516,7 +517,7 @@ static UIImage *ExteriaLocationPlaceBadge(UIImage *icon) {
             me->_location.latitude,me->_location.longitude,me->_location.latitude,me->_location.longitude];
         if (index==0) [UIPasteboard generalPasteboard].string=[NSString stringWithFormat:@"%.6f, %.6f",me->_location.latitude,me->_location.longitude];
         else if (index==1) [UIPasteboard generalPasteboard].string=link;
-        else if (index==2) [[UIApplication sharedApplication] openURL:[NSURL URLWithString:link]];
+        else if (index==2) ExteriaOpenLink(link, me);
     });
 }
 - (void)cancel {

@@ -1,4 +1,5 @@
 #import "exteria_devices_controller.h"
+#import "exteria_link_router.h"
 
 #import <QuartzCore/QuartzCore.h>
 
@@ -85,7 +86,7 @@
 
 - (void)tapped:(UITapGestureRecognizer *)tap {
     NSString *url = [_layout linkAtPoint:[tap locationInView:self]];
-    if (url.length && ![[UIApplication sharedApplication] openURL:[NSURL URLWithString:url]]) NSLog(@"exteria: the system would not open %@", url);
+    ExteriaOpenLink(url, self);
 }
 
 @end

@@ -1,4 +1,5 @@
 #import "exteria_map_view.h"
+#import "exteria_link_router.h"
 #import "exteria_map_tiles.h"
 #import "exteria_weak_reference.h"
 #import "exteria_theme.h"
@@ -157,7 +158,7 @@
     for (CALayer *layer in [_layers allValues]) [layer removeFromSuperlayer];
     [_layers removeAllObjects]; _error.hidden = YES; [self setNeedsLayout];
 }
-- (void)creditTapped { [[UIApplication sharedApplication] openURL:[NSURL URLWithString:@"https://www.openstreetmap.org/copyright"]]; }
+- (void)creditTapped { ExteriaOpenLink(@"https://www.openstreetmap.org/copyright", self); }
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGSize size = self.bounds.size;

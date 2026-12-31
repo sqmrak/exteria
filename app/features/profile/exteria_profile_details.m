@@ -4,7 +4,8 @@
 #import "exteria_theme.h"
 #import "exteria_emoji_label.h"
 #import "exteria_blur.h"
-#import "exteria_browser_settings.h"
+#import "exteria_browser_controller.h"
+#import "exteria_link_router.h"
 #import "exteria_string_drawing.h"
 #import "exteria_platform.h"
 #import "exteria_weak_reference.h"
@@ -402,9 +403,9 @@ static NSString *day_text(const exteria_work_hours *hours, int day, int offset, 
         if (!sheet || generation != sheet->_receiveGeneration) return;
         sheet->_buy.enabled = YES;
         if (!sheet.window || sheet->_receive.hidden || !sheet->_receive.userInteractionEnabled) return;
-        NSString *choice = ExteriaBrowserChoice();
-        if ([choice isEqualToString:@"exteria"]) choice = @"safari";
-        if (error || !ExteriaBrowserOpenExternal(url, choice)) {
+        if (!error && ExteriaIsWebURL(url)) {
+            ExteriaOpenLink(url.absoluteString, sheet);
+        } else {
             NSLog(@"exteria: gram purchase failed: %@", error ?: @"cannot open provider");
             ExteriaGiftAlert(NSLocalizedString(@"gram.wallet", nil), NSLocalizedString(@"gram.unavailable", nil));
         }

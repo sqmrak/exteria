@@ -109,6 +109,7 @@ static NSUInteger sBusyToken = 0;
 }
 
 + (NSString *)textForError:(NSString *)errorName {
+    if ([errorName isEqualToString:@"YOU_BLOCKED_USER"]) return NSLocalizedString(@"bots.error.blocked", nil);
     if ([errorName isEqualToString:@"TIMEOUT"]) return NSLocalizedString(@"error.offline", nil);
     if ([errorName isEqualToString:@"USERNAME_NOT_FOUND"]) return NSLocalizedString(@"bots.error.username", nil);
     if ([errorName isEqualToString:@"BOT_RESPONSE_TIMEOUT"]) return NSLocalizedString(@"bots.error.timeout", nil);
@@ -166,6 +167,12 @@ static NSUInteger sBusyToken = 0;
 }
 
 NSString *const ExteriaOpenLinkNotification = @"ExteriaOpenLink";
+
+void ExteriaOpenLink(NSString *address, id sender) {
+    if (!address.length) return;
+    [[NSNotificationCenter defaultCenter] postNotificationName:ExteriaOpenLinkNotification object:sender
+        userInfo:[NSDictionary dictionaryWithObject:address forKey:@"url"]];
+}
 
 BOOL ExteriaIsTelegramLink(NSURL *url) {
     NSString *scheme = [url.scheme lowercaseString];

@@ -11,6 +11,7 @@
 /* posted with userInfo {url: NSString} for an address that came from outside the screens, such as a tg:// link the
    system handed to the app; the main screen routes it through its own router */
 extern NSString *const ExteriaOpenLinkNotification;
+void ExteriaOpenLink(NSString *address, id sender);
 
 /* whether the app opens this address itself: the tg scheme and the t.me, telegram.me and telegram.dog hosts over http or https */
 BOOL ExteriaIsTelegramLink(NSURL *url);
@@ -30,8 +31,7 @@ BOOL ExteriaIsTelegramLink(NSURL *url);
 @property (nonatomic, assign) UIViewController *anchor;
 @property (nonatomic, readonly) ExteriaSession *session;
 
-/* any address a person can tap: t.me links and tg:// links open inside the app, everything else goes to the system; the links of a
-   bot's web app open the chat with the bot */
+/* route Telegram actions before consulting the browser setting */
 - (void)openLink:(NSString *)url;
 /* pushes the chat of a dialog; draft fills its field and startParam starts a bot with that parameter */
 - (void)openDialog:(ExteriaDialog *)dialog person:(ExteriaPerson *)person draft:(NSString *)draft startParam:(NSString *)startParam;
