@@ -99,6 +99,7 @@ typedef struct exteria_markup {
 
 /* a ReplyMarkup, or NULL for a message that has none. out is always initialised and left as kind none when there
    is nothing to show */
+int exteria_markup_page_button(exteria_markup *markup, const exteria_tl_value *button, const char *text, size_t length);
 exteria_status exteria_markup_read(const exteria_tl_value *markup, exteria_markup *out);
 
 /* the text of a button argument (address, query, text to copy), terminated; an empty string for a button that has none */

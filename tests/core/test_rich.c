@@ -104,6 +104,21 @@ static int block_text_is(const exteria_rich_doc *doc, const exteria_rich_block *
     return b->text_length == strlen(text) && !memcmp(doc->text + b->text_offset, text, b->text_length);
 }
 
+static void test_article_emoji(void) {
+    exteria_rich_doc *doc = calloc(1, sizeof(*doc));
+    exteria_tl_value *emoji = obj("textCustomEmoji");
+    set_i64(emoji, "document_id", 1234567890123LL);
+    set_str(emoji, "alt", "😴");
+    exteria_tl_value *block = text_block("pageBlockParagraph", wrap("textBold", emoji));
+    CHECK(doc != NULL);
+    CHECK_EQ_INT(exteria_rich_read(rich_message_of(&block, 1, NULL, 0), doc), EXTERIA_OK);
+    CHECK_EQ_INT(doc->entity_count, 2);
+    CHECK_EQ_INT(doc->entities[0].kind, EXTERIA_ENTITY_CUSTOM_EMOJI);
+    CHECK_EQ_INT(doc->entities[0].length, 2);
+    CHECK(doc->entities[0].document_id == 1234567890123LL);
+    free(doc);
+}
+
 static void test_article(void) {
     exteria_rich_doc *doc = calloc(1, sizeof(*doc));
     exteria_tl_value *blocks[12], *parts[4], *items[2], *item, *rows[2], *cells[3], *photos[1], *details_blocks[1], *link;
@@ -432,8 +447,35 @@ static void test_instant_page_and_send(void) {
     exteria_writer_free(&writer);
 }
 
+static void test_buttons(void) {
+    exteria_rich_doc *doc = calloc(1, sizeof(*doc));
+    exteria_tl_value *row = obj("pageBlockButtonRow"), *style = obj("richButtonStyle");
+    exteria_tl_value *buttons[] = {obj("pageButton"), obj("pageButton")};
+    exteria_tl_value *callback = obj("inlineButtonTypeCallback"), *web = obj("inlineButtonTypeWebView");
+    set_flag(style, "bg_primary");
+    set_str(callback, "data", "catalog");
+    set(buttons[0], "type", callback);
+    set(buttons[0], "style", style);
+    set(buttons[0], "text", wrap("textBold", plain("Каталог")));
+    set_str(web, "url", "https://example.org/");
+    set(buttons[1], "type", web);
+    set(buttons[1], "text", plain("Open"));
+    set(row, "buttons", vec_of(buttons, 2));
+    CHECK_EQ_INT(exteria_rich_read(rich_message_of(&row, 1, NULL, 0), doc), EXTERIA_OK);
+    CHECK_EQ_INT(doc->blocks[0].button_row, 1);
+    CHECK_EQ_INT(doc->buttons.row_size[0], 2);
+    CHECK_EQ_INT(doc->buttons.buttons[0].style, EXTERIA_BUTTON_STYLE_PRIMARY);
+    CHECK_EQ_INT(doc->buttons.buttons[0].data_len, 7);
+    CHECK(!strcmp(doc->buttons.buttons[0].text, "Каталог"));
+    CHECK_EQ_INT(doc->buttons.buttons[1].kind, EXTERIA_BUTTON_DISABLED);
+    CHECK(!strcmp(doc->buttons.buttons[1].text, "Open"));
+    free(doc);
+}
+
 int main(void) {
     exteria_arena_init(&arena, 8u << 20);
+    test_buttons();
+    test_article_emoji();
     test_article();
     test_instant_page_and_send();
     test_slideshow();

@@ -176,9 +176,15 @@ static void rich_text(rich_ctx *c, rich_span *s, const exteria_tl_value *v, unsi
         for (uint32_t i = 0; i < parts->u.vec.count && i < RICH_ITEMS_MAX; ++i) rich_text(c, s, parts->u.vec.items[i], depth + 1);
         return;
     }
-    /* a custom emoji shows the emoji it stands for, a formula its source in code */
     if (exteria_tl_is(v, EXTERIA_TL_ID_textCustomEmoji)) {
-        if (exteria_tl_get_bytes(v, "alt", &data, &len) == EXTERIA_OK) rich_put(c, s, data, len);
+        int64_t document = 0;
+        exteria_entity *entity = NULL;
+        if (exteria_tl_get_bytes(v, "alt", &data, &len) != EXTERIA_OK) return;
+        rich_put(c, s, data, len);
+        if (exteria_tl_get_i64(v, "document_id", &document) == EXTERIA_OK && document) {
+            rich_entity(c, s, EXTERIA_ENTITY_CUSTOM_EMOJI, start, NULL, 0, &entity);
+            if (entity) entity->document_id = document;
+        }
         return;
     }
     if (exteria_tl_is(v, EXTERIA_TL_ID_textMath)) {
@@ -621,11 +627,24 @@ static void rich_block(rich_ctx *c, const exteria_tl_value *b, unsigned depth) {
         if (!rich_is_vec(buttons) || !(out = rich_begin(c, EXTERIA_RICH_PARAGRAPH))) return;
         s.block = out;
         s.units = 0;
-        for (uint32_t i = 0; i < buttons->u.vec.count && i < RICH_ITEMS_MAX; ++i) {
-            uint32_t before = s.units;
-            if (i > 0 && s.units) rich_put_string(c, &s, "   ");
-            rich_text(c, &s, exteria_tl_get(buttons->u.vec.items[i], "text"), 0);
-            rich_entity(c, &s, EXTERIA_ENTITY_BOLD, before, NULL, 0, NULL);
+        exteria_markup *markup = &c->doc->buttons;
+        uint8_t count = 0;
+        for (uint32_t i = 0; i < buttons->u.vec.count; ++i) {
+            if (i == EXTERIA_MARKUP_ROW_MAX || markup->row_count == EXTERIA_MARKUP_ROWS_MAX ||
+                markup->button_count == EXTERIA_MARKUP_BUTTONS_MAX) {
+                c->doc->truncated = 1;
+                break;
+            }
+            const exteria_tl_value *button = buttons->u.vec.items[i];
+            if (s.units) rich_put_string(c, &s, "   ");
+            uint32_t start = c->doc->text_length;
+            rich_text(c, &s, exteria_tl_get(button, "text"), 0);
+            if (exteria_markup_page_button(markup, button, c->doc->text + start, c->doc->text_length - start)) ++count;
+        }
+        if (count) {
+            markup->kind = EXTERIA_MARKUP_INLINE;
+            markup->row_size[markup->row_count++] = count;
+            out->button_row = markup->row_count;
         }
         rich_end(c, out);
         rich_drop_if_empty(c, out);

@@ -5,6 +5,7 @@
 #include <stdint.h>
 
 #include "exteria_media.h"
+#include "exteria_markup.h"
 #include "exteria_messages.h"
 #include "exteria_status.h"
 #include "exteria_tl.h"
@@ -58,6 +59,7 @@ typedef struct exteria_rich_block {
     uint8_t indent;             /* how deep in lists and details the block stands */
     uint8_t quote;              /* how many quotes hold it; the app draws a bar for each */
     uint8_t flags;
+    uint8_t button_row; /* one based, zero for ordinary paragraphs */
     uint16_t row;               /* a cell's row, or the rows of a table */
     uint16_t column;            /* a cell's first column, or the columns of a table */
     uint16_t colspan;           /* a cell's columns, at least 1 */
@@ -78,6 +80,7 @@ typedef struct exteria_rich_doc {
     uint16_t media_count;
     uint32_t text_length;
     uint32_t urls_length;
+    exteria_markup buttons;
     exteria_rich_block blocks[EXTERIA_RICH_BLOCKS_MAX];
     exteria_entity entities[EXTERIA_RICH_ENTITIES_MAX]; /* url_offset points into urls */
     exteria_media_info media[EXTERIA_RICH_MEDIA_MAX];

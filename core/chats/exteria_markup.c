@@ -137,11 +137,21 @@ static void read_inline_type(exteria_markup *m, exteria_markup_button *b, const 
 
 static void read_style(const exteria_tl_value *button, exteria_markup_button *b) {
     const exteria_tl_value *style = exteria_tl_get(button, "style");
-    if (!exteria_tl_is(style, EXTERIA_TL_ID_keyboardButtonStyle)) return;
+    if (!exteria_tl_is(style, EXTERIA_TL_ID_keyboardButtonStyle) && !exteria_tl_is(style, EXTERIA_TL_ID_richButtonStyle)) return;
     if (exteria_tl_has(style, "bg_danger")) b->style = EXTERIA_BUTTON_STYLE_DANGER;
     else if (exteria_tl_has(style, "bg_success")) b->style = EXTERIA_BUTTON_STYLE_SUCCESS;
     else if (exteria_tl_has(style, "bg_primary")) b->style = EXTERIA_BUTTON_STYLE_PRIMARY;
     exteria_tl_get_i64(style, "icon", &b->icon);
+}
+
+int exteria_markup_page_button(exteria_markup *m, const exteria_tl_value *button, const char *text, size_t length) {
+    if (!m || !text || !length || m->button_count >= EXTERIA_MARKUP_BUTTONS_MAX ||
+        !exteria_tl_is(button, EXTERIA_TL_ID_pageButton)) return 0;
+    exteria_markup_button *b = &m->buttons[m->button_count++];
+    copy_cut(b->text, sizeof(b->text), (const uint8_t *)text, length);
+    read_style(button, b);
+    read_inline_type(m, b, exteria_tl_get(button, "type"));
+    return 1;
 }
 
 static void read_rows(exteria_markup *m, const exteria_tl_value *rows, int inline_buttons) {
